@@ -24,12 +24,15 @@ func TestStage1NavHistoryAndBreadcrumbs(t *testing.T) {
 	a.Snapshot = calmSnapshot()
 	a.Projects = testProjects()
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Navigate Overview -> Projects -> shop-web detail.
 	a.router.Push(projectsPage.path)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	a.router.Push(projectPath(home + "/dev/shop-web"))
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	if got, want := a.navHistoryTooltip(locales.NavBack(), -1), locales.NavBack()+" · "+projectsPage.title(); got != want {
@@ -89,6 +92,7 @@ func TestStage1DockerImagesUsedByPopover(t *testing.T) {
 	a.engine.view = dockerImages
 	a.router.Push(dockerEnginePath("colima"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	a.engine.data = new(colimaEngine())
 	receive([]docker.Image{{
@@ -143,6 +147,7 @@ func TestStage1DatabasesNoTrailingDot(t *testing.T) {
 	}}
 	a.router.Push("/tools/databases")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	for _, txt := range tt.Texts() {
 		if strings.HasSuffix(txt, "· ") || strings.HasSuffix(txt, "·") {
@@ -170,6 +175,7 @@ func TestStage1PortsPrefixedSelects(t *testing.T) {
 			a.Projects = []projects.Project{{Dir: home + "/dev/shop-web"}}
 			a.router.Push(portsPage)
 			tt := ui.NewTester(a.View, 1280, 820)
+			a.NotifyAll()
 			tt.Advance(time.Second)
 
 			hasTexts(t, tt,
@@ -202,7 +208,8 @@ func TestStage1ProjectHeroTabsAndGitPill(t *testing.T) {
 			p.Git = &projects.GitInfo{Branch: "main", Modified: 0}
 			a.Projects = []projects.Project{p}
 			a.router.Push(projectPath(p.Dir))
-			tt := ui.NewTester(a.View, tc.w, tc.h)
+			tt := ui.NewTester(a.View, float32(tc.w), float32(tc.h))
+			a.NotifyAll()
 			tt.Advance(time.Second)
 
 			// Old bottom env health strip is gone; compact hero issues chip is shown and switches to Environment tab.
@@ -261,8 +268,10 @@ func TestStage1DockerComposeGroupTwoLineAndContextMenuGuard(t *testing.T) {
 	a2.engine.view = dockerContainers
 	a2.router.Push(dockerEnginePath("colima"))
 	tt2 := ui.NewTester(a2.View, 1280, 820)
+	a2.NotifyAll()
 	tt2.Advance(time.Second)
 	a2.engine.data = new(colimaEngine())
+	a2.NotifyAll()
 	tt2.Advance(time.Second)
 
 	if slices.Contains(tt2.Texts(), "Compose") {

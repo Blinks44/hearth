@@ -20,6 +20,7 @@ func TestKubeHelm(t *testing.T) {
 	a.WatchCluster = w.watch
 	a.openCluster("kind-dev")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	tt.Key(ui.Cmd, ui.KeyJ)
 	tt.Type("helm")
@@ -32,11 +33,11 @@ func TestKubeHelm(t *testing.T) {
 	w.got[1](kube.Cluster{}, &kube.Error{Access: detect.KubeAccess{State: detect.KubeForbidden, Detail: "secrets is forbidden"}})
 	tt.Frame()
 	hasTexts(t, tt, "Could not read Helm releases", "secrets is forbidden")
-	w.got[1](kube.Cluster{Taken: time.Now(), HelmReleases: []kube.HelmRelease{}}, nil)
+	w.got[1](kube.Cluster{Taken: time.Unix(1_000_000, 0), HelmReleases: []kube.HelmRelease{}}, nil)
 	tt.Frame()
 	hasTexts(t, tt, "No Helm releases in the selected namespaces.")
 
-	w.got[1](kube.Cluster{Taken: time.Now(), HelmReleases: helmTestReleases()}, nil)
+	w.got[1](kube.Cluster{Taken: time.Unix(1_000_000, 0), HelmReleases: helmTestReleases()}, nil)
 	tt.Frame()
 	hasTexts(t, tt, "helm-z", "shop", "web-1.0.3", "2.4", "12", "Details · helm-z", "pending-upgrade", "deployed")
 	if err := tt.Click("Details · helm-z"); err != nil {
@@ -54,6 +55,7 @@ func TestKubeHelm(t *testing.T) {
 		t.Fatalf("pending filter shows %v", tt.Texts())
 	}
 	a.cluster.query = "other-namespace"
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "No releases match the filters.")
 	if err := tt.Click("Pods"); err != nil {
@@ -62,7 +64,7 @@ func TestKubeHelm(t *testing.T) {
 	if running := w.running(); len(running) != 1 || running[0].Helm != "" || !w.stopped[1] {
 		t.Fatalf("watches = %+v", running)
 	}
-	w.got[1](kube.Cluster{Taken: time.Now(), HelmReleases: helmTestReleases()}, nil)
+	w.got[1](kube.Cluster{Taken: time.Unix(1_000_000, 0), HelmReleases: helmTestReleases()}, nil)
 	tt.Frame()
 	if tt.HasText("helm-z") {
 		t.Fatal("published data from a stopped Helm watch")
@@ -78,6 +80,7 @@ func TestKubeHelmMissing(t *testing.T) {
 	a.cluster.kind = kindHelm
 	a.openCluster("kind-dev")
 	tt := ui.NewTester(a.View, 1000, 680)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Helm unavailable", "Hearth couldn't find Helm")
 	if len(w.targets) != 0 {
@@ -93,13 +96,14 @@ func TestKubeHelmTable(t *testing.T) {
 			a.WatchCluster = w.watch
 			a.cluster.kind = kindHelm
 			a.openCluster("kind-dev")
-			tt := ui.NewTester(a.View, width, 680)
+			tt := ui.NewTester(a.View, float32(width), 680)
+			a.NotifyAll()
 			tt.Advance(time.Second)
 			releases := helmTestReleases()
 			for i := range 40 {
 				releases = append(releases, kube.HelmRelease{Name: fmt.Sprintf("release-%02d", i), Namespace: "a-long-namespace-used-for-the-test", Chart: "long-chart-name-with-a-version-1.0.0", Status: "deployed"})
 			}
-			w.got[0](kube.Cluster{Taken: time.Now(), HelmReleases: releases}, nil)
+			w.got[0](kube.Cluster{Taken: time.Unix(1_000_000, 0), HelmReleases: releases}, nil)
 			tt.Frame()
 			find := func(label string) ui.Rect {
 				t.Helper()
@@ -109,28 +113,28 @@ func TestKubeHelmTable(t *testing.T) {
 				}
 				return r
 			}
-			for _, pair := range [][2]string{{"RELEASE", "helm-z"}, {"CHART", "web-1.0.3"}, {"APP VERSION", "2.4"}} {
+			for _, pair := range [][2]string{{"Release", "helm-z"}, {"Chart", "web-1.0.3"}, {"App version", "2.4"}} {
 				if head, value := find(pair[0]), find(pair[1]); head.X-value.X > 0.1 || value.X-head.X > 0.1 {
 					t.Errorf("%s and %s start at %g and %g", pair[0], pair[1], head.X, value.X)
 				}
 			}
-			if head, value := find("REVISION"), find("12"); (head.X+head.W)-(value.X+value.W) > 0.5 || (value.X+value.W)-(head.X+head.W) > 0.5 {
+			if head, value := find("Revision"), find("12"); (head.X+head.W)-(value.X+value.W) > 0.5 || (value.X+value.W)-(head.X+head.W) > 0.5 {
 				t.Errorf("REVISION and 12 end at %g and %g", head.X+head.W, value.X+value.W)
 			}
 			var prevColX float32 = -1
-			for _, col := range []string{"RELEASE", "STATUS", "CHART", "APP VERSION", "REVISION"} {
+			for _, col := range []string{"Release", "Status", "Chart", "App version", "Revision"} {
 				r := find(col)
 				if r.X <= prevColX {
 					t.Fatalf("width %d: Helm column %q at X=%g not right of previous X=%g", width, col, r.X, prevColX)
 				}
 				prevColX = r.X
 			}
-			head, start := find("RELEASE"), find("helm-z")
+			head, start := find("Release"), find("helm-z")
 			if start.Y >= find("helm-a").Y {
 				t.Fatal("failed releases should appear first")
 			}
-			tt.Scroll(start.X+10, start.Y+8, 0, 190)
-			if header := find("RELEASE"); header.Y != head.Y {
+			tt.Scroll(ui.Point{X: start.X + 10, Y: start.Y + 8}, 0, 190)
+			if header := find("Release"); header.Y != head.Y {
 				t.Errorf("table header scrolled from %g to %g", head.Y, header.Y)
 			}
 			if label, ok := tt.Find("helm-z"); ok && label.Y == start.Y {
@@ -182,9 +186,9 @@ func TestKubeHelmDetails(t *testing.T) {
 				}
 				return func() { stopped++ }
 			}
-			tt := ui.NewTester(a.View, width, 680)
+			tt := ui.NewTester(a.View, float32(width), 680)
 			tt.Advance(time.Second)
-			w.got[0](kube.Cluster{Taken: time.Now(), HelmReleases: helmTestReleases()}, nil)
+			w.got[0](kube.Cluster{Taken: time.Unix(1_000_000, 0), HelmReleases: helmTestReleases()}, nil)
 			tt.Frame()
 			click := func(label string) {
 				t.Helper()
@@ -255,8 +259,9 @@ func TestKubeHelmRevisionDiff(t *testing.T) {
 	}
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
-	w.got[0](kube.Cluster{Taken: time.Now(), HelmReleases: helmTestReleases()}, nil)
+	w.got[0](kube.Cluster{Taken: time.Unix(1_000_000, 0), HelmReleases: helmTestReleases()}, nil)
 	tt.Frame()
 
 	if err := tt.Click("shop/helm-z"); err != nil {

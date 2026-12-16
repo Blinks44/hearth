@@ -2,15 +2,70 @@ package ui
 
 import (
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/locales"
+)
+
+var (
+	stateCardNarrowStyle = s.Of(s.Grow(1), s.Basis(0))
+	stateCardWideStyle   = s.MaxWidth(240)
+
+	detailColumnNarrowStyle = s.Of(s.Grow(1), s.Basis(0), s.MinWidth(0))
+	detailColumnWideStyle   = s.Of(s.Width(sideColDetail), s.NoShrink(true))
+
+	navListRowStyle = s.Of(
+		s.Direction(s.Horizontal),
+		s.Gap(10), s.MinHeight(46), s.Padding(8, 12, 8, 14),
+		s.Align(s.Center), s.Justify(s.Start),
+		s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0),
+		s.Hover(s.Background(pal.RowHover)),
+		colorFade,
+	)
+
+	navListChevronStyle = s.Of(
+		s.Width(14), s.Height(14), s.NoShrink(true),
+		s.TextColor(pal.TextFaint),
+		s.GroupHover(s.TextColor(s.Palette.Text)),
+		colorFade,
+	)
+
+	stepperBtnStyle = s.Of(
+		s.Width(28), s.Height(podActionHeight),
+		s.Align(s.Center), s.Justify(s.Center),
+		s.TextColor(s.Palette.Text),
+		s.Hover(s.Background(pal.Muted)),
+		s.Disabled(s.Background(s.Transparent), s.TextColor(pal.TextFaint)),
+		colorFade,
+	)
+
+	iconBtnBaseStyle = s.Of(
+		s.Width(24), s.Height(24), s.NoShrink(true),
+		s.Radius(6), s.Align(s.Center), s.Justify(s.Center),
+	)
+
+	iconBtnStyle = s.Of(
+		iconBtnBaseStyle,
+		s.TextColor(s.Palette.TextMuted),
+		s.Hover(s.Background(pal.Muted), s.TextColor(s.Palette.Text)),
+		colorFade,
+	)
+
+	hoverDangerIconBtnStyle = s.Of(
+		iconBtnBaseStyle,
+		s.TextColor(s.Palette.TextMuted),
+		s.Hover(s.Background(pal.DangerSoft), s.TextColor(s.Palette.Danger)),
+		colorFade,
+	)
 )
 
 // toolState returns what the last scan found of the tool by its ID, and
@@ -26,13 +81,13 @@ func (a *App) toolState(id string) (inventory.ToolState, bool) {
 
 // toolEmpty is a tool page's body when there is no copy to show: the scan
 // is under way, failed, or found none.
-func (a *App) toolEmpty(c *ui.Context, id, name string) {
-	a.toolEmptyWith(c, id, name, nil)
+func (a *App) toolEmpty(id, name string) {
+	a.toolEmptyWith(id, name, nil)
 }
 
 // toolEmptyWith is toolEmpty with an optional extra action button rendered
 // below the empty-state message.
-func (a *App) toolEmptyWith(c *ui.Context, id, name string, action func()) {
+func (a *App) toolEmptyWith(id, name string, action func()) {
 	text := locales.NotChecked()
 	if a.Scanning {
 		text = locales.Checking()
@@ -45,14 +100,14 @@ func (a *App) toolEmptyWith(c *ui.Context, id, name string, action func()) {
 			text = locales.ToolNotInstalled(name)
 		}
 	}
-	ui.Column(c).Grow(1).Center().Gap(8).Padding(0, 28).Children(func() {
-		ui.Icon(c, mustIcon(toolIcon(id))).Size(28, 28).TextColor(Colors(c.Theme()).TextFaint)
-		ui.Text(c, text).TextColor(c.Theme().TextMuted).TextAlign(ui.Center)
+	ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(8), s.Padding(0, 28)).Children(func() {
+		ui.Icon(mustIcon(toolIcon(id))).Style(s.Width(28), s.Height(28), s.TextColor(pal.TextFaint))
+		ui.Text(text).Style(s.TextColor(s.Palette.TextMuted), s.TextAlign(s.Center))
 		install, named := emptyInstalls[id]
 		if !named {
 			install = id
 		}
-		a.installPrimary(c, install)
+		a.installPrimary(install)
 		if action != nil {
 			action()
 		}
@@ -67,15 +122,17 @@ var emptyInstalls = map[string]string{"packages": "homebrew", "cpp": "", "databa
 // toolHead is the top of a tool's page: its logo, its name with what
 // badge adds beside it, and subtitle under them; on the right, the cards
 // of where the tool stands.
-func toolHead(c *ui.Context, id, name string, badge func(), subtitle string, cards func()) {
-	headRow(c, func() {
-		toolLogo(c, id, 48)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, name).FontSize(22).FontWeight(600).SingleLine()
-				badge()
+func toolHead(id, name string, badge func(), subtitle string, cards func()) {
+	headRow(func() {
+		toolLogo(id, 48)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Text(name).Style(s.FontSize(22), s.FontWeight(600), s.SingleLine(true))
+				if badge != nil {
+					badge()
+				}
 			})
-			ui.Text(c, subtitle).FontSize(12.5).TextColor(c.Theme().TextMuted).SingleLine()
+			ui.Text(subtitle).Style(s.FontSize(12.5), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 		})
 	}, cards)
 }
@@ -83,53 +140,50 @@ func toolHead(c *ui.Context, id, name string, badge func(), subtitle string, car
 // headRow is the top of a page: lead, its tile and title, with the cards
 // of where things stand beside it, or under it across the width in a
 // narrow window.
-func headRow(c *ui.Context, lead, cards func()) {
-	if narrow(c) {
-		ui.Column(c).Gap(14).Children(func() {
-			ui.Row(c).Gap(14).AlignItems(ui.Center).Children(lead)
-			ui.Row(c).Gap(8).Children(cards)
+func headRow(lead, cards func()) {
+	ui.Show(narrowReader(), func() {
+		ui.Column().Style(s.Gap(14)).Children(func() {
+			ui.Row().Style(s.Gap(14), s.Align(s.Center)).Children(lead)
+			ui.Row().Style(s.Gap(8)).Children(cards)
 		})
-		return
-	}
-	ui.Row(c).Gap(14).AlignItems(ui.Center).Children(func() {
-		lead()
-		ui.Row(c).Gap(8).Shrink(0).Children(cards)
+	}, func() {
+		ui.Row().Style(s.Gap(14), s.Align(s.Center)).Children(func() {
+			lead()
+			ui.Row().Style(s.Gap(8), s.NoShrink(true)).Children(cards)
+		})
 	})
 }
 
 // toolNote is a line of explanation under a table, after an info icon.
-func toolNote(c *ui.Context, text string) {
-	t := c.Theme()
-	ui.Row(c).Gap(8).Padding(0, 4).AlignItems(ui.Start).Children(func() {
-		ui.Icon(c, Icon("info")).Size(14, 14).Shrink(0).TextColor(Colors(t).TextFaint)
-		ui.Text(c, text).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+func toolNote(text string) {
+	ui.Row().Style(s.Gap(8), s.Padding(0, 4), s.Align(s.Start)).Children(func() {
+		ui.Icon(Icon("info")).Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(pal.TextFaint))
+		ui.Text(text).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.MinWidth(0))
 	})
 }
 
 // globalsCard lists packages installed globally under title, aside saying
 // by what, or says empty without any.
-func globalsCard(c *ui.Context, title, empty string, pkgs []inventory.Package, aside string) {
-	pal := Colors(c.Theme())
-	listCard(c, title, aside, func() {
+func globalsCard(title, empty string, pkgs []inventory.Package, aside string) {
+	listCard(title, aside, func() {
 		for _, p := range pkgs {
 			caption := p.Module
 			if len(p.Commands) > 0 {
 				caption = locales.PackageCommands(strings.Join(p.Commands, ", "))
 			}
-			listRow(c, p.Name, false, caption, func() {
-				ui.Text(c, p.Version).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+			listRow(p.Name, false, caption, func() {
+				ui.Text(p.Version).Style(s.Font(FontMono), s.FontSize(11.5), s.TextColor(pal.TextFaint), s.SingleLine(true))
 			})
 		}
 		if len(pkgs) == 0 {
-			cardNote(c, empty)
+			cardNote(empty)
 		}
 	})
 }
 
 // managedGlobalsCard is globalsCard with an overflow menu for updating or
 // removing packages owned by a supported global package manager.
-func (a *App) managedGlobalsCard(c *ui.Context, tool, title, empty string, pkgs []inventory.Package, aside string) {
-	pal := Colors(c.Theme())
+func (a *App) managedGlobalsCard(tool, title, empty string, pkgs []inventory.Package, aside string) {
 	det := a.detect(tool)
 	type row struct {
 		pkg        inventory.Package
@@ -148,37 +202,39 @@ func (a *App) managedGlobalsCard(c *ui.Context, tool, title, empty string, pkgs 
 			anyActions = true
 		}
 	}
-	listCard(c, title, aside, func() {
+	listCard(title, aside, func() {
 		for i, r := range rows {
 			pkg := r.pkg
 			caption := pkg.Module
 			if len(pkg.Commands) > 0 {
 				caption = locales.PackageCommands(strings.Join(pkg.Commands, ", "))
 			}
-			listRow(c, pkg.Name, false, caption, func() {
-				ui.Text(c, pkg.Version).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+			listRow(pkg.Name, false, caption, func() {
+				ui.Text(pkg.Version).Style(s.Font(FontMono), s.FontSize(11.5), s.TextColor(pal.TextFaint), s.SingleLine(true))
 				switch {
 				case r.canUpdate || r.canRemove:
-					rowMenu(c, iconButton(c.Key("pkg-menu:"+strconv.Itoa(i)+":"+pkg.Manager+":"+pkg.Name), "ellipsis", locales.MoreActions()), func(m *ui.Menu) {
-						if r.canUpdate && m.Item(locales.GlobalPkgUpdateAction()).Icon(menuIcon("circle-arrow-up")).Chosen() {
-							a.Propose(r.updatePlan)
+					rowMenu(iconButton("ellipsis", locales.MoreActions()).Key("global-pkg:"+pkg.Name+":"+strconv.Itoa(i)), func(m *ui.Menu) {
+						if r.canUpdate {
+							m.Item(locales.GlobalPkgUpdateAction()).Icon(menuIcon("circle-arrow-up")).OnClick(func() {
+								a.Propose(r.updatePlan)
+							})
 						}
 						if r.canRemove {
 							if r.canUpdate {
 								m.Separator()
 							}
-							if dangerItem(m.Item(locales.RemoveEllipsis()).Icon(menuIcon("trash-2"))).Chosen() {
+							dangerItem(m.Item(locales.RemoveEllipsis()).Icon(menuIcon("trash-2"))).OnClick(func() {
 								a.Propose(r.removePlan)
-							}
+							})
 						}
 					})
 				case anyActions:
-					disabledIconButton(c.Key("pkg-menu:"+strconv.Itoa(i)+":"+pkg.Manager+":"+pkg.Name), "ellipsis", locales.MoreActions())
+					disabledIconButton("ellipsis", locales.MoreActions()).Key("global-pkg-disabled:" + pkg.Name + ":" + strconv.Itoa(i))
 				}
 			})
 		}
 		if len(pkgs) == 0 {
-			cardNote(c, empty)
+			cardNote(empty)
 		}
 	})
 }
@@ -201,58 +257,60 @@ const actionButtonGap = 8
 
 // kpiStrip renders a single unified summary bar across the top of a page,
 // separating equal-width metric cells with 1px hairline dividers.
-func kpiStrip(c *ui.Context, cards func()) {
-	pal := Colors(c.Theme())
-	r := ui.Row(c).Gap(1).Radius(12).Clip().
-		Background(pal.Line).BorderWidth(1).BorderColor(pal.Divider)
-	if narrow(c) {
-		r.Wrap()
-	}
-	r.Children(cards)
+func kpiStrip(cards func()) {
+	ui.Row().Style(
+		s.Gap(1), s.Radius(12), s.Overflow(s.Clip),
+		s.Background(pal.Line), s.BorderWidth(1), s.BorderColor(pal.Divider),
+		s.Wrap(narrowReader()),
+	).Children(cards)
 }
 
 // stateCard is one of the toolHead's compact cards: a dot and a label, a value
 // and a caption.
-func stateCard(c *ui.Context, dot ui.Color, label, value, caption string) {
-	t := c.Theme()
-	pal := Colors(t)
-	e := ui.Column(c.Key("state-card:"+label)).Transition(stateCardMotion).MinWidth(128).Gap(3).Padding(10, 14)
-	if narrow(c) {
-		e.Grow(1).Basis(0)
-	} else {
-		e.MaxWidth(240)
-	}
-	e.Radius(12).Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(7, 7).Radius(3.5).Background(dot)
-			ui.Text(c, label).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
+func stateCard(dot s.Color, label, value, caption string) {
+	isNarrow := narrowReader()
+	ui.Column().Key("state-card:"+label).Style(
+		s.MinWidth(128), s.Gap(3), s.Padding(10, 14),
+		s.Radius(12), s.Background(s.Palette.Background),
+		s.BorderWidth(1), s.BorderColor(pal.Divider),
+		stateCardMotion,
+		s.Dynamic(func() s.Attr {
+			if isNarrow() {
+				return stateCardNarrowStyle
+			}
+			return stateCardWideStyle
+		}),
+	).Children(func() {
+		ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+			ui.Box().Style(s.Width(7), s.Height(7), s.Radius(3.5), s.Background(dot))
+			ui.Text(label).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 		})
-		clipped(c, value).Font(FontMono).FontSize(14).ContentTransition(ui.ContentTransition{Numeric: true})
-		clipped(c, caption).FontSize(10.5).TextColor(pal.TextFaint)
+		clipped(value).Style(s.Font(FontMono), s.FontSize(14)).ContentTransition(numericTransition)
+		clipped(caption).Style(s.FontSize(10.5), s.TextColor(pal.TextFaint))
 	})
 }
 
 // kpiCard is a compact 2-line metric cell inside kpiStrip, placing the caption
 // inline on the value baseline to avoid tall mostly-empty boxes.
-func kpiCard(c *ui.Context, dot ui.Color, label, value, caption string) {
-	ui.Column(c.Key("state-card:"+label)).Transition(stateCardMotion).
-		MinWidth(148).Grow(1).Basis(0).Gap(3).Padding(8, 14).Background(c.Theme().Background).Children(func() {
-		kpiCardContent(c, dot, label, value, caption)
+func kpiCard(dot s.Color, label, value, caption string) {
+	ui.Column().Key("state-card:"+label).Style(
+		s.MinWidth(148), s.Grow(1), s.Basis(0), s.Gap(3), s.Padding(8, 14),
+		s.Background(s.Palette.Background),
+		stateCardMotion,
+	).Children(func() {
+		kpiCardContent(dot, label, value, caption)
 	})
 }
 
-func kpiCardContent(c *ui.Context, dot ui.Color, label, value, caption string) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Size(6.5, 6.5).Radius(3.25).Background(dot).Shrink(0)
-		clipped(c, label).FontSize(11).TextColor(t.TextMuted)
+func kpiCardContent(dot s.Color, label, value, caption string) {
+	ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+		ui.Box().Style(s.Width(6.5), s.Height(6.5), s.Radius(3.25), s.Background(dot), s.NoShrink(true))
+		clipped(label).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 	})
-	ui.Row(c).Gap(7).AlignItems(ui.Baseline).MinWidth(0).Children(func() {
-		clippedTip(c, value, "", 14.5, 600).Shrink(0).ContentTransition(ui.ContentTransition{Numeric: true})
+	ui.Row().Style(s.Gap(7), s.Align(s.Baseline), s.MinWidth(0)).Children(func() {
+		clippedTip(value, "", 14.5, 600).Style(s.NoShrink(true)).ContentTransition(numericTransition)
 		if caption != "" {
-			clippedTip(c, caption, "", 11, 0).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
+			clippedTip(caption, "", 11, 0).Style(s.TextColor(pal.TextFaint), s.Grow(1), s.MinWidth(0))
 		}
 	})
 }
@@ -262,75 +320,121 @@ func kpiCardContent(c *ui.Context, dot ui.Color, label, value, caption string) {
 const narrowWidth = 1180
 
 // narrow reports a window too narrow for a side column.
-func narrow(c *ui.Context) bool {
-	w, _ := c.Size()
+func narrow() bool {
+	w := windowSize().Width
 	return w > 0 && w < narrowWidth
+}
+
+// narrowPeek reports whether the window is currently narrow without
+// subscribing to resize notifications.
+func narrowPeek() bool {
+	w := windowSizePeek().Width
+	return w > 0 && w < narrowWidth
+}
+
+// narrowReader binds to the current window's Size reader once at mount so
+// reactive predicates do not need to look up ui.Current on every resize.
+func narrowReader() func() bool {
+	size := ui.Current().Size()
+	return func() bool {
+		w := size.Get().Width
+		return w > 0 && w < narrowWidth
+	}
 }
 
 // columns lays out a page's main column and its side column of cards:
 // side by side, or one under the other in a narrow window. side may be nil.
-func columns(c *ui.Context, gap float32, main, side func()) {
-	wide := !narrow(c)
-	var outer ui.Element
-	if wide {
-		outer = ui.Row(c).Gap(18).AlignItems(ui.Start)
-	} else {
-		outer = ui.Column(c).Gap(18).AlignItems(ui.Stretch)
-	}
-	outer.Children(func() {
-		m := ui.Column(c).MinWidth(0).Gap(gap)
-		if wide {
-			m.Grow(1)
-		}
-		m.Children(main)
-		if side == nil {
-			return
-		}
-		s := ui.Column(c).Gap(14)
-		if wide {
-			s.Width(342).Shrink(0)
-		}
-		s.Children(side)
+func columns(gap float32, main, side func()) {
+	ui.Show(narrowReader(), func() {
+		ui.Column().Style(s.Gap(18), s.Align(s.Stretch)).Children(func() {
+			ui.Column().Style(s.MinWidth(0), s.Gap(gap)).Children(main)
+			if side != nil {
+				ui.Column().Style(s.Gap(14)).Children(side)
+			}
+		})
+	}, func() {
+		ui.Row().Style(s.Gap(18), s.Align(s.Start)).Children(func() {
+			ui.Column().Style(s.MinWidth(0), s.Gap(gap), s.Grow(1)).Children(main)
+			if side != nil {
+				ui.Column().Style(s.Gap(14), s.Width(sideColStandard), s.NoShrink(true)).Children(side)
+			}
+		})
 	})
 }
 
-// clipped is s on one line, cut with "…" where it does not fit.
-func clipped(c *ui.Context, s string) ui.Element {
-	return ui.Text(c, s).SingleLine()
+func readStr[V ui.StringValue](v V) string {
+	switch x := any(v).(type) {
+	case string:
+		return x
+	case func() string:
+		if x == nil {
+			return ""
+		}
+		return x()
+	case *ui.Signal[string]:
+		if x == nil {
+			return ""
+		}
+		return x.Get()
+	case *ui.Memo[string]:
+		if x == nil {
+			return ""
+		}
+		return x.Get()
+	case *ui.Async[string]:
+		if x == nil {
+			return ""
+		}
+		return x.Get()
+	default:
+		return reflect.ValueOf(v).String()
+	}
+}
+
+// clipped is str on one line, cut with "…" where it does not fit.
+func clipped[V ui.StringValue](str V) ui.Element {
+	return ui.Text(str).Style(s.SingleLine(true))
 }
 
 // tipIfTruncated attaches tip as a tooltip only when e's single-line text
 // was cut with "…" on the previous frame.
-func tipIfTruncated(e ui.Element, tip string) ui.Element {
-	if tip != "" && e.Truncated() {
-		e.Tooltip(tip)
+func tipIfTruncated[V ui.StringValue](e ui.Element, tip V) ui.Element {
+	if str, ok := any(tip).(string); ok && str == "" {
+		return e
 	}
+	cut := e.Truncated()
+	e.Tooltip(func() string {
+		if cut.Get() {
+			return readStr(tip)
+		}
+		return ""
+	})
 	return e
 }
 
-// clippedTip is clipped(c, s) with a tooltip that shows s only when the
+// clippedTip is clipped(str) with a tooltip that shows str only when the
 // text was cut with "…" on the previous frame.
-func clippedTip(c *ui.Context, s, font string, size float32, weight int) ui.Element {
-	e := ui.Text(c, s).SingleLine()
+func clippedTip[V ui.StringValue](str V, font string, size float32, weight s.Weight) ui.Element {
+	e := ui.Text(str).Style(s.SingleLine(true))
 	if font != "" {
-		e.Font(font)
+		e.Style(s.Font(font))
 	}
 	if size > 0 {
-		e.FontSize(size)
+		e.Style(s.FontSize(size))
 	}
 	if weight != 0 {
-		e.FontWeight(weight)
+		e.Style(s.FontWeight(weight))
 	}
-	return tipIfTruncated(e, s)
+	return tipIfTruncated(e, str)
 }
 
 // nameWidth is the width of a table's column of names, as packages' and
 // containers': a share of the table, for its names are as long as people
 // make them.
-func nameWidth(c *ui.Context) float32 {
-	w, _ := c.Size()
+func nameWidth() float32 {
+	w := windowSize().Width
 	table := w - 245 - 56 // the sidebar and the page's padding
-	if !narrow(c) {
+	if !(w > 0 && w < narrowWidth) {
 		table -= 342 + 18 // the side column
 	}
 	return min(max(table*0.3, 130), 240)
@@ -338,50 +442,24 @@ func nameWidth(c *ui.Context) float32 {
 
 // detailColumn is the column of the item chosen in a list beside it, as
 // on the Skills and MCP pages; in a narrow window the two share the width.
-func detailColumn(c *ui.Context) ui.Element {
-	if narrow(c) {
-		return ui.Column(c).Grow(1).Basis(0).MinWidth(0)
-	}
-	return ui.Column(c).Width(422).Shrink(0)
+func detailColumn() ui.Element {
+	isNarrow := narrowReader()
+	return ui.Column().Style(s.Dynamic(func() s.Attr {
+		if isNarrow() {
+			return detailColumnNarrowStyle
+		}
+		return detailColumnWideStyle
+	}))
 }
 
-// toolTabs switches a tool page, *tab, between the installed versions,
+// toolTabs switches a tool page, tab, between the installed versions,
 // the ones available, the projects and PATH.
-func toolTabs(c *ui.Context, key string, tab *int, installed, projectsCount int) {
-	t := c.Theme()
-	pal := Colors(t)
-	labels := []string{locales.Installed(), locales.Available(), locales.ProjectsTitle(), "PATH"}
-	ui.Row(c).Children(func() {
-		seg := ui.SegmentedBase(c.Key(key), tab, len(labels))
-		seg.Track.Gap(2).Padding(2).Radius(8).Background(pal.Muted).Children(func() {
-			var activeEl ui.Element
-			hasActive := false
-			for i, label := range labels {
-				s := seg.Segment(i).Gap(5).Padding(5, 12).Radius(6).AlignItems(ui.Center).Label(label)
-				color := t.TextMuted
-				if i == *tab {
-					activeEl = s
-					hasActive = true
-					if !canSlideIndicator(seg.Track, s) {
-						s.Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
-					}
-					color = t.Text
-				}
-				s.Children(func() {
-					ui.Text(c, label).FontSize(12.5).TextColor(color).SingleLine()
-					if i == 0 {
-						ui.Text(c, strconv.Itoa(installed)).FontSize(11.5).TextColor(pal.TextFaint)
-					} else if i == 2 && projectsCount > 0 {
-						ui.Text(c, strconv.Itoa(projectsCount)).FontSize(11.5).TextColor(pal.TextFaint)
-					}
-				})
-			}
-			if hasActive {
-				slidingIndicator(c, key, seg.Track, activeEl, 0, func(pill ui.Element) {
-					pill.Radius(6).Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
-				})
-			}
-		})
+func toolTabs(key string, tab *ui.Signal[int], installed, projectsCount int) {
+	segments(key, tab, []segment{
+		{locales.Installed(), strconv.Itoa(installed)},
+		{locales.Available(), ""},
+		{locales.ProjectsTitle(), positiveCount(projectsCount)},
+		{"PATH", ""},
 	})
 }
 
@@ -390,85 +468,94 @@ func toolTabs(c *ui.Context, key string, tab *int, installed, projectsCount int)
 // channel tells a copy's release channel, or how it came, and whether its
 // support has ended. The row of the copy the terminal runs, active, stands
 // out.
-func (a *App) versionTable(c *ui.Context, ins []inventory.Installation, rows []int, active int, channel func(in inventory.Installation) (string, bool)) {
+func (a *App) versionTable(ins []inventory.Installation, rows []int, active int, channel func(in inventory.Installation) (string, bool)) {
 	home := a.Home
-	t := c.Theme()
-	pal := Colors(t)
-	verW, statusW, srcW := float32(116), float32(122), float32(88)
-	if narrow(c) {
-		verW, statusW, srcW = 104, 108, 80
+	isNarrow := narrowReader()
+	verW := func() float32 {
+		if isNarrow() {
+			return 104
+		}
+		return 116
 	}
-	ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(10).Padding(9, 12, 9, 16).Children(func() {
+	statusW := func() float32 {
+		if isNarrow() {
+			return 108
+		}
+		return 122
+	}
+	srcW := func() float32 {
+		if isNarrow() {
+			return 80
+		}
+		return 88
+	}
+	ui.Column().Style(islandChromeStyle).Children(func() {
+		ui.Row().Style(s.Gap(10), s.Padding(9, 12, 9, 16)).Children(func() {
 			for _, h := range []struct {
 				title string
-				width float32
+				width func() float32
 			}{
 				{locales.ColumnVersion(), verW},
 				{locales.KubeClusterStatus(), statusW},
 				{locales.ColumnSource(), srcW},
-				{locales.ColumnFilePath(), 0},
+				{locales.ColumnFilePath(), nil},
 			} {
-				e := ui.Text(c, h.title).FontSize(11.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
-				if h.width > 0 {
-					e.Width(h.width).Shrink(0)
+				e := ui.Text(h.title).Style(s.FontSize(11.5), s.FontWeight(600), s.TextColor(pal.TextFaint), s.SingleLine(true))
+				if h.width != nil {
+					e.Style(s.Width(h.width), s.NoShrink(true))
 				} else {
-					e.Grow(1).MinWidth(0)
+					e.Style(s.Grow(1), s.MinWidth(0))
 				}
 			}
 			if a.Shell != nil {
-				ui.Box(c).Width(76).Shrink(0)
+				ui.Box().Style(s.Width(76), s.NoShrink(true))
 			}
 		})
 		for _, i := range rows {
 			in := ins[i]
 			ch, ended := channel(in)
-			row := ui.Row(c).Gap(10).Padding(12, 12, 12, 16).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
-			if i == active {
-				row.Background(pal.ActiveRow)
-			}
+			row := ui.Row().Style(s.Gap(10), s.Padding(12, 12, 12, 16), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0))
 			row.Children(func() {
-				ui.Column(c).Width(verW).Shrink(0).Gap(2).Children(func() {
-					ui.Text(c, copyVersion(in)).Font(FontMono).FontSize(13.5).SingleLine()
+				ui.Column().Style(s.Width(verW), s.NoShrink(true), s.Gap(2)).Children(func() {
+					ui.Text(copyVersion(in)).Style(s.Font(FontMono), s.FontSize(13.5), s.SingleLine(true))
 					if ch != "" {
-						clipped(c, ch).FontSize(11.5).TextColor(pal.TextFaint)
+						clipped(ch).Style(s.FontSize(11.5), s.TextColor(pal.TextFaint))
 					}
 				})
-				ui.Row(c).Width(statusW).Shrink(0).Gap(5).Wrap().AlignItems(ui.Center).Children(func() {
+				ui.Row().Style(s.Width(statusW), s.NoShrink(true), s.Gap(5), s.Wrap(true), s.Align(s.Center)).Children(func() {
 					hasChip := false
 					if in.Java != nil && in.Java.Home == a.javaHome() {
-						chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.JavaHomeChip())
+						chip(s.Palette.Warning, pal.WarningSoft, pal.WarningText, locales.JavaHomeChip())
 						hasChip = true
 					}
 					if in.Default {
-						chip(c, pal.TextFaint, pal.Muted, pal.MonoText, locales.ChipDefault())
+						chip(pal.TextFaint, pal.Muted, pal.MonoText, locales.ChipDefault())
 						hasChip = true
 					}
 					switch {
 					case i == active:
-						chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipInPath())
+						chip(s.Palette.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipInPath())
 						hasChip = true
 					case in.OnPath > 0 && !inventory.NeededBySystem(in):
-						chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ChipDuplicate())
+						chip(s.Palette.Warning, pal.WarningSoft, pal.WarningText, locales.ChipDuplicate())
 						hasChip = true
 					}
 					if ended {
-						chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ChipSupportEnded())
+						chip(s.Palette.Warning, pal.WarningSoft, pal.WarningText, locales.ChipSupportEnded())
 						hasChip = true
 					}
 					if inventory.NeededBySystem(in) {
-						chip(c, pal.TextFaint, pal.Muted, pal.MonoText, locales.ChipSystem())
+						chip(pal.TextFaint, pal.Muted, pal.MonoText, locales.ChipSystem())
 						hasChip = true
 					}
 					if !hasChip {
-						ui.Text(c, "—").FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+						ui.Text("—").Style(s.FontSize(11.5), s.TextColor(pal.TextFaint), s.SingleLine(true))
 					}
 				})
-				ui.Row(c).Width(srcW).Shrink(0).Children(func() { sourceBadge(c, in.Source) })
+				ui.Row().Style(s.Width(srcW), s.NoShrink(true)).Children(func() { sourceBadge(in.Source) })
 				p := displayPath(in, home)
-				clippedTip(c, p, FontMono, 11.5, 0).TextColor(t.TextMuted).Grow(1).MinWidth(0)
-				a.rowActions(c, in)
+				clippedTip(p, FontMono, 11.5, 0).Style(s.TextColor(s.Palette.TextMuted), s.Grow(1), s.MinWidth(0))
+				a.rowActions(in)
 			})
 		}
 	})
@@ -478,22 +565,22 @@ func (a *App) versionTable(c *ui.Context, ins []inventory.Installation, rows []i
 // is set up, with the active copy's manager first, or says there is none
 // and Hearth will use mise; extra adds rows for the copy in use on the
 // first card.
-func (a *App) managerCard(c *ui.Context, st inventory.ToolState, rows []int, active int, extra func(*ui.Context, inventory.Installation)) {
+func (a *App) managerCard(st inventory.ToolState, rows []int, active int, extra func(inventory.Installation)) {
 	ins := st.Installations
 	if len(st.Managers) == 0 {
-		listCard(c, locales.VersionManager(), "", func() {
+		listCard(locales.VersionManager(), "", func() {
 			if names := sourceNames(ins, rows, active); len(names) > 0 {
 				note := locales.NoVersionManager(toolTitle(st.Tool), strings.Join(names, ", "))
 				// PHP and the like do not install through mise.
 				if _, ok := ops.VersionPlan(ops.VersionInstall, ops.VersionTarget{Tool: st.Tool, Manager: "mise", Version: "0"}, nil); !ok {
 					note = locales.NoVersionManagerOwn(toolTitle(st.Tool), strings.Join(names, ", "))
 				}
-				cardNote(c, note)
+				cardNote(note)
 			} else {
-				cardNote(c, locales.NoVersionManagerNone(toolTitle(st.Tool)))
+				cardNote(locales.NoVersionManagerNone(toolTitle(st.Tool)))
 			}
 			if active >= 0 && extra != nil {
-				extra(c, ins[active])
+				extra(ins[active])
 			}
 		})
 		return
@@ -513,7 +600,7 @@ func (a *App) managerCard(c *ui.Context, st inventory.ToolState, rows []int, act
 		ordered = append(ordered, m)
 	}
 	for idx, m := range ordered {
-		listCard(c, locales.VersionManager()+" · "+m.Name, m.Version, func() {
+		listCard(locales.VersionManager()+" · "+m.Name, m.Version, func() {
 			def := "—"
 			for _, in := range ins {
 				if in.Default && in.Source.Manager == m.Name {
@@ -526,34 +613,35 @@ func (a *App) managerCard(c *ui.Context, st inventory.ToolState, rows []int, act
 			}
 			// A manager that keeps no default, as uv, has no row of it.
 			if def != "—" || len(m.Settings) == 0 {
-				listRow(c, locales.DefaultVersion(), false, "", func() {
-					ui.Text(c, def).Font(FontMono).FontSize(12).TextColor(Colors(c.Theme()).MonoText).SingleLine()
+				listRow(locales.DefaultVersion(), false, "", func() {
+					ui.Text(def).Style(s.Font(FontMono), s.FontSize(12), s.TextColor(pal.MonoText), s.SingleLine(true))
 				})
 			}
 			if title, caption := hookup(m); title != "" {
-				listRow(c, title, false, caption, func() { stateText(c, true) })
+				listRow(title, false, caption, func() { stateText(true) })
 			}
 			// Hooked in for the apps alone, mise still does not switch
 			// versions in the terminal.
 			if m.Name == "mise" && !m.Activated && !m.Shims && a.BuildPlan != nil {
-				listRowWrapped(c, locales.MiseHook(), locales.MiseNotHooked(), func() {
-					ui.Button(c.Key("mise-setup:"+st.Tool), locales.MiseSetUp()).Shrink(0).OnClick(a.setUpMise)
+				listRowWrapped(locales.MiseHook(), locales.MiseNotHooked(), func() {
+					ui.Button(locales.MiseSetUp()).Key("mise-setup:" + st.Tool).Style(s.NoShrink(true)).OnClick(a.setUpMise)
 				})
 			}
 			if m.ConfigPath != "" {
 				cfgPath := m.ConfigPath
-				listRow(c, locales.ManagerGlobalConfig(), false, tilde(cfgPath, a.Home), func() {
-					ui.Row(c).Gap(2).AlignItems(ui.Center).Children(func() {
+				listRow(locales.ManagerGlobalConfig(), false, tilde(cfgPath, a.Home), func() {
+					ui.Row().Style(s.Gap(2), s.Align(s.Center)).Children(func() {
 						if a.canOpenFile() {
-							iconButton(c.Key("mgr-open:"+m.Name), "external-link", locales.OpenFile(filepath.Base(cfgPath))).
-								OnClick(func() { a.openFile(c, cfgPath) })
+							iconButton("external-link", locales.OpenFile(filepath.Base(cfgPath))).
+								Key("open-mgr-cfg:" + m.Name).
+								OnClick(func() { a.openFile(cfgPath) })
 						}
-						a.pathActions(c, "mgr-cfg:"+m.Name, cfgPath)
+						a.pathActions("mgr-cfg:"+m.Name, cfgPath)
 					})
 				})
 			}
 			for _, setting := range managerSettings(m) {
-				listRow(c, setting.title, false, setting.caption, func() { stateText(c, setting.on) })
+				listRow(setting.title, false, setting.caption, func() { stateText(setting.on) })
 			}
 			// A manager that does not switch at all, as uv, says so by
 			// its settings.
@@ -569,10 +657,10 @@ func (a *App) managerCard(c *ui.Context, st inventory.ToolState, rows []int, act
 						caption = ""
 					}
 				}
-				listRow(c, locales.SwitchOnCd(), false, caption, func() { stateText(c, m.SwitchOnCD) })
+				listRow(locales.SwitchOnCd(), false, caption, func() { stateText(m.SwitchOnCD) })
 			}
 			if idx == 0 && active >= 0 && extra != nil {
-				extra(c, ins[active])
+				extra(ins[active])
 			}
 		})
 	}
@@ -588,6 +676,8 @@ func (a *App) setUpMise() {
 func (a *App) proposeOrSay(p ops.Plan, err error) {
 	if err != nil {
 		a.planErr = err.Error()
+		a.NotifyOps()
+		a.Notify()
 		return
 	}
 	a.Propose(p)
@@ -617,28 +707,29 @@ func hookup(m inventory.Manager) (title, caption string) {
 
 // listCard is a card of rows under a title, with a note on the right of
 // the title when aside is not empty.
-func listCard(c *ui.Context, title, aside string, rows func()) {
+func listCard(title, aside string, rows func()) {
 	var headerAside func()
 	if aside != "" {
 		headerAside = func() {
-			ui.Text(c, aside).Font(FontMono).FontSize(11).TextColor(Colors(c.Theme()).TextFaint).SingleLine()
+			ui.Text(aside).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
 		}
 	}
-	listCardHeader(c, title, headerAside, rows)
+	listCardHeader(title, headerAside, rows)
 }
 
-// listCardHeader is a list card whose header right side is built by aside.
-func listCardHeader(c *ui.Context, title string, aside func(), rows func()) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(8).Padding(12, 14, 10, 14).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, title).FontSize(13.5).FontWeight(600).Grow(1).SingleLine()
+// listCardHeader renders a section title + optional aside directly on Canvas
+// above a 12px-radius white island containing rows.
+func listCardHeader(title string, aside func(), rows func()) {
+	ui.Column().Style(s.Gap(6)).Children(func() {
+		ui.Row().Style(groupHeaderRowStyle).Children(func() {
+			ui.Text(title).Style(groupHeaderTitleStyle)
 			if aside != nil {
 				aside()
 			}
 		})
-		rows()
+		ui.Column().Style(islandChromeStyle).Children(func() {
+			ui.Column().Style(s.Margin(-1, 0, 0, 0)).Children(rows)
+		})
 	})
 }
 
@@ -646,16 +737,17 @@ func listCardHeader(c *ui.Context, title string, aside func(), rows func()) {
 // ("brand/<slug>") or a Lucide icon ("lucide/<name>"). Large hero tiles sit
 // directly on Canvas and use a crisp white surface; compact row tiles sit
 // inside white cards and use a subtle inset surface.
-func entityTile(c *ui.Context, iconKey string, size float32) {
-	t := c.Theme()
-	pal := Colors(t)
+func entityTile(iconKey string, size float32) {
 	bg, border := pal.Subtle, pal.Line
 	if size >= 40 {
-		bg, border = t.Background, pal.Divider
+		bg, border = s.Palette.Background, pal.Divider
 	}
-	ui.Box(c).Size(size, size).Shrink(0).Radius(size / 4).Center().Background(bg).
-		BorderWidth(1).BorderColor(border).Children(func() {
-		iconOrLogo(c, iconKey, size*0.57, t.TextMuted)
+	ui.Box().Style(
+		s.Width(size), s.Height(size), s.NoShrink(true),
+		s.Radius(size/4), s.Align(s.Center), s.Justify(s.Center),
+		s.Background(bg), s.BorderWidth(1), s.BorderColor(border),
+	).Children(func() {
+		iconOrLogo(iconKey, size*0.57, s.Palette.TextMuted)
 	})
 }
 
@@ -667,43 +759,44 @@ type detailFactRow struct {
 	plain   bool // prose value instead of monospace
 	tooltip string
 	chip    bool
-	chipBg  ui.Color
-	chipFg  ui.Color
+	chipBg  s.Color
+	chipFg  s.Color
 	end     func()
 }
 
 // detailFactsCard draws a bordered key-value card with standard inspector side
 // margins: muted label on the left, prominent selectable value in the middle,
 // and optional icon actions on the right.
-func detailFactsCard(c *ui.Context, rows []detailFactRow) {
+func detailFactsCard(rows []detailFactRow) {
 	if len(rows) == 0 {
 		return
 	}
-	t := c.Theme()
-	pal := Colors(t)
-	box := ui.Column(c).Radius(9).Clip().BorderWidth(1).BorderColor(pal.Line).Margin(0, 16, 6, 16)
-	box.Children(func() {
+	ui.Column().Style(
+		s.Radius(9), s.Overflow(s.Clip),
+		s.BorderWidth(1), s.BorderColor(pal.Line),
+		s.Margin(0, 16, 6, 16),
+	).Children(func() {
 		for i, r := range rows {
 			k := r.key
 			if k == "" {
 				k = "fact-" + strconv.Itoa(i)
 			}
-			row := ui.Row(c.Key(k)).Padding(7, 12).Gap(10).AlignItems(ui.Center)
+			row := ui.Row().Key(k).Style(s.Padding(7, 12), s.Gap(10), s.Align(s.Center))
 			if i < len(rows)-1 {
-				row.BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+				row.Style(s.BorderWidth(0, 0, 1, 0), s.BorderColor(pal.Line))
 			}
 			row.Children(func() {
-				ui.Text(c, r.label).Width(116).Shrink(0).FontSize(12).TextColor(t.TextMuted).Wrap()
+				ui.Text(r.label).Style(s.Width(116), s.NoShrink(true), s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 				if r.chip {
-					ui.Row(c).Grow(1).MinWidth(0).Children(func() {
-						aiTag(c, r.value, r.chipBg, r.chipFg)
+					ui.Row().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+						aiTag(r.value, r.chipBg, r.chipFg)
 					})
 				} else {
-					val := ui.Text(c, r.value).Grow(1).MinWidth(0).Wrap().Selectable()
+					val := ui.Text(r.value).Selectable().Style(s.Grow(1), s.MinWidth(0))
 					if r.plain {
-						val.FontSize(12)
+						val.Style(s.FontSize(12))
 					} else {
-						val.Font(FontMono).FontSize(11.5)
+						val.Style(s.Font(FontMono), s.FontSize(11.5))
 					}
 					if r.tooltip != "" {
 						val.Tooltip(r.tooltip)
@@ -719,42 +812,39 @@ func detailFactsCard(c *ui.Context, rows []detailFactRow) {
 
 // listRow is a row of a list card: a name, mono for a version, with a
 // caption under it, and what end builds on the right.
-func listRow(c *ui.Context, name string, mono bool, caption string, end func()) {
-	drawListRow(c, "", name, mono, caption, false, end)
+func listRow(name string, mono bool, caption string, end func()) {
+	drawListRow("", name, mono, caption, false, end)
 }
 
 // listRowWithTile is listRow with a 28x28 icon/logo tile on the left.
-func listRowWithTile(c *ui.Context, iconKey, name string, mono bool, caption string, end func()) {
-	drawListRow(c, iconKey, name, mono, caption, false, end)
+func listRowWithTile(iconKey, name string, mono bool, caption string, end func()) {
+	drawListRow(iconKey, name, mono, caption, false, end)
 }
 
-func listRowWrapped(c *ui.Context, name, caption string, end func()) {
-	drawListRow(c, "", name, false, caption, true, end)
+func listRowWrapped(name, caption string, end func()) {
+	drawListRow("", name, false, caption, true, end)
 }
 
-func drawListRow(c *ui.Context, iconKey, name string, mono bool, caption string, wrap bool, end func()) {
-	pal := Colors(c.Theme())
-	ui.Row(c).Gap(10).MinHeight(46).Padding(8, 12, 8, 14).AlignItems(ui.Center).
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+func drawListRow(iconKey, name string, mono bool, caption string, wrap bool, end func()) {
+	ui.Row().Style(
+		s.Gap(10), s.MinHeight(46), s.Padding(8, 12, 8, 14),
+		s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0),
+	).Children(func() {
 		if iconKey != "" {
-			entityTile(c, iconKey, 28)
+			entityTile(iconKey, 28)
 		}
-		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			n := ui.Text(c, name).FontSize(13)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+			n := ui.Text(name).Style(s.FontSize(13))
 			if mono {
-				n.Font(FontMono)
+				n.Style(s.Font(FontMono))
 			}
-			if wrap {
-				n.Wrap()
-			} else {
-				tipIfTruncated(n.SingleLine(), name)
+			if !wrap {
+				tipIfTruncated(n.Style(s.SingleLine(true)), name)
 			}
 			if caption != "" {
-				e := ui.Text(c, caption).FontSize(11.5).TextColor(pal.TextFaint)
-				if wrap {
-					e.Wrap()
-				} else {
-					tipIfTruncated(e.SingleLine(), caption)
+				e := ui.Text(caption).Style(s.FontSize(11.5), s.TextColor(pal.TextFaint))
+				if !wrap {
+					tipIfTruncated(e.Style(s.SingleLine(true)), caption)
 				}
 			}
 		})
@@ -767,161 +857,233 @@ func drawListRow(c *ui.Context, iconKey, name string, mono bool, caption string,
 // navListRow is a full-width clickable card row that navigates elsewhere, with
 // subtle row hover feedback and a trailing chevron instead of a wide button.
 // actionLabel sets the accessible name when non-empty.
-func navListRow(c *ui.Context, key any, name, caption, actionLabel string, onClick func()) {
-	t := c.Theme()
-	pal := Colors(t)
+func navListRow(key any, name, caption, actionLabel string, onClick func()) {
 	label := actionLabel
 	if label == "" {
 		label = name
 	}
-	b := ui.ButtonBase(c.Key(key)).Row().Gap(10).MinHeight(46).Padding(8, 12, 8, 14).AlignItems(ui.Center).
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(label).Transition(colorFade).OnClick(onClick)
-	chevColor := pal.TextFaint
-	if b.Hovered() {
-		b.Background(pal.Subtle)
-		chevColor = t.Text
+	b := ui.ButtonBase().Group().Label(label).OnClick(onClick).Style(navListRowStyle)
+	if key != nil && key != "" {
+		b.Key(key)
 	}
 	b.Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			tipIfTruncated(ui.Text(c, name).FontSize(13).SingleLine(), name)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+			tipIfTruncated(ui.Text(name).Style(s.FontSize(13), s.SingleLine(true)), name)
 			if caption != "" {
-				tipIfTruncated(ui.Text(c, caption).FontSize(11.5).TextColor(pal.TextFaint).SingleLine(), caption)
+				tipIfTruncated(ui.Text(caption).Style(s.FontSize(11.5), s.TextColor(pal.TextFaint), s.SingleLine(true)), caption)
 			}
 		})
-		ui.Icon(c, Icon("chevron-right")).Size(14, 14).Shrink(0).TextColor(chevColor)
+		ui.Icon(Icon("chevron-right")).Style(navListChevronStyle)
 	})
 }
 
 // toggle is a switch, green when on as the designs have it: the theme's
 // accent, Hearth's orange, is for buttons.
-func toggle(c *ui.Context, key any, on *bool) ui.Element {
-	sw := ui.Switch(c.Key(key), on)
-	if *on {
-		sw.Background(c.Theme().Success)
+func toggle(key any, on *ui.Signal[bool]) ui.Element {
+	sw := ui.Switch(on, "").Style(s.Radius(10), s.Checked(s.Background(s.Palette.Success)))
+	if key != nil && key != "" {
+		sw.Key(key)
 	}
 	return sw
+}
+
+// codeEditorBox renders a bordered rounded native editor.View synced with sig,
+// with syntax highlighting for langFile (for example "AGENTS.md",
+// "kubeconfig.yaml", or "value.json"), soft wrap, and Hearth's FontMono chrome.
+func codeEditorBox(key, label, langFile, placeholder string, sig *ui.Signal[string], height float32, readOnly bool, onChange func()) ui.Element {
+	buf := editor.NewBuffer(sig.Peek())
+	if langFile != "" {
+		if lang := editor.LanguageFor(langFile); lang != nil {
+			buf.SetLanguage(lang)
+		}
+	}
+	st := &editor.State{
+		Buffer:          buf,
+		Font:            editor.Font{Family: FontMono, Size: 12},
+		LineHeight:      1.5,
+		GutterDigits:    2,
+		SoftWrap:        true,
+		NoFolding:       true,
+		NoScrollPastEnd: true,
+		ReadOnly:        readOnly,
+		Placeholder:     placeholder,
+		Label:           label,
+	}
+	ui.Watch(st.Version, func(_, _ uint64) {
+		cur := buf.String()
+		if sig.Peek() != cur {
+			sig.Set(cur)
+			if onChange != nil {
+				onChange()
+			}
+		}
+	})
+	ui.Watch(sig.Get, func(next, _ string) {
+		if buf.String() != next {
+			buf.Reset(next)
+			st.Refresh()
+		}
+	})
+	var view ui.Element
+	ui.Box().Style(
+		s.Width(s.Fill), s.Height(height), s.Radius(8), s.Overflow(s.Clip),
+		s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(pal.ControlBorder),
+	).Children(func() {
+		view = editor.View(st).Key(key).Style(s.Width(s.Fill), s.Height(s.Fill))
+	})
+	return view
+}
+
+// toggleStatic renders a toggle with a fixed snapshot state (typically inside
+// a Dynamic/DynamicOn that rebuilds when the state changes) and calls onToggle
+// on user click, reverting until the real state flips. Unlike toggleAction, it
+// creates no ui.Watch.
+func toggleStatic(key any, on bool, onToggle func(bool)) ui.Element {
+	sig := ui.NewSignal(on)
+	return toggle(key, sig).OnChange(func() {
+		next := sig.Peek()
+		if onToggle != nil {
+			onToggle(next)
+		}
+		sig.Set(on)
+	})
+}
+
+// toggleAction renders a toggle whose state follows get via ui.Watch and calls
+// onToggle on user change, reverting until the real state flips.
+func toggleAction(key any, get func() bool, onToggle func(bool)) ui.Element {
+	sig := ui.NewSignal(ui.Untrack(get))
+	ui.Watch(get, func(v, _ bool) {
+		sig.Set(v)
+	})
+	return toggle(key, sig).OnChange(func() {
+		next := sig.Peek()
+		if onToggle != nil {
+			onToggle(next)
+		}
+		sig.Set(ui.Untrack(get))
+	})
 }
 
 // stepper is a bordered numeric control [- | value | +] with centered minus
 // and plus icon buttons, shared between Colima resource limits and Kubernetes
 // replica scaling.
-func stepper(c *ui.Context, value string, valueMinWidth float32, lessKey, moreKey, lessLabel, moreLabel string, lessOff, moreOff bool, onLess, onMore func()) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Row(c).Height(podActionHeight).Radius(6).Clip().BorderWidth(1).BorderColor(pal.ControlBorder).AlignItems(ui.Center).
-		Children(func() {
-			step := func(key, icon, label string, off bool, click func()) {
-				b := ui.ButtonBase(c.Key(key)).Size(28, podActionHeight).Center().Label(label).Tooltip(label).
-					Disabled(off).OnClick(click)
-				color := t.Text
-				switch {
-				case off:
-					color = pal.TextFaint
-				case b.Hovered():
-					b.Background(pal.Muted)
-				}
-				b.Children(func() { ui.Icon(c, Icon(icon)).Size(13, 13).TextColor(color) })
+func stepper(value string, valueMinWidth float32, lessKey, moreKey, lessLabel, moreLabel string, lessOff, moreOff bool, onLess, onMore func()) {
+	ui.Row().Style(
+		s.Height(podActionHeight), s.Radius(6), s.Overflow(s.Clip),
+		s.BorderWidth(1), s.BorderColor(pal.ControlBorder), s.Align(s.Center),
+	).Children(func() {
+		step := func(key, icon, label string, off bool, click func()) {
+			b := ui.ButtonBase().Style(stepperBtnStyle).Label(label).Tooltip(label).
+				Disabled(off).OnClick(click)
+			if key != "" {
+				b.Key(key)
 			}
-			step(lessKey, "minus", lessLabel, lessOff, onLess)
-			ui.Row(c).Height(podActionHeight).MinWidth(valueMinWidth).Padding(0, 8).AlignItems(ui.Center).Justify(ui.Center).
-				BorderWidth(0, 1, 0, 1).BorderColor(pal.ControlBorder).Children(func() {
-				ui.Text(c, value).Font(FontMono).FontSize(12.5).SingleLine()
+			b.Children(func() {
+				ui.Icon(Icon(icon)).Style(s.Width(13), s.Height(13))
 			})
-			step(moreKey, "plus", moreLabel, moreOff, onMore)
+		}
+		step(lessKey, "minus", lessLabel, lessOff, onLess)
+		ui.Row().Style(
+			s.Height(podActionHeight), s.MinWidth(valueMinWidth), s.Padding(0, 8),
+			s.Align(s.Center), s.Justify(s.Center),
+			s.BorderColor(pal.ControlBorder), s.BorderWidth(0, 1, 0, 1),
+		).Children(func() {
+			ui.Text(value).Style(s.Font(FontMono), s.FontSize(12.5), s.SingleLine(true))
 		})
+		step(moreKey, "plus", moreLabel, moreOff, onMore)
+	})
 }
 
 // cardNote is a list card's text in place of rows.
-func cardNote(c *ui.Context, text string) {
-	ui.Text(c, text).FontSize(12).TextColor(c.Theme().TextMuted).Padding(10, 14, 14, 14).
-		BorderWidth(1, 0, 0, 0).BorderColor(Colors(c.Theme()).Line)
+func cardNote(text string) {
+	ui.Text(text).Style(
+		s.FontSize(12), s.TextColor(s.Palette.TextMuted),
+		s.Padding(12, 14),
+		s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0),
+	)
 }
 
 // stateText says whether a setting is on.
-func stateText(c *ui.Context, on bool) {
-	pal := Colors(c.Theme())
+func stateText(on bool) {
 	if on {
-		ui.Text(c, locales.StateOn()).FontSize(12).FontWeight(500).TextColor(pal.SuccessText).SingleLine()
+		ui.Text(locales.StateOn()).Style(s.FontSize(12), s.FontWeight(500), s.TextColor(pal.SuccessText), s.SingleLine(true))
 		return
 	}
-	ui.Text(c, locales.StateOff()).FontSize(12).TextColor(pal.TextFaint).SingleLine()
+	ui.Text(locales.StateOff()).Style(s.FontSize(12), s.TextColor(pal.TextFaint), s.SingleLine(true))
 }
 
 // pathCard shows how the terminal finds command: the copies in its PATH
 // in order, as which -a lists them, the first used and the rest shadowed;
 // and warnings when apps started outside the terminal run another one,
 // and when another copy lies unused behind the first.
-func pathCard(c *ui.Context, command string, ins []inventory.Installation, active int, home string) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c).Gap(10).Padding(14).Radius(12).Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, Icon("terminal")).Size(15, 15).TextColor(t.TextMuted)
-			ui.Text(c, locales.HowTerminalFinds(command)).FontSize(13.5).FontWeight(600).SingleLine()
+func pathCard(command string, ins []inventory.Installation, active int, home string) {
+	ui.Column().Style(s.Gap(6)).Children(func() {
+		ui.Row().Style(s.Gap(8), s.Padding(0, 4), s.Align(s.Center)).Children(func() {
+			ui.Icon(Icon("terminal")).Style(s.Width(15), s.Height(15), s.TextColor(s.Palette.TextMuted))
+			ui.Text(locales.HowTerminalFinds(command)).Style(s.FontSize(13.5), s.FontWeight(600), s.TextColor(s.Palette.Text), s.SingleLine(true))
 		})
-		entries := pathOrder(ins)
-		ui.Column(c).Gap(2).Padding(10, 6, 6, 6).Radius(9).Background(pal.Subtle).
-			BorderWidth(1).BorderColor(pal.Line).Font(FontMono).Children(func() {
-			ui.Row(c).Gap(6).Padding(0, 0, 4, 10).Children(func() {
-				ui.Text(c, "$").FontSize(12).TextColor(pal.TextFaint)
-				ui.Text(c, whichAllCommand+" "+command).FontSize(12)
-			})
-			if len(entries) == 0 {
-				ui.Text(c, locales.PathEmpty(command)).Font(FontSans).FontSize(12).TextColor(t.TextMuted).Padding(7, 10)
-			}
-			for n, i := range entries {
-				in := ins[i]
-				shown := in
-				if in.Source.Shim && n == 0 && active >= 0 {
-					shown = ins[active]
-				}
-				entry := ui.Row(c).Gap(10).Padding(7, 10).Radius(6).AlignItems(ui.Center)
-				color, tag, tagBg, tagText := t.TextMuted, locales.TagShadowed(), pal.Muted, t.TextMuted
-				if n == 0 || i == active {
-					entry.Background(t.Background).BorderWidth(1).BorderColor(pal.Line)
-					color, tag, tagBg, tagText = t.Text, locales.TagUsed(), pal.SuccessSoft, pal.SuccessText
-				}
-				if in.Stub {
-					tag, tagBg, tagText = locales.TagStub(), pal.WarningSoft, pal.WarningText
-				}
-				entry.Children(func() {
-					ui.Text(c, strconv.Itoa(n+1)).FontSize(11.5).TextColor(pal.TextFaint)
-					clipped(c, tilde(in.Path, home)).FontSize(12).TextColor(color).Grow(1).MinWidth(0)
-					if shown.Version != "" {
-						ui.Text(c, copyVersion(shown)).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
-					}
-					ui.Text(c, tag).Font(FontSans).FontSize(10.5).FontWeight(500).TextColor(tagText).
-						Padding(1, 6).Radius(5).Background(tagBg).SingleLine()
+		ui.Column().Style(s.Gap(10), s.Padding(14), s.Radius(12), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(pal.Divider)).Children(func() {
+			entries := pathOrder(ins)
+			ui.Column().Style(s.Gap(2), s.Padding(10, 6, 6, 6), s.Radius(9), s.Background(pal.RowHover), s.BorderWidth(1), s.BorderColor(pal.Line), s.Font(FontMono)).Children(func() {
+				ui.Row().Style(s.Gap(6), s.Padding(0, 0, 4, 10)).Children(func() {
+					ui.Text("$").Style(s.FontSize(12), s.TextColor(pal.TextFaint))
+					ui.Text(whichAllCommand + " " + command).Style(s.FontSize(12))
 				})
+				if len(entries) == 0 {
+					ui.Text(locales.PathEmpty(command)).Style(s.Font(FontSans), s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Padding(7, 10))
+				}
+				for n, i := range entries {
+					in := ins[i]
+					shown := in
+					if in.Source.Shim && n == 0 && active >= 0 {
+						shown = ins[active]
+					}
+					entry := ui.Row().Style(s.Gap(10), s.Padding(7, 10), s.Radius(6), s.Align(s.Center))
+					color, tag, tagBg, tagText := s.Palette.TextMuted, locales.TagShadowed(), pal.Muted, s.Palette.TextMuted
+					if n == 0 || i == active {
+						entry.Style(s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(pal.Line))
+						color, tag, tagBg, tagText = s.Palette.Text, locales.TagUsed(), pal.SuccessSoft, pal.SuccessText
+					}
+					if in.Stub {
+						tag, tagBg, tagText = locales.TagStub(), pal.WarningSoft, pal.WarningText
+					}
+					entry.Children(func() {
+						ui.Text(strconv.Itoa(n+1)).Style(s.FontSize(11.5), s.TextColor(pal.TextFaint))
+						clipped(tilde(in.Path, home)).Style(s.FontSize(12), s.TextColor(color), s.Grow(1), s.MinWidth(0))
+						if shown.Version != "" {
+							ui.Text(copyVersion(shown)).Style(s.FontSize(11.5), s.TextColor(pal.TextFaint), s.SingleLine(true))
+						}
+						ui.Text(tag).Style(s.Font(FontSans), s.FontSize(10.5), s.FontWeight(500), s.TextColor(tagText), s.Padding(1, 6), s.Radius(5), s.Background(tagBg), s.SingleLine(true))
+					})
+				}
+			})
+			// That apps do not find the command is only worth knowing, as on
+			// the overview.
+			if active >= 0 && inventory.GUICopy(ins) < 0 {
+				toolNote(locales.GuiNotFound(command))
+			}
+			for _, warning := range []string{guiWarning(ins, active), shadowWarning(ins, entries, active, home), stubWarning(ins, entries, home)} {
+				if warning == "" {
+					continue
+				}
+				warningRow(warning)
 			}
 		})
-		// That apps do not find the command is only worth knowing, as on
-		// the overview.
-		if active >= 0 && inventory.GUICopy(ins) < 0 {
-			toolNote(c, locales.GuiNotFound(command))
-		}
-		for _, warning := range []string{guiWarning(ins, active), shadowWarning(ins, entries, active, home), stubWarning(ins, entries, home)} {
-			if warning == "" {
-				continue
-			}
-			warningRow(c, warning)
-		}
 	})
 }
 
 // warningRow is a warning inside a card.
-func warningRow(c *ui.Context, text string) {
-	warningWith(c, text, nil)
+func warningRow(text string) {
+	warningWith(text, nil)
 }
 
 // warningWith is warningRow with what action adds after the text, as a
 // button; nil adds nothing.
-func warningWith(c *ui.Context, text string, action func()) {
-	pal := Colors(c.Theme())
-	ui.Row(c).Gap(10).Padding(10, 10, 10, 12).Radius(9).AlignItems(ui.Center).Background(pal.WarningSoft).Shrink(0).Children(func() {
-		ui.Icon(c, Icon("triangle-alert")).Size(16, 16).Shrink(0).TextColor(c.Theme().Warning)
-		ui.Text(c, text).FontSize(12).TextColor(pal.WarningText).Wrap().Grow(1).MinWidth(0)
+func warningWith(text string, action func()) {
+	ui.Row().Style(s.Gap(10), s.Padding(10, 10, 10, 12), s.Radius(9), s.Align(s.Center), s.Background(pal.WarningSoft), s.NoShrink(true)).Children(func() {
+		ui.Icon(Icon("triangle-alert")).Style(s.Width(16), s.Height(16), s.NoShrink(true), s.TextColor(s.Palette.Warning))
+		ui.Text(text).Style(s.FontSize(12), s.TextColor(pal.WarningText), s.Grow(1), s.MinWidth(0))
 		if action != nil {
 			action()
 		}
@@ -930,11 +1092,10 @@ func warningWith(c *ui.Context, text string, action func()) {
 
 // infoBanner is a compact informational alert row with an info icon and an
 // optional trailing action.
-func infoBanner(c *ui.Context, text string, action func()) {
-	pal := Colors(c.Theme())
-	ui.Row(c).Gap(10).Padding(8, 12).Radius(9).AlignItems(ui.Center).Background(pal.InfoSoft).Shrink(0).Children(func() {
-		ui.Icon(c, Icon("info")).Size(15, 15).Shrink(0).TextColor(pal.InfoText)
-		ui.Text(c, text).FontSize(12).TextColor(pal.InfoText).Wrap().Grow(1).MinWidth(0)
+func infoBanner(text string, action func()) {
+	ui.Row().Style(s.Gap(10), s.Padding(8, 12), s.Radius(9), s.Align(s.Center), s.Background(pal.InfoSoft), s.NoShrink(true)).Children(func() {
+		ui.Icon(Icon("info")).Style(s.Width(15), s.Height(15), s.NoShrink(true), s.TextColor(pal.InfoText))
+		ui.Text(text).Style(s.FontSize(12), s.TextColor(pal.InfoText), s.Grow(1), s.MinWidth(0))
 		if action != nil {
 			action()
 		}
@@ -943,15 +1104,13 @@ func infoBanner(c *ui.Context, text string, action func()) {
 
 // warningBanner is a two-line warning banner with a semibold title, concise
 // metadata underneath, and an optional trailing action.
-func warningBanner(c *ui.Context, title, meta string, action func()) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Row(c).Gap(12).Padding(11, 14).Radius(10).AlignItems(ui.Center).Background(pal.WarningSoft).Children(func() {
-		ui.Icon(c, Icon("triangle-alert")).Size(16, 16).Shrink(0).TextColor(t.Warning)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, title).FontSize(12.5).FontWeight(600).TextColor(pal.WarningText)
+func warningBanner(title, meta string, action func()) {
+	ui.Row().Style(s.Gap(12), s.Padding(11, 14), s.Radius(10), s.Align(s.Center), s.Background(pal.WarningSoft)).Children(func() {
+		ui.Icon(Icon("triangle-alert")).Style(s.Width(16), s.Height(16), s.NoShrink(true), s.TextColor(s.Palette.Warning))
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			ui.Text(title).Style(s.FontSize(12.5), s.FontWeight(600), s.TextColor(pal.WarningText))
 			if meta != "" {
-				ui.Text(c, meta).FontSize(11.5).TextColor(pal.WarningText.Alpha(0.78))
+				ui.Text(meta).Style(s.FontSize(11.5), s.TextColor(pal.WarningText.Alpha(0.78)))
 			}
 		})
 		if action != nil {
@@ -1010,28 +1169,27 @@ func shadowWarning(ins []inventory.Installation, entries []int, active int, home
 
 // rowActions are a version's actions: copy its path, show it in the file
 // manager, and a menu with those, and npm's settings for Node.
-func (a *App) rowActions(c *ui.Context, in inventory.Installation) {
+func (a *App) rowActions(in inventory.Installation) {
 	if a.Shell == nil {
 		return
 	}
+	c := ui.Current()
 	path := copyPath(in)
 	copyIt := func() {
 		c.WriteClipboard(path)
 		c.Toast(locales.PathCopied())
 	}
 	reveal := func() { a.Shell.ShowItemInFolder(in.RealPath) }
-	ui.Row(c.Key("actions:" + in.RealPath)).Gap(2).Shrink(0).Children(func() {
-		iconButton(c, "copy", locales.CopyPath()).OnClick(copyIt)
-		iconButton(c, "folder-open", showInFolder()).OnClick(reveal)
-		rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(m *ui.Menu) {
-			if m.Item(locales.CopyPath()).Icon(menuIcon("copy")).Chosen() {
-				copyIt()
-			}
-			if m.Item(showInFolder()).Icon(menuIcon("folder-open")).Chosen() {
-				reveal()
-			}
-			if in.Tool == "node" && a.Home != "" && m.Item(locales.OpenNpmrc()).Icon(menuIcon("file-text")).Chosen() {
-				a.openFile(c, filepath.Join(a.Home, ".npmrc"))
+	ui.Row().Key("actions:"+in.RealPath).Style(s.Gap(2), s.NoShrink(true)).Children(func() {
+		iconButton("copy", locales.CopyPath()).OnClick(copyIt)
+		iconButton("folder-open", showInFolder()).OnClick(reveal)
+		rowMenu(iconButton("ellipsis", locales.MoreActions()), func(m *ui.Menu) {
+			m.Item(locales.CopyPath()).Icon(menuIcon("copy")).OnClick(copyIt)
+			m.Item(showInFolder()).Icon(menuIcon("folder-open")).OnClick(reveal)
+			if in.Tool == "node" && a.Home != "" {
+				m.Item(locales.OpenNpmrc()).Icon(menuIcon("file-text")).OnClick(func() {
+					a.openFile(filepath.Join(a.Home, ".npmrc"))
+				})
 			}
 			if pm, pkg, ok := a.copyPackage(in); ok && a.packageCan(pm, pkg) {
 				m.Separator()
@@ -1047,27 +1205,28 @@ func (a *App) rowActions(c *ui.Context, in inventory.Installation) {
 // pathActions are a path's copy and reveal icon buttons, or an empty
 // spacer of the same width when path is empty so table columns stay aligned.
 // When Shell is nil, nothing is drawn.
-func (a *App) pathActions(c *ui.Context, key, path string) {
-	a.pathActionsOn(c, key, path, nil)
+func (a *App) pathActions(key, path string) {
+	a.pathActionsOn(key, path, nil)
 }
 
-func (a *App) pathActionsOn(c *ui.Context, key, path string, onAct func()) {
+func (a *App) pathActionsOn(key, path string, onAct func()) {
 	if a.Shell == nil {
 		return
 	}
 	if path == "" {
-		ui.Box(c).Size(50, 24).Shrink(0)
+		ui.Box().Style(s.Width(50), s.Height(24), s.NoShrink(true))
 		return
 	}
-	ui.Row(c.Key("path-actions:" + key)).Gap(2).Shrink(0).Children(func() {
-		iconButton(c, "copy", locales.CopyPath()).OnClick(func() {
+	c := ui.Current()
+	ui.Row().Key("path-actions:"+key).Style(s.Gap(2), s.NoShrink(true)).Children(func() {
+		iconButton("copy", locales.CopyPath()).OnClick(func() {
 			if onAct != nil {
 				onAct()
 			}
 			c.WriteClipboard(path)
 			c.Toast(locales.PathCopied())
 		})
-		iconButton(c, "folder-open", showInFolder()).OnClick(func() {
+		iconButton("folder-open", showInFolder()).OnClick(func() {
 			if onAct != nil {
 				onAct()
 			}
@@ -1077,58 +1236,45 @@ func (a *App) pathActionsOn(c *ui.Context, key, path string, onAct func()) {
 }
 
 // iconButton is a small button showing a Lucide icon, named by label.
-func iconButton(c *ui.Context, icon, label string) ui.Element {
-	return iconButtonTip(c, icon, label, label)
+func iconButton(icon, label string) ui.Element {
+	return iconButtonTip(icon, label, label)
 }
 
 // iconButtonTip is iconButton with a distinct tooltip string.
-func iconButtonTip(c *ui.Context, icon, label, tip string) ui.Element {
-	t := c.Theme()
-	b := ui.ButtonBase(c.Key(label)).Size(24, 24).Shrink(0).Radius(6).Center().Label(label).Tooltip(tip)
-	if b.Hovered() {
-		b.Background(Colors(t).Muted)
-	}
-	return b.Children(func() {
-		ui.Icon(c, Icon(icon)).Size(14, 14).TextColor(t.TextMuted)
+func iconButtonTip(icon, label, tip string) ui.Element {
+	return ui.ButtonBase().Label(label).Tooltip(tip).Style(iconBtnStyle).Children(func() {
+		ui.Icon(Icon(icon)).Style(s.Width(14), s.Height(14))
 	})
 }
 
 // hoverDangerIconButton is a 24x24 row icon button that stays quiet at rest
 // and turns danger-colored on hover so long tables avoid a wall of red.
-func hoverDangerIconButton(c *ui.Context, icon, label string, onClick func()) ui.Element {
-	t := c.Theme()
-	pal := Colors(t)
-	b := ui.ButtonBase(c.Key(label)).Size(24, 24).Shrink(0).Radius(6).Center().Label(label).Tooltip(label).OnClick(onClick)
-	color := t.TextMuted
-	if b.Hovered() {
-		b.Background(pal.DangerSoft)
-		color = t.Danger
-	}
-	return b.Children(func() {
-		ui.Icon(c, Icon(icon)).Size(14, 14).TextColor(color)
+func hoverDangerIconButton(icon, label string, onClick func()) ui.Element {
+	return ui.ButtonBase().Label(label).Tooltip(label).OnClick(onClick).Style(hoverDangerIconBtnStyle).Children(func() {
+		ui.Icon(Icon(icon)).Style(s.Width(14), s.Height(14))
 	})
 }
 
 // disabledIconButton renders a 24x24 muted, non-interactive row icon button
 // so persistent action columns stay aligned without blank spacer gaps.
-func disabledIconButton(c *ui.Context, icon, label string) ui.Element {
-	return ui.ButtonBase(c.Key(label)).Size(24, 24).Shrink(0).Radius(6).Center().
+func disabledIconButton(icon, label string) ui.Element {
+	return ui.ButtonBase().Style(iconBtnBaseStyle).
 		Label(label).Tooltip(label).Disabled(true).DimDisabled(false).
 		Children(func() {
-			ui.Icon(c, Icon(icon)).Size(14, 14).TextColor(Colors(c.Theme()).TextFaint).Opacity(0.45)
+			ui.Icon(Icon(icon)).Style(s.Width(14), s.Height(14), s.TextColor(pal.TextFaint), s.Opacity(0.45))
 		})
 }
 
 // iconSpacer reserves one 24x24 slot for non-action alignment (e.g. a group
 // header total aligned above rows that end in a trailing folder icon).
-func iconSpacer(c *ui.Context) {
-	ui.Box(c).Size(24, 24).Shrink(0)
+func iconSpacer() {
+	ui.Box().Style(s.Width(24), s.Height(24), s.NoShrink(true))
 }
 
 // rowActionDivider draws a subtle vertical rule between a row's text action
 // pill and its trailing icon button cluster.
-func rowActionDivider(c *ui.Context) {
-	ui.Box(c).Size(1, 16).Shrink(0).Margin(0, 2, 0, 2).Background(Colors(c.Theme()).Divider)
+func rowActionDivider() {
+	ui.Box().Style(s.Width(1), s.Height(16), s.NoShrink(true), s.Margin(0, 2, 0, 2), s.Background(pal.Divider))
 }
 
 // copyPath is the path a version's copy action copies: what the table
@@ -1139,21 +1285,66 @@ func copyPath(in inventory.Installation) string {
 
 // sourceBadge names what installed a copy: its manager in a badge, or a
 // dash when nothing is known.
-func sourceBadge(c *ui.Context, s inventory.Source) {
-	pal := Colors(c.Theme())
-	if s.Kind == inventory.KindUnknown {
-		ui.Text(c, "—").TextColor(pal.TextFaint)
+func sourceBadge(src inventory.Source) {
+	if src.Kind == inventory.KindUnknown {
+		ui.Text("—").Style(s.TextColor(pal.TextFaint))
 		return
 	}
-	ui.Text(c, sourceName(s)).Font(FontMono).FontSize(11).TextColor(pal.MonoText).SingleLine().
-		Padding(2, 7).Radius(5).Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.ControlBorder)
+	ui.Text(sourceName(src)).Style(
+		s.Font(FontMono), s.FontSize(11), s.TextColor(pal.MonoText), s.SingleLine(true),
+		s.Padding(2, 7), s.Radius(5),
+		s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(pal.ControlBorder),
+	)
+}
+
+// darkActionButton renders Hearth's high-contrast secondary action button
+// ("Fix...", "Resolve...") using adaptive dark/light action tokens.
+func darkActionButton(label string, height float32) ui.Element {
+	if height <= 0 {
+		height = controlHeight
+	}
+	r := float32(8)
+	if height <= rowControlHeight {
+		r = 6
+	}
+	return ui.Button("").Label(label).Style(
+		s.Height(height),
+		s.Padding(0, 10),
+		s.Radius(r),
+		s.NoShrink(true),
+		s.Background(colorDarkActionBg),
+		s.BorderColor(colorDarkActionBg),
+		s.Hover(s.Background(colorDarkActionHov), s.BorderColor(colorDarkActionHov)),
+		colorFade,
+	).Children(func() {
+		ui.Text(label).Style(s.FontSize(12), s.TextColor(colorDarkActionText), s.SingleLine(true))
+	})
+}
+
+// envSemanticColors maps canonical environment names across Databases, Servers,
+// and API workspaces to one consistent semantic color trio:
+//   - prod              -> Danger (red)
+//   - staging           -> Warning (amber)
+//   - work              -> Info (blue)
+//   - local / personal  -> Success (green)
+func envSemanticColors(env string) (dot, bg, fg s.Color) {
+	switch strings.ToLower(strings.TrimSpace(env)) {
+	case "prod", "production":
+		return s.Palette.Danger, pal.DangerSoft, pal.DangerText
+	case "staging", "stage":
+		return s.Palette.Warning, pal.WarningSoft, pal.WarningText
+	case "work":
+		return pal.Info, pal.InfoSoft, pal.InfoText
+	default:
+		return s.Palette.Success, pal.SuccessSoft, pal.SuccessText
+	}
 }
 
 // chip is a status: a dot and a text on a soft background.
-func chip(c *ui.Context, dot, bg, text ui.Color, label string) ui.Element {
-	return ui.Row(c).Gap(5).Padding(2, 6).Radius(6).AlignItems(ui.Center).Background(bg).Children(func() {
-		ui.Box(c).Size(5, 5).Radius(2.5).Background(dot)
-		ui.Text(c, label).FontSize(11).TextColor(text).SingleLine()
+func chip(dot, bg, text s.Color, label string) ui.Element {
+	return ui.Row().Style(s.Gap(5), s.Padding(2, 6), s.Radius(6), s.Align(s.Center), s.Background(bg)).Children(func() {
+		ui.Box().Style(s.Width(5), s.Height(5), s.Radius(2.5), s.Background(dot))
+		ui.Text(label).Style(s.FontSize(11), s.TextColor(text), s.SingleLine(true))
 	})
 }
 
@@ -1174,8 +1365,8 @@ func listed(ins []inventory.Installation) []int {
 func sourceNames(ins []inventory.Installation, rows []int, active int) []string {
 	var names []string
 	seen := map[string]bool{}
-	add := func(s inventory.Source) {
-		if n := sourceName(s); !seen[n] {
+	add := func(src inventory.Source) {
+		if n := sourceName(src); !seen[n] {
 			seen[n] = true
 			names = append(names, n)
 		}
@@ -1191,15 +1382,15 @@ func sourceNames(ins []inventory.Installation, rows []int, active int) []string 
 
 // sourceName is what put a copy there, in a word: the manager, or the
 // kind of place for a copy no manager keeps.
-func sourceName(s inventory.Source) string {
+func sourceName(src inventory.Source) string {
 	switch {
-	case s.Manager == inventory.ScriptInstall:
+	case src.Manager == inventory.ScriptInstall:
 		return locales.SourceScript()
-	case s.Manager != "":
-		return s.Manager
-	case s.Kind == inventory.KindInstaller:
+	case src.Manager != "":
+		return src.Manager
+	case src.Kind == inventory.KindInstaller:
 		return locales.SourceInstaller()
-	case s.Kind == inventory.KindSystem:
+	case src.Kind == inventory.KindSystem:
 		return locales.SourceSystem()
 	}
 	return locales.SourceOther()

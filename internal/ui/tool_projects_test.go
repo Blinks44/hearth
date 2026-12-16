@@ -96,7 +96,7 @@ func TestLanguagePagesProjectsCardAndTab(t *testing.T) {
 		if !okA || !okP {
 			t.Fatalf("missing Available (%v) or PATH (%v) tab in %q", okA, okP, tt.Texts())
 		}
-		tt.ClickAt((avail.X+avail.W+pathTab.X)/2, avail.Y+avail.H/2)
+		tt.ClickAt(ui.Point{X: (avail.X + avail.W + pathTab.X) / 2, Y: avail.Y + avail.H/2})
 		tt.Frame()
 	}
 
@@ -121,6 +121,7 @@ func TestLanguagePagesProjectsCardAndTab(t *testing.T) {
 			// With an added project using the tool, the top card and Projects tab
 			// reflect it, and Details navigates to the project page.
 			a.Projects = []projects.Project{tc.project}
+			a.NotifyAll()
 			tt.Frame()
 			name := tc.project.Dir[len(home+"/dev/"):]
 			hasTexts(t, tt, name+" · "+tc.wantFile, tc.wantVer, name, "Other folders → terminal default", "Details")
@@ -142,7 +143,7 @@ func TestLanguageProjectsTabProblemAndQuickInstall(t *testing.T) {
 	a := NewApp()
 	a.Home = home
 	a.Snapshot = nodeSnapshot()
-	a.NodeVersions = nodeVersions(time.Now())
+	a.NodeVersions = nodeVersions(time.Unix(1_000_000, 0))
 	a.NodeVersions.Releases = append(a.NodeVersions.Releases, versions.Release{Version: "18.20.5"})
 	a.Projects = []projects.Project{
 		{

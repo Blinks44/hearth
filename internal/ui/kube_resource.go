@@ -5,9 +5,11 @@ import (
 	"context"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
+	"github.com/Blinks44/hearth/internal/kube"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/sysenv"
@@ -27,7 +29,8 @@ type kubeResourceForm struct {
 
 func (a *App) resourceRef(kind, namespace, name, uid string) ops.KubeResource {
 	in, _ := cliCopy(a.cliState(), "kubectl")
-	return ops.KubeResource{Kubectl: in.Path, Context: a.router.Query("context"), Kind: kind, Namespace: namespace, Name: name, UID: uid}
+	ctxName := ui.Untrack(func() string { return a.router.Query("context") })
+	return ops.KubeResource{Kubectl: in.Path, Context: ctxName, Kind: kind, Namespace: namespace, Name: name, UID: uid}
 }
 
 func (a *App) resourceForm(ref ops.KubeResource) *kubeResourceForm {
@@ -61,6 +64,7 @@ func (a *App) openResourceEditor(ref ops.KubeResource, tab int) {
 	if !f.busy && (f.editor == nil || !f.editor.Buffer.Modified()) {
 		a.loadResourceEditor(f)
 	}
+	a.NotifyKube()
 }
 
 func (a *App) loadResourceEditor(f *kubeResourceForm) {
@@ -70,7 +74,9 @@ func (a *App) loadResourceEditor(f *kubeResourceForm) {
 	f.busy, f.err = true, nil
 	if f.editor != nil {
 		f.editor.ReadOnly = true
+		f.editor.Refresh()
 	}
+	a.NotifyKube()
 	ref := f.ref
 	runner := cmp.Or[run.Runner](a.Runner, run.Exec{})
 	var draft ops.KubeDraft
@@ -82,8 +88,10 @@ func (a *App) loadResourceEditor(f *kubeResourceForm) {
 		f.busy, f.err = false, err
 		if f.editor != nil {
 			f.editor.ReadOnly = false
+			f.editor.Refresh()
 		}
 		if err != nil {
+			a.NotifyKube()
 			return
 		}
 		if f.editor != nil && f.editor.Buffer.Modified() {
@@ -93,7 +101,8 @@ func (a *App) loadResourceEditor(f *kubeResourceForm) {
 		buf := editor.NewBuffer(draft.YAML)
 		buf.SetLanguage(editor.LanguageFor("resource.yaml"))
 		f.editor = &editor.State{Buffer: buf, DiffBase: editor.NewBuffer(draft.YAML),
-			Label: locales.KubeResourceYaml(), Font: ui.Font{Family: FontMono, Size: 12}, NoFolding: true, NoScrollPastEnd: true}
+			Label: locales.KubeResourceYaml(), Font: editor.Font{Family: FontMono, Size: 12}, NoFolding: true, NoScrollPastEnd: true}
+		a.NotifyKube()
 	})
 }
 
@@ -103,6 +112,7 @@ func (a *App) planResourceChange(f *kubeResourceForm, remove bool) {
 	}
 	if a.op.running() {
 		a.op.open = true
+		a.NotifyOps()
 		return
 	}
 	f.busy, f.err = true, nil
@@ -111,7 +121,9 @@ func (a *App) planResourceChange(f *kubeResourceForm, remove bool) {
 	if !remove {
 		yaml = f.editor.Buffer.String()
 		f.editor.ReadOnly = true
+		f.editor.Refresh()
 	}
+	a.NotifyKube()
 	runner := cmp.Or[run.Runner](a.Runner, run.Exec{})
 	a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 		ctx := context.Background()
@@ -127,8 +139,10 @@ func (a *App) planResourceChange(f *kubeResourceForm, remove bool) {
 		f.busy = false
 		if !remove {
 			f.editor.ReadOnly = false
+			f.editor.Refresh()
 		}
 		if !a.resourceFormCurrent(f) {
+			a.NotifyKube()
 			return
 		}
 		if err != nil {
@@ -137,6 +151,7 @@ func (a *App) planResourceChange(f *kubeResourceForm, remove bool) {
 			} else {
 				f.err = err
 			}
+			a.NotifyKube()
 			return
 		}
 		wasRunning := a.op.running()
@@ -149,108 +164,151 @@ func (a *App) planResourceChange(f *kubeResourceForm, remove bool) {
 						f.editor.Buffer.MarkSaved()
 						a.loadResourceEditor(f)
 					}
+					a.NotifyKube()
 				}
 			}
 		}
+		a.NotifyKube()
 	})
 }
 
-func (a *App) resourceActions(c *ui.Context, ref ops.KubeResource, tab int) {
+func (a *App) resourceActions(ref ops.KubeResource, tab int) {
 	if a.BuildPlan == nil || ref.UID == "" || ref.Kubectl == "" {
 		return
 	}
 	busy := a.cluster.resources[ref] != nil && a.cluster.resources[ref].busy
-	kubeIconAction(c.Key("resource-edit"), "code-xml", locales.KubeResourceEdit()).
+	kubeIconAction("code-xml", locales.KubeResourceEdit()).
 		OnClick(func() { a.openResourceEditor(ref, tab) })
-	kubeDangerIconAction(c.Key("resource-delete"), "trash-2", locales.KubeResourceDelete()).
+	if a.LoadKubeRelated != nil && isRelatedCleanupKind(ref.Kind) {
+		kubeDangerIconAction("brush-cleaning", locales.KubeCleanupRelatedMenu()).
+			Disabled(busy || a.op.running()).OnClick(func() {
+			a.openKubeRelatedCleanup(kube.CleanupItem{Kind: ref.Kind, Namespace: ref.Namespace, Name: ref.Name, UID: ref.UID})
+		})
+	}
+	kubeDangerIconAction("trash-2", locales.KubeResourceDelete()).
 		Disabled(busy).OnClick(func() { a.planResourceChange(a.resourceForm(ref), true) })
 }
 
-func (a *App) resourceMenu(c *ui.Context, ref ops.KubeResource) {
+func (a *App) resourceMenu(ref ops.KubeResource) {
 	logs := ref.Kind == "Job" && a.StreamLogs != nil && a.WatchCluster != nil && ref.Kubectl != ""
 	manage := a.BuildPlan != nil && ref.Kubectl != ""
 	if ref.UID == "" || !manage && !logs {
 		return
 	}
-	rowMenu(c, iconButton(c.Key("resource-actions"), "ellipsis", locales.MoreActions()), func(m *ui.Menu) {
-		if logs && m.Item(locales.KubeLogsOpen()).Icon(menuIcon("scroll-text")).Chosen() {
-			a.openOwnerLogs(ref)
+	rowMenu(iconButton("ellipsis", locales.MoreActions()), func(m *ui.Menu) {
+		if logs {
+			m.Item(locales.KubeLogsOpen()).Icon(menuIcon("scroll-text")).OnClick(func() {
+				a.openOwnerLogs(ref)
+			})
 		}
 		if manage {
 			if logs {
 				m.Separator()
 			}
-			if m.Item(locales.KubeResourceEdit()).Icon(menuIcon("code-xml")).Chosen() {
+			m.Item(locales.KubeResourceEdit()).Icon(menuIcon("code-xml")).OnClick(func() {
 				a.openResourceEditor(ref, -1)
-			}
+			})
 			m.Separator()
-			if dangerItem(m.Item(locales.KubeResourceDelete()).Icon(menuIcon("trash-2"))).Chosen() {
-				a.planResourceChange(a.resourceForm(ref), true)
+			if a.LoadKubeRelated != nil && isRelatedCleanupKind(ref.Kind) {
+				dangerItem(m.Item(locales.KubeCleanupRelatedMenu()).Icon(menuIcon("brush-cleaning"))).OnClick(func() {
+					a.openKubeRelatedCleanup(kube.CleanupItem{Kind: ref.Kind, Namespace: ref.Namespace, Name: ref.Name, UID: ref.UID})
+				})
 			}
+			dangerItem(m.Item(locales.KubeResourceDelete()).Icon(menuIcon("trash-2"))).OnClick(func() {
+				a.planResourceChange(a.resourceForm(ref), true)
+			})
 		}
 	})
 }
 
-func (a *App) resourceEditor(c *ui.Context, f *kubeResourceForm) {
+func (a *App) resourceEditor(f *kubeResourceForm) {
 	if f == nil {
 		return
 	}
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c.Key(f.ref.UID)).Grow(1).MinHeight(0).Gap(8).Padding(0, 16, 12, 16).Children(func() {
-		if f.editor == nil {
-			if f.err != nil {
-				ui.Text(c, f.err.Error()).FontSize(12).TextColor(pal.DangerText).Wrap()
+	c := ui.Current()
+	ui.Column().Key(f.ref.UID).Style(style.Grow(1), style.MinHeight(0), style.Gap(8), style.Padding(0, 16, 12, 16)).Children(func() {
+		ui.DynamicOn(func() *editor.State {
+			a.readKube()
+			return f.editor
+		}, func(ed *editor.State) {
+			if ed == nil {
+				ui.Dynamic(func() {
+					a.readKube()
+					if f.err != nil {
+						ui.Text(f.err.Error()).Style(style.FontSize(12), style.TextColor(pal.DangerText))
+					}
+					if f.busy {
+						ui.Spinner().Style(style.Width(16), style.Height(16))
+					} else {
+						ui.Button(locales.KubeResourceReload()).Key("yaml-reload").OnClick(func() { a.loadResourceEditor(f) })
+					}
+				})
+				return
 			}
-			if f.busy {
-				ui.Spinner(c).Size(16, 16)
-			} else {
-				ui.Button(c.Key("yaml-reload"), locales.KubeResourceReload()).OnClick(func() { a.loadResourceEditor(f) })
-			}
-			return
-		}
-		changed := f.editor.Buffer.Modified()
-		bg, fg := pal.Subtle, t.TextMuted
-		title := locales.KubeResourceYaml()
-		if changed {
-			bg, fg = pal.ActiveRow, pal.AccentInk
-			title = locales.KubeResourceDraft()
-		}
-		ui.Row(c).Gap(8).Wrap().AlignItems(ui.Center).Padding(8, 10).Radius(8).Background(bg).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				ui.Text(c, title).FontSize(12).FontWeight(500).TextColor(fg)
-				ui.Text(c, locales.KubeResourceVersion(f.draft.Version)+" · "+locales.KubeResourceReadAge(age(c, f.readAt))).
-					FontSize(11).TextColor(t.TextMuted)
+			ui.Dynamic(func() {
+				a.readKube()
+				ed.Version()
+				changed := ed.Buffer.Modified()
+				bg, fg := pal.Subtle, style.Palette.TextMuted
+				title := locales.KubeResourceYaml()
+				if changed {
+					bg, fg = pal.ActiveRow, pal.AccentInk
+					title = locales.KubeResourceDraft()
+				}
+				ui.Row().Style(style.Gap(8), style.Wrap(true), style.Align(style.Center), style.Padding(8, 10), style.Radius(8), style.Background(bg)).Children(func() {
+					ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+						ui.Text(title).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(fg))
+						ui.Text(locales.KubeResourceVersion(f.draft.Version)+" · "+locales.KubeResourceReadAge(age(f.readAt))).
+							Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+					})
+					if f.previous != "" {
+						iconButton("copy", locales.KubeResourceCopyDraft()).Style(style.Width(controlHeight), style.Height(controlHeight)).Disabled(f.busy).
+							OnClick(func() { c.WriteClipboard(f.previous) })
+					}
+					ui.Button(locales.KubeResourceReload()).Key("yaml-reload").Style(style.Height(controlHeight)).Disabled(f.busy).
+						OnClick(func() { a.loadResourceEditor(f) })
+					ui.PrimaryButton(locales.KubeResourceCheck()).Key("yaml-check").Style(style.Height(controlHeight)).Disabled(f.busy || !changed).
+						OnClick(func() { a.planResourceChange(f, false) })
+				})
+				if f.err != nil {
+					ui.ScrollView().Key("yaml-error").Style(style.MaxHeight(72)).Children(func() {
+						ui.Text(f.err.Error()).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(pal.DangerText))
+					})
+				}
 			})
-			if f.previous != "" {
-				iconButton(c.Key("yaml-previous"), "copy", locales.KubeResourceCopyDraft()).Size(controlHeight, controlHeight).Disabled(f.busy).
-					OnClick(func() { c.WriteClipboard(f.previous) })
-			}
-			ui.Button(c.Key("yaml-reload"), locales.KubeResourceReload()).Height(controlHeight).Disabled(f.busy).
-				OnClick(func() { a.loadResourceEditor(f) })
-			ui.PrimaryButton(c.Key("yaml-check"), locales.KubeResourceCheck()).Height(controlHeight).Disabled(f.busy || !changed).
-				OnClick(func() { a.planResourceChange(f, false) })
+			editor.View(ed).Key("resource-yaml").Style(
+				style.Grow(1), style.MinHeight(0),
+				style.BorderWidth(1), style.BorderColor(pal.Line),
+				style.Radius(8), style.Overflow(style.Clip),
+			)
 		})
-		if f.err != nil {
-			ui.Scroll(c.Key("yaml-error")).MaxHeight(72).Children(func() {
-				ui.Text(c, f.err.Error()).Font(FontMono).FontSize(11.5).TextColor(pal.DangerText).Wrap()
-			})
-		}
-		editor.View(c.Key("resource-yaml"), f.editor).Grow(1).MinHeight(0).BorderWidth(1).BorderColor(pal.Line).Radius(8).Clip()
 	})
 }
 
-func (a *App) resourceEditorDialog(c *ui.Context) {
-	f := a.cluster.resourceDialog
-	if f == nil || !a.resourceFormCurrent(f) {
-		return
-	}
-	dialogBase(c.Key("kube-resource-editor"), &f.open, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, c.Theme(), 640)
-		panel.Height(484).Children(func() {
-			ui.Column(c).Fill().Children(func() {
-				dialogHeader(c, f.ref.Kind+" "+f.ref.Namespace+"/"+f.ref.Name, "", "kube-res-ed-x", func() { f.open = false })
-				a.resourceEditor(c, f)
+func (a *App) resourceEditorDialog() {
+	openSig := boundSignal(func() bool {
+		a.readKube()
+		f := a.cluster.resourceDialog
+		return f != nil && f.open && a.resourceFormCurrent(f)
+	}, func(v bool) {
+		if f := a.cluster.resourceDialog; f != nil {
+			f.open = v
+			a.NotifyKube()
+		}
+	})
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		f := a.cluster.resourceDialog
+		if f == nil {
+			return
+		}
+		styleDialogPanel(backdrop, panel, 640)
+		panel.Style(style.Height(484)).Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+				dialogHeader(f.ref.Kind+" "+f.ref.Namespace+"/"+f.ref.Name, "", "kube-res-ed-x", func() {
+					f.open = false
+					a.NotifyKube()
+				})
+				a.resourceEditor(f)
 			})
 		})
 	})

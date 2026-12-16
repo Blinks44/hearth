@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -192,43 +193,54 @@ func isGUIPackage(m inventory.PackageManager, pkg inventory.SystemPackage) bool 
 //  1. Local native app icon (loaded asynchronously off the UI thread) when present.
 //  2. Bundled brand logo from resources/icons/logo/ when the package name matches.
 //  3. Universal Lucide fallback distinguished by package role (GUI app, package, dependency).
-func (a *App) packageTechTile(c *ui.Context, m inventory.PackageManager, pkg inventory.SystemPackage, size float32) {
-	pal := Colors(c.Theme())
+func (a *App) packageTechTile(m inventory.PackageManager, pkg inventory.SystemPackage, size float32) {
 	radius := size * 0.25
+	renderFallback := func() {
+		iconSize := size * 0.62
+		ui.Box().Style(s.Width(size), s.Height(size), s.NoShrink(true), s.Radius(radius), s.Align(s.Center), s.Justify(s.Center), s.Background(pal.Subtle), s.BorderWidth(1), s.BorderColor(pal.Line)).Children(func() {
+			if slug := packageBrand(pkg.Name); slug != "" {
+				iconOrLogo("brand/"+slug, iconSize, pal.TextFaint)
+				return
+			}
+			fallback := "package"
+			color := pal.TextFaint
+			switch {
+			case isGUIPackage(m, pkg):
+				fallback = "box"
+			case pkg.Dependency:
+				fallback = "puzzle"
+				color = pal.TextFaint.Alpha(0.75)
+			}
+			ui.Icon(Icon(fallback)).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(color))
+		})
+	}
 	if key := pkgmgr.PackageIconKey(m, pkg); key != "" {
-		if src, ok := a.pkgIcons[key]; ok && src != nil {
-			if _, isSVG := src.(*ui.SVG); isSVG {
+		ui.DynamicOn(func() ui.ImageSource {
+			a.readPkgIcons()
+			return a.pkgIcons[key]
+		}, func(src ui.ImageSource) {
+			if src == nil {
+				renderFallback()
+				return
+			}
+			if svg, isSVG := src.(*ui.SVG); isSVG {
 				iconSize := size * 0.68
-				ui.Box(c).Size(size, size).Shrink(0).Radius(radius).Center().
-					Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-					ui.Image(c, src).Size(iconSize, iconSize)
+				ui.Box().Style(s.Width(size), s.Height(size), s.NoShrink(true), s.Radius(radius), s.Align(s.Center), s.Justify(s.Center), s.Background(pal.Subtle), s.BorderWidth(1), s.BorderColor(pal.Line)).Children(func() {
+					ui.Image(svg).Style(s.Width(iconSize), s.Height(iconSize))
 				})
 				return
 			}
 			// Native app bitmaps (such as macOS .app icons) already carry their
 			// own silhouette, so render them cleanly at full tile size.
-			ui.Box(c).Size(size, size).Shrink(0).Radius(radius).Clip().Center().Children(func() {
-				ui.Image(c, src).Size(size, size)
+			ui.Box().Style(s.Width(size), s.Height(size), s.NoShrink(true), s.Radius(radius), s.Overflow(s.Clip), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				if bmp, isBmp := src.(*ui.Bitmap); isBmp {
+					ui.Image(bmp).Style(s.Width(size), s.Height(size))
+				} else {
+					ui.Image(func() ui.ImageSource { return src }).Style(s.Width(size), s.Height(size))
+				}
 			})
-			return
-		}
+		})
+		return
 	}
-	iconSize := size * 0.62
-	ui.Box(c).Size(size, size).Shrink(0).Radius(radius).Center().
-		Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-		if slug := packageBrand(pkg.Name); slug != "" {
-			iconOrLogo(c, "brand/"+slug, iconSize, pal.TextFaint)
-			return
-		}
-		fallback := "package"
-		color := pal.TextFaint
-		switch {
-		case isGUIPackage(m, pkg):
-			fallback = "box"
-		case pkg.Dependency:
-			fallback = "puzzle"
-			color = pal.TextFaint.Alpha(0.75)
-		}
-		ui.Icon(c, Icon(fallback)).Size(iconSize, iconSize).TextColor(color)
-	})
+	renderFallback()
 }

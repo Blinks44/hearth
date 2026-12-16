@@ -36,6 +36,7 @@ func TestKubeForward(t *testing.T) {
 	}
 	a.openCluster("kind-dev")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	click := func(label string) {
 		t.Helper()
@@ -48,7 +49,7 @@ func TestKubeForward(t *testing.T) {
 	if len(targets) != 1 || !targets[0].Services {
 		t.Fatalf("read targets = %+v", targets)
 	}
-	watches.got[len(watches.got)-1](kube.Cluster{Taken: time.Now(), Services: []kube.Service{
+	watches.got[len(watches.got)-1](kube.Cluster{Taken: time.Unix(1_000_000, 0), Services: []kube.Service{
 		{Namespace: "shop", Name: "checkout-api", UID: "svc-1", Type: "ClusterIP", ClusterIP: "10.96.40.12", HasSelector: true,
 			PodsKnown: true, Pods: 3, Ready: 2, Ports: []kube.ServicePort{{Port: 80, Protocol: "TCP", Target: "8080"}}},
 		{Namespace: "shop", Name: "gateway", UID: "svc-2", Type: "ExternalName", External: true},
@@ -88,7 +89,7 @@ func TestKubeForward(t *testing.T) {
 	click("Kubernetes")
 	a.openCluster("kind-dev")
 	tt.Advance(time.Second)
-	watches.got[len(watches.got)-1](kube.Cluster{Taken: time.Now(), Services: []kube.Service{
+	watches.got[len(watches.got)-1](kube.Cluster{Taken: time.Unix(1_000_000, 0), Services: []kube.Service{
 		{Namespace: "shop", Name: "checkout-api", UID: "svc-1", HasSelector: true,
 			Ports: []kube.ServicePort{{Port: 80, Protocol: "TCP", Target: "8080"}, {Port: 443, Protocol: "TCP", Target: "8443"}}},
 	}}, nil)

@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -471,47 +472,64 @@ func editorBrandIcon(id string) string {
 	}
 }
 
+var (
+	projectRowTopBorder = s.Of(s.BorderWidth(1, 0, 0, 0), s.BorderColor(pal.Line))
+	projectRowBaseStyle = s.Of(s.Gap(10), s.MinHeight(50), s.Padding(9, 14), s.Align(s.Center))
+	projectRowHoverAttr = s.Of(s.Hover(s.Background(pal.RowHover)), colorFade)
+	projectRowChevron   = s.Of(
+		s.Width(14), s.Height(14), s.NoShrink(true),
+		s.TextColor(pal.TextFaint),
+		s.GroupHover(s.TextColor(s.Palette.Text)),
+		colorFade,
+	)
+)
+
 // editorIconTile renders a compact editor badge tile for Editors group headers:
 // bundled color brand logos where available, a crisp 2-letter JetBrains
 // product-code tile for unmapped JetBrains IDEs, and code-xml for others.
-func editorIconTile(c *ui.Context, ed inventory.Editor, size float32) {
-	t := c.Theme()
-	pal := Colors(t)
+func editorIconTile(ed inventory.Editor, size float32) {
 	if key := editorBrandIcon(ed.ID); key != "" {
-		entityTile(c, key, size)
+		entityTile(key, size)
 		return
 	}
 	if len(ed.ID) == 2 && ed.ID == strings.ToUpper(ed.ID) && ed.ID[0] >= 'A' && ed.ID[0] <= 'Z' && ed.ID[1] >= 'A' && ed.ID[1] <= 'Z' {
-		ui.Box(c).Size(size, size).Shrink(0).Radius(size / 4).Center().Background(pal.Subtle).
-			BorderWidth(1).BorderColor(pal.Line).Children(func() {
-			ui.Text(c, ed.ID).Font(FontMono).FontSize(size * 0.44).FontWeight(700).TextColor(t.TextMuted).SingleLine()
+		ui.Box().Style(
+			s.Width(size), s.Height(size), s.NoShrink(true), s.Radius(size/4),
+			s.Align(s.Center), s.Justify(s.Center),
+			s.Background(pal.Subtle), s.BorderWidth(1), s.BorderColor(pal.Line),
+		).Children(func() {
+			ui.Text(ed.ID).Style(s.Font(FontMono), s.FontSize(size*0.44), s.FontWeight(700), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 		})
 		return
 	}
-	entityTile(c, "lucide/code-xml", size)
+	entityTile("lucide/code-xml", size)
 }
 
 // dockerTechTileForService extends dockerTechTile with a fallback match on the
 // Compose service name for locally built images (e.g. "planeta-dev-php").
-func dockerTechTileForService(c *ui.Context, image, service string, size float32, statusDot *ui.Color) {
-	t := c.Theme()
-	pal := Colors(t)
+func dockerTechTileForService(image, service string, size float32, statusDot *s.Color) {
 	iconSize := size * 0.62
 	radius := size * 0.25
 	slug := dockerImageBrand(image)
 	if slug == "" && service != "" {
 		slug = matchDockerBrand(strings.ToLower(strings.TrimSpace(service)))
 	}
-	ui.Box(c).Size(size, size).Shrink(0).Radius(radius).Center().
-		Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+	ui.Box().Style(
+		s.Width(size), s.Height(size), s.NoShrink(true), s.Radius(radius),
+		s.Align(s.Center), s.Justify(s.Center),
+		s.Background(pal.Subtle), s.BorderWidth(1), s.BorderColor(pal.Line),
+	).Children(func() {
 		if slug != "" {
-			iconOrLogo(c, "brand/"+slug, iconSize, pal.TextFaint)
+			iconOrLogo("brand/"+slug, iconSize, pal.TextFaint)
 		} else {
-			ui.Icon(c, Icon("container")).Size(iconSize, iconSize).TextColor(pal.TextFaint)
+			ui.Icon(Icon("container")).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(pal.TextFaint))
 		}
-		if statusDot != nil {
-			ui.Box(c).Absolute().Right(-2).Bottom(-2).Size(8, 8).Radius(4).
-				Background(*statusDot).BorderWidth(1.5).BorderColor(t.Background)
+		if statusDot != nil && statusDot.IsSet() {
+			ui.Box().Style(
+				s.Position(s.Absolute), s.Right(-2), s.Bottom(-2),
+				s.Width(8), s.Height(8), s.Radius(4),
+				s.Background(*statusDot), s.BorderWidth(1.5), s.BorderColor(s.Palette.Background),
+			)
 		}
 	})
 }
@@ -588,27 +606,25 @@ func (a *App) projectIconKey(p projects.Project) string {
 // the left, semibold project name with optional inline tags, a second-line mono
 // path or domain subtitle, a right slot for metadata/actions, and an optional
 // trailing navigation chevron.
-func projectRow(c *ui.Context, spec projectRowSpec) {
-	t := c.Theme()
-	pal := Colors(t)
+func projectRow(spec projectRowSpec) {
 	iconKey := cmp.Or(spec.iconKey, "lucide/folder-git-2")
 	label := cmp.Or(spec.actionLabel, spec.name)
 
 	drawLead := func() {
-		entityTile(c, iconKey, 28)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+		entityTile(iconKey, 28)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			if spec.inlineTags != nil {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					tipIfTruncated(clipped(c, spec.name).FontSize(13).FontWeight(600), spec.name)
+				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					tipIfTruncated(clipped(spec.name).Style(s.FontSize(13), s.FontWeight(600)), spec.name)
 					spec.inlineTags()
 				})
 			} else {
-				tipIfTruncated(clipped(c, spec.name).FontSize(13).FontWeight(600), spec.name)
+				tipIfTruncated(clipped(spec.name).Style(s.FontSize(13), s.FontWeight(600)), spec.name)
 			}
 			if spec.subtitle != "" {
-				sub := clipped(c, spec.subtitle).FontSize(11).TextColor(pal.TextFaint)
+				sub := clipped(spec.subtitle).Style(s.FontSize(11), s.TextColor(pal.TextFaint))
 				if !spec.subtitlePlain {
-					sub.Font(FontMono)
+					sub.Style(s.Font(FontMono))
 				}
 				tipIfTruncated(sub, spec.subtitle)
 			}
@@ -616,55 +632,47 @@ func projectRow(c *ui.Context, spec projectRowSpec) {
 	}
 
 	if spec.onClick != nil && !spec.interactiveEnd {
-		b := ui.ButtonBase(c.Key(spec.key)).Row().Gap(10).MinHeight(50).Padding(9, 14).AlignItems(ui.Center).
-			Label(label).Transition(colorFade).OnClick(spec.onClick)
+		b := ui.ButtonBase().Key(spec.key).Group().
+			Style(s.Direction(s.Horizontal), projectRowBaseStyle, projectRowHoverAttr).
+			Label(label).OnClick(spec.onClick)
 		if !spec.first {
-			b.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
-		}
-		chevColor := pal.TextFaint
-		if b.Hovered() {
-			b.Background(pal.Subtle)
-			chevColor = t.Text
+			b.Style(projectRowTopBorder)
 		}
 		b.Children(func() {
 			drawLead()
 			if spec.end != nil {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(spec.end)
+				ui.Row().Style(s.Gap(6), s.Align(s.Center), s.NoShrink(true)).Children(spec.end)
 			}
 			if spec.showChevron {
-				ui.Icon(c, Icon("chevron-right")).Size(14, 14).Shrink(0).TextColor(chevColor)
+				ui.Icon(Icon("chevron-right")).Style(projectRowChevron)
 			}
 		})
 		return
 	}
 
-	row := ui.Row(c.Key(spec.key)).Gap(10).MinHeight(50).Padding(9, 14).AlignItems(ui.Center).Transition(colorFade)
+	row := ui.Row().Key(spec.key).Style(projectRowBaseStyle)
 	if !spec.first {
-		row.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+		row.Style(projectRowTopBorder)
 	}
-	rowHovered := spec.onClick != nil && row.Hovered()
-	if rowHovered {
-		row.Background(pal.RowHover)
+	if spec.onClick != nil {
+		row.Group().Style(projectRowHoverAttr)
 	}
 	row.Children(func() {
 		if spec.onClick != nil {
-			b := ui.ButtonBase(c.Key("open")).Row().Grow(1).MinWidth(0).Gap(10).
-				AlignItems(ui.Center).Label(label).OnClick(spec.onClick)
-			chevColor := pal.TextFaint
-			if rowHovered {
-				chevColor = t.Text
-			}
-			b.Children(func() {
-				drawLead()
-				if spec.showChevron {
-					ui.Icon(c, Icon("chevron-right")).Size(14, 14).Shrink(0).TextColor(chevColor)
-				}
-			})
+			ui.ButtonBase().Key("open").
+				Style(s.Direction(s.Horizontal), s.Grow(1), s.MinWidth(0), s.Gap(10), s.Align(s.Center)).
+				Label(label).OnClick(spec.onClick).
+				Children(func() {
+					drawLead()
+					if spec.showChevron {
+						ui.Icon(Icon("chevron-right")).Style(projectRowChevron)
+					}
+				})
 		} else {
 			drawLead()
 		}
 		if spec.end != nil {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(spec.end)
+			ui.Row().Style(s.Gap(6), s.Align(s.Center), s.NoShrink(true)).Children(spec.end)
 		}
 	})
 }

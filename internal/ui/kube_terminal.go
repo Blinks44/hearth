@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"github.com/egoist/mygo/ui"
-
 	"github.com/Blinks44/hearth/internal/kube"
 	"github.com/Blinks44/hearth/internal/termbuf"
 	"github.com/Blinks44/hearth/locales"
@@ -67,6 +65,7 @@ func (a *App) openPodTerminal(p kube.Pod, container string) {
 	if a.cluster.logs != nil {
 		a.cluster.logDrawer.collapsed = true
 	}
+	a.NotifyDrawers()
 }
 
 func (a *App) startKubeTerminalSession(tab *terminalTab) {
@@ -84,39 +83,47 @@ func (a *App) startKubeTerminalSession(tab *terminalTab) {
 
 // clusterTerminalDrawer renders the resizable warm-charcoal interactive terminal
 // drawer docked at the bottom of the cluster view.
-func (a *App) clusterTerminalDrawer(c *ui.Context) {
-	var openExternal func(*terminalTab)
-	if a.OpenKubeShell != nil {
-		if in, ok := cliCopy(a.cliState(), "kubectl"); ok {
-			kubectlPath := in.Path
-			openExternal = func(tab *terminalTab) {
-				if tab.kubeSpec == nil {
-					return
-				}
-				a.OpenKubeShell(kube.Shell{
-					Kubectl:   kubectlPath,
-					Context:   tab.kubeSpec.Context,
-					Namespace: tab.kubeSpec.Namespace,
-					Pod:       tab.kubeSpec.Pod,
-					Container: tab.kubeSpec.Container,
-					Shell:     tab.shell,
-				}, func(err error) {
-					if err != nil {
-						a.planErr = locales.KubeShellLaunchFailed(err.Error())
-					}
-				})
-			}
+func (a *App) clusterTerminalDrawer() {
+	canOpenExternal := func() bool {
+		if a.OpenKubeShell == nil {
+			return false
 		}
+		_, ok := cliCopy(a.cliState(), "kubectl")
+		return ok
 	}
-	a.renderTerminalDrawer(c, &a.cluster.term, terminalDrawerConfig{
-		drawerKey:    "kube-terminal-drawer",
-		start:        a.startKubeTerminalSession,
-		formatErr:    a.accessWords,
-		openExternal: openExternal,
+	openExternal := func(tab *terminalTab) {
+		if a.OpenKubeShell == nil || tab.kubeSpec == nil {
+			return
+		}
+		in, ok := cliCopy(a.cliState(), "kubectl")
+		if !ok {
+			return
+		}
+		a.OpenKubeShell(kube.Shell{
+			Kubectl:   in.Path,
+			Context:   tab.kubeSpec.Context,
+			Namespace: tab.kubeSpec.Namespace,
+			Pod:       tab.kubeSpec.Pod,
+			Container: tab.kubeSpec.Container,
+			Shell:     tab.shell,
+		}, func(err error) {
+			if err != nil {
+				a.planErr = locales.KubeShellLaunchFailed(err.Error())
+				a.NotifyOps()
+			}
+		})
+	}
+	a.renderTerminalDrawer(&a.cluster.term, terminalDrawerConfig{
+		drawerKey:       "kube-terminal-drawer",
+		start:           a.startKubeTerminalSession,
+		formatErr:       a.accessWords,
+		openExternal:    openExternal,
+		canOpenExternal: canOpenExternal,
 		onExpand: func() {
 			if a.cluster.logs != nil {
 				a.cluster.logDrawer.collapsed = true
 			}
+			a.NotifyDrawers()
 		},
 	})
 }

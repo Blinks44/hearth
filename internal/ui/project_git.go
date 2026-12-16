@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/containerlog"
@@ -90,6 +91,7 @@ func (a *App) syncProjectVolumes() {
 			s.items = items
 			s.loaded = true
 		}
+		a.NotifyDocker()
 	})
 }
 
@@ -103,6 +105,7 @@ func (a *App) loadProjectGitBranches(dir string) {
 	g.dir = dir
 	g.loading = true
 	g.err = ""
+	a.Notify()
 	a.ListProjectGitBranches(dir, func(list projects.GitBranchList, err error) {
 		if g.gen != gen {
 			return
@@ -110,10 +113,12 @@ func (a *App) loadProjectGitBranches(dir string) {
 		g.loading = false
 		if err != nil {
 			g.err = err.Error()
+			a.Notify()
 			return
 		}
 		g.list = list
 		g.loadedDir = dir
+		a.Notify()
 	})
 }
 
@@ -126,6 +131,7 @@ func (a *App) runOrPlanProjectGit(p projects.Project, req ops.GitOpRequest, dirt
 		title, why, actionLabel := projectGitPlanCopy(req)
 		warn := locales.ProjectGitDirtyWarning(modified)
 		g.open = false
+		a.Notify()
 		a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 			return ops.PlanProjectGit(projects.GitBinary(env), env, req, title, why, actionLabel, warn)
 		}, a.proposeOrSay)
@@ -139,6 +145,7 @@ func (a *App) runOrPlanProjectGit(p projects.Project, req ops.GitOpRequest, dirt
 	dir := p.Dir
 	g.busy = true
 	g.err = ""
+	a.Notify()
 	a.RunProjectGit(req, func(res ops.GitOpResult) {
 		sameProject := g.opGen == opGen && g.dir == dir
 		if sameProject {
@@ -149,9 +156,11 @@ func (a *App) runOrPlanProjectGit(p projects.Project, req ops.GitOpRequest, dirt
 		}
 		if !res.OK {
 			a.planErr = locales.ProjectGitFailed()
+			a.Notify()
 			return
 		}
 		a.notice = locales.ProjectGitDone()
+		a.Notify()
 		if sameProject {
 			a.loadProjectGitBranches(dir)
 		}
@@ -169,12 +178,10 @@ func projectGitPlanCopy(req ops.GitOpRequest) (title, why, actionLabel string) {
 	return locales.ProjectGitSwitchTitle(req.Branch), locales.ProjectGitSwitchWhy(), locales.ProjectGitSwitchAction()
 }
 
-func (a *App) projectGitPill(c *ui.Context, p projects.Project) {
+func (a *App) projectGitPill(p projects.Project) {
 	if p.Git == nil || p.Git.Branch == "" {
 		return
 	}
-	t := c.Theme()
-	pal := Colors(t)
 	g := &a.projectGit
 	if g.dir != p.Dir {
 		g.gen++
@@ -189,45 +196,62 @@ func (a *App) projectGitPill(c *ui.Context, p projects.Project) {
 		g.dir = p.Dir
 	}
 	canInteract := a.ListProjectGitBranches != nil || a.RunProjectGit != nil
+	openSig := boundSignal(func() bool {
+		a.readGeneral()
+		return g.open && g.dir == p.Dir
+	}, func(v bool) {
+		g.open = v
+		a.Notify()
+	})
 
-	branchMaxW := float32(160)
-	if narrow(c) {
-		branchMaxW = 110
+	isNarrow := narrowReader()
+	branchMaxW := func() float32 {
+		if isNarrow() {
+			return 110
+		}
+		return 160
 	}
-	btn := ui.ButtonBase(c.Key("project-git-pill")).Row().Height(controlHeight).Padding(0, 9).Gap(6).Radius(8).
-		Shrink(0).AlignItems(ui.Center).Background(t.Background).BorderWidth(1).BorderColor(pal.Line).
-		Label(p.Git.Branch).Tooltip(gitBranchTooltip(p.Git)).Disabled(!canInteract)
-	if btn.Hovered() && canInteract {
-		btn.Background(pal.Subtle)
-	}
+
+	btn := ui.ButtonBase().Key("project-git-pill").Style(
+		style.Direction(style.Horizontal), style.Height(controlHeight), style.Padding(0, 9), style.Gap(6),
+		style.Radius(8), style.NoShrink(true), style.Align(style.Center),
+		style.Background(style.Palette.Background),
+		style.BorderWidth(1), style.BorderColor(pal.Line),
+		style.Hover(style.Background(pal.Subtle)),
+		colorFade,
+	).Label(p.Git.Branch).Tooltip(gitBranchTooltip(p.Git)).Disabled(!canInteract).
+		OnClick(func() {
+			if !canInteract {
+				return
+			}
+			g.open = !g.open
+			a.Notify()
+			if g.open {
+				a.loadProjectGitBranches(p.Dir)
+			}
+		})
 	btn.Children(func() {
-		ui.Icon(c, Icon("git-branch")).Size(12, 12).Shrink(0).TextColor(t.TextMuted)
-		clipped(c, p.Git.Branch).Font(FontMono).FontSize(11.5).FontWeight(500).MaxWidth(branchMaxW)
+		ui.Icon(Icon("git-branch")).Style(style.Width(12), style.Height(12), style.NoShrink(true), style.TextColor(style.Palette.TextMuted))
+		clipped(p.Git.Branch).Style(style.Font(FontMono), style.FontSize(11.5), style.FontWeight(500), style.MaxWidth(branchMaxW))
 		if p.Git.Behind > 0 {
-			ui.Text(c, "↓"+strconv.Itoa(p.Git.Behind)).Font(FontMono).FontSize(11).TextColor(Accent).SingleLine()
+			ui.Text("↓"+strconv.Itoa(p.Git.Behind)).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(Accent), style.SingleLine(true))
 		}
 		if p.Git.Ahead > 0 {
-			ui.Text(c, "↑"+strconv.Itoa(p.Git.Ahead)).Font(FontMono).FontSize(11).TextColor(pal.SuccessText).SingleLine()
+			ui.Text("↑"+strconv.Itoa(p.Git.Ahead)).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.SuccessText), style.SingleLine(true))
 		}
 		if p.Git.Dirty {
-			ui.Box(c).Size(6, 6).Radius(3).Shrink(0).Background(t.Warning)
-			ui.Text(c, locales.ProjectGitDirty(p.Git.Modified)).FontSize(11).TextColor(pal.WarningText).SingleLine()
+			ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.NoShrink(true), style.Background(style.Palette.Warning))
+			ui.Text(locales.ProjectGitDirty(p.Git.Modified)).Style(style.FontSize(11), style.TextColor(pal.WarningText), style.SingleLine(true))
 		} else {
-			ui.Box(c).Size(6, 6).Radius(3).Shrink(0).Background(t.Success)
+			ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.NoShrink(true), style.Background(style.Palette.Success))
 		}
 		if canInteract {
-			ui.Icon(c, Icon("chevron-down")).Size(11, 11).Shrink(0).TextColor(pal.TextFaint)
+			ui.Icon(Icon("chevron-down")).Style(style.Width(11), style.Height(11), style.NoShrink(true), style.TextColor(pal.TextFaint))
 		}
 	})
-	if btn.Clicked() && canInteract {
-		g.open = !g.open
-		if g.open {
-			a.loadProjectGitBranches(p.Dir)
-		}
-	}
 
-	if g.open && canInteract {
-		a.projectGitPopover(c, p, btn)
+	if canInteract {
+		a.projectGitPopover(p, btn, openSig)
 	}
 }
 
@@ -247,96 +271,119 @@ func gitBranchTooltip(g *projects.GitInfo) string {
 	return strings.Join(parts, " · ")
 }
 
-func (a *App) projectGitPopover(c *ui.Context, p projects.Project, anchor ui.Element) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) projectGitPopover(p projects.Project, anchor ui.Element, openSig *ui.Signal[bool]) {
 	g := &a.projectGit
-	dirty := p.Git != nil && p.Git.Dirty
-	modified := 0
-	if p.Git != nil {
-		modified = p.Git.Modified
-	}
-	if g.loadedDir == p.Dir {
-		dirty = g.list.Dirty
-		modified = g.list.Modified
+	dirtyState := func() (bool, int) {
+		dirty := p.Git != nil && p.Git.Dirty
+		modified := 0
+		if p.Git != nil {
+			modified = p.Git.Modified
+		}
+		if g.loadedDir == p.Dir {
+			dirty = g.list.Dirty
+			modified = g.list.Modified
+		}
+		return dirty, modified
 	}
 
-	styledPopover(c.Key("project-git-popover"), anchor, &g.open, func() {
-		ui.Column(c).Width(348).Gap(10).Padding(12).Children(func() {
+	styledPopover(anchor, openSig, func() {
+		querySig := boundSignal(func() string {
+			a.readGeneral()
+			return g.query
+		}, func(v string) {
+			g.query = v
+			a.Notify()
+		})
+
+		ui.Column().Style(style.Width(348), style.Gap(10), style.Padding(12)).Children(func() {
 			// Quick safe Git action buttons.
-			ui.Row(c).Gap(6).Wrap().AlignItems(ui.Center).Children(func() {
-				fetchBtn := ui.Button(c.Key("git-fetch"), "").Height(26).Padding(0, 9).
-					Label(locales.ProjectGitFetch()).Disabled(g.busy || a.RunProjectGit == nil).
-					OnClick(func() {
-						a.runOrPlanProjectGit(p, ops.GitOpRequest{Dir: p.Dir, Action: ops.GitActionFetch}, dirty, modified)
-					})
-				fetchBtn.Children(func() {
-					ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
-						spinIcon(c, "refresh-cw", 12, t.TextMuted, g.busy)
-						ui.Text(c, locales.ProjectGitFetch()).FontSize(12).FontWeight(500).SingleLine()
-					})
-				})
+			ui.Dynamic(func() {
+				a.readGeneral()
+				dirty, modified := dirtyState()
 
-				pullLabel := locales.ProjectGitPull()
-				if p.Git != nil && p.Git.Behind > 0 {
-					pullLabel += " ↓" + strconv.Itoa(p.Git.Behind)
-				}
-				pullBtn := ui.Button(c.Key("git-pull"), "").Height(26).Padding(0, 9).
-					Label(pullLabel).Disabled(g.busy || a.RunProjectGit == nil || (p.Git != nil && p.Git.Detached)).
-					OnClick(func() {
-						branch := ""
-						if p.Git != nil {
-							branch = p.Git.Branch
-						}
-						a.runOrPlanProjectGit(p, ops.GitOpRequest{Dir: p.Dir, Action: ops.GitActionPull, Branch: branch}, dirty, modified)
-					})
-				pullBtn.Children(func() {
-					ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
-						ui.Icon(c, Icon("download")).Size(12, 12).TextColor(t.TextMuted)
-						ui.Text(c, pullLabel).FontSize(12).FontWeight(500).SingleLine()
-					})
-				})
-
-				defBranch := g.list.DefaultBranch
-				if defBranch != "" && p.Git != nil && defBranch != p.Git.Branch {
-					updLabel := locales.ProjectGitUpdateDefault(defBranch)
-					if g.list.DefaultBehind > 0 {
-						updLabel += " ↓" + strconv.Itoa(g.list.DefaultBehind)
-					}
-					updBtn := ui.Button(c.Key("git-update-default"), "").Height(26).Padding(0, 9).
-						Label(updLabel).Disabled(g.busy || a.RunProjectGit == nil).
+				ui.Row().Style(style.Gap(6), style.Wrap(true), style.Align(style.Center)).Children(func() {
+					fetchBtn := ui.Button("").Key("git-fetch").Style(style.Height(26), style.Padding(0, 9)).
+						Label(locales.ProjectGitFetch()).Disabled(g.busy || a.RunProjectGit == nil).
 						OnClick(func() {
-							a.runOrPlanProjectGit(p, ops.GitOpRequest{Dir: p.Dir, Action: ops.GitActionUpdateDefault, Branch: defBranch}, dirty, modified)
+							a.runOrPlanProjectGit(p, ops.GitOpRequest{Dir: p.Dir, Action: ops.GitActionFetch}, dirty, modified)
 						})
-					updBtn.Children(func() {
-						ui.Text(c, updLabel).FontSize(12).FontWeight(500).SingleLine()
+					fetchBtn.Children(func() {
+						ui.Row().Style(style.Gap(5), style.Align(style.Center)).Children(func() {
+							spinIcon("refresh-cw", 12, style.Palette.TextMuted, g.busy)
+							ui.Text(locales.ProjectGitFetch()).Style(style.FontSize(12), style.FontWeight(500), style.SingleLine(true))
+						})
+					})
+
+					pullLabel := locales.ProjectGitPull()
+					if p.Git != nil && p.Git.Behind > 0 {
+						pullLabel += " ↓" + strconv.Itoa(p.Git.Behind)
+					}
+					pullBtn := ui.Button("").Key("git-pull").Style(style.Height(26), style.Padding(0, 9)).
+						Label(pullLabel).Disabled(g.busy || a.RunProjectGit == nil || (p.Git != nil && p.Git.Detached)).
+						OnClick(func() {
+							branch := ""
+							if p.Git != nil {
+								branch = p.Git.Branch
+							}
+							a.runOrPlanProjectGit(p, ops.GitOpRequest{Dir: p.Dir, Action: ops.GitActionPull, Branch: branch}, dirty, modified)
+						})
+					pullBtn.Children(func() {
+						ui.Row().Style(style.Gap(5), style.Align(style.Center)).Children(func() {
+							ui.Icon(Icon("download")).Style(style.Width(12), style.Height(12), style.TextColor(style.Palette.TextMuted))
+							ui.Text(pullLabel).Style(style.FontSize(12), style.FontWeight(500), style.SingleLine(true))
+						})
+					})
+
+					defBranch := g.list.DefaultBranch
+					if defBranch != "" && p.Git != nil && defBranch != p.Git.Branch {
+						updLabel := locales.ProjectGitUpdateDefault(defBranch)
+						if g.list.DefaultBehind > 0 {
+							updLabel += " ↓" + strconv.Itoa(g.list.DefaultBehind)
+						}
+						updBtn := ui.Button("").Key("git-update-default").Style(style.Height(26), style.Padding(0, 9)).
+							Label(updLabel).Disabled(g.busy || a.RunProjectGit == nil).
+							OnClick(func() {
+								a.runOrPlanProjectGit(p, ops.GitOpRequest{Dir: p.Dir, Action: ops.GitActionUpdateDefault, Branch: defBranch}, dirty, modified)
+							})
+						updBtn.Children(func() {
+							ui.Text(updLabel).Style(style.FontSize(12), style.FontWeight(500), style.SingleLine(true))
+						})
+					}
+				})
+
+				if dirty {
+					ui.Row().Style(style.Gap(7), style.Padding(7, 9), style.Radius(7), style.Background(pal.WarningSoft), style.Align(style.Start)).Children(func() {
+						ui.Icon(Icon("triangle-alert")).Style(style.Width(13), style.Height(13), style.NoShrink(true), style.TextColor(style.Palette.Warning), style.Margin(1, 0, 0, 0))
+						ui.Text(locales.ProjectGitDirtyWarning(modified)).Style(style.FontSize(11), style.TextColor(pal.WarningText), style.Grow(1), style.MinWidth(0))
+					})
+				}
+
+				if g.err != "" {
+					ui.Row().Style(style.Gap(7), style.Padding(7, 9), style.Radius(7), style.Background(pal.DangerSoft), style.Align(style.Start)).Children(func() {
+						ui.Icon(Icon("circle-alert")).Style(style.Width(13), style.Height(13), style.NoShrink(true), style.TextColor(style.Palette.Danger), style.Margin(1, 0, 0, 0))
+						ui.Text(g.err).Style(style.FontSize(11), style.TextColor(pal.DangerText), style.Grow(1), style.MinWidth(0), style.MaxLines(3), style.Ellipsis("…"))
 					})
 				}
 			})
 
-			if dirty {
-				ui.Row(c).Gap(7).Padding(7, 9).Radius(7).Background(pal.WarningSoft).AlignItems(ui.Start).Children(func() {
-					ui.Icon(c, Icon("triangle-alert")).Size(13, 13).Shrink(0).TextColor(t.Warning).Margin(1, 0, 0, 0)
-					ui.Text(c, locales.ProjectGitDirtyWarning(modified)).FontSize(11).TextColor(pal.WarningText).Grow(1).MinWidth(0)
-				})
-			}
+			ui.SearchField(querySig).
+				Placeholder(locales.ProjectGitSearchBranches()).
+				Key("git-branch-search").
+				Style(style.Height(controlHeight), style.Width(style.Fill))
 
-			if g.err != "" {
-				ui.Row(c).Gap(7).Padding(7, 9).Radius(7).Background(pal.DangerSoft).AlignItems(ui.Start).Children(func() {
-					ui.Icon(c, Icon("circle-alert")).Size(13, 13).Shrink(0).TextColor(t.Danger).Margin(1, 0, 0, 0)
-					ui.Text(c, g.err).FontSize(11).TextColor(pal.DangerText).Grow(1).MinWidth(0).MaxLines(3).Ellipsis("…")
-				})
-			}
+			ui.Dynamic(func() {
+				a.readGeneral()
+				q := strings.ToLower(strings.TrimSpace(querySig.Get()))
+				dirty, modified := dirtyState()
 
-			ui.TextInput(c.Key("git-branch-search"), &g.query).Placeholder(locales.ProjectGitSearchBranches()).Height(28).FillWidth()
+				if g.loading && g.loadedDir != p.Dir {
+					ui.Row().Style(style.Gap(8), style.Padding(12, 4), style.Align(style.Center)).Children(func() {
+						ui.Spinner().Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted))
+						ui.Text(locales.ProjectGitLoading()).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+					})
+					return
+				}
 
-			if g.loading && g.loadedDir != p.Dir {
-				ui.Row(c).Gap(8).Padding(12, 4).AlignItems(ui.Center).Children(func() {
-					ui.Spinner(c).Size(13, 13).TextColor(t.TextMuted)
-					ui.Text(c, locales.ProjectGitLoading()).FontSize(12).TextColor(t.TextMuted)
-				})
-			} else {
-				q := strings.ToLower(strings.TrimSpace(g.query))
 				var local, remote []projects.GitBranch
 				for _, b := range g.list.Local {
 					if q == "" || strings.Contains(strings.ToLower(b.Name), q) {
@@ -349,43 +396,43 @@ func (a *App) projectGitPopover(c *ui.Context, p projects.Project, anchor ui.Ele
 					}
 				}
 				if len(local) == 0 && len(remote) == 0 {
-					ui.Text(c, locales.ProjectGitNoBranches()).FontSize(12).TextColor(pal.TextFaint).Padding(8, 4)
-				} else {
-					ui.Scroll(c.Key("git-branches-scroll")).MaxHeight(220).Children(func() {
-						ui.Column(c).Gap(4).Children(func() {
-							if len(local) > 0 {
-								ui.Text(c, locales.ProjectGitLocalBranches()).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).Padding(2, 4)
-								for _, b := range local {
-									a.projectGitBranchRow(c, p, b, dirty, modified)
-								}
-							}
-							if len(remote) > 0 {
-								ui.Text(c, locales.ProjectGitRemoteBranches()).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).Padding(6, 4, 2, 4)
-								for _, b := range remote {
-									a.projectGitBranchRow(c, p, b, dirty, modified)
-								}
-							}
-						})
-					})
+					ui.Text(locales.ProjectGitNoBranches()).Style(style.FontSize(12), style.TextColor(pal.TextFaint), style.Padding(8, 4))
+					return
 				}
-			}
+				ui.ScrollView().Key("git-branches-scroll").Style(style.MaxHeight(220)).Children(func() {
+					ui.Column().Style(style.Gap(4)).Children(func() {
+						if len(local) > 0 {
+							ui.Text(locales.ProjectGitLocalBranches()).Style(style.FontSize(10.5), style.FontWeight(600), style.TextColor(pal.TextFaint), style.Padding(2, 4))
+							for _, b := range local {
+								a.projectGitBranchRow(p, b, dirty, modified)
+							}
+						}
+						if len(remote) > 0 {
+							ui.Text(locales.ProjectGitRemoteBranches()).Style(style.FontSize(10.5), style.FontWeight(600), style.TextColor(pal.TextFaint), style.Padding(6, 4, 2, 4))
+							for _, b := range remote {
+								a.projectGitBranchRow(p, b, dirty, modified)
+							}
+						}
+					})
+				})
+			})
 
-			ui.Text(c, locales.ProjectGitSafeNote()).FontSize(10.5).TextColor(pal.TextFaint).
-				Padding(6, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+			ui.Text(locales.ProjectGitSafeNote()).Style(style.FontSize(10.5), style.TextColor(pal.TextFaint), style.Padding(6, 0, 0, 0), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0))
 		})
 	})
 }
 
-func (a *App) projectGitBranchRow(c *ui.Context, p projects.Project, b projects.GitBranch, dirty bool, modified int) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) projectGitBranchRow(p projects.Project, b projects.GitBranch, dirty bool, modified int) {
 	g := &a.projectGit
 	keyPrefix := "local:"
 	if b.Remote {
 		keyPrefix = "remote:"
 	}
-	row := ui.ButtonBase(c.Key("git-br:"+keyPrefix+b.Name)).Row().FillWidth().Gap(8).Padding(6, 8).Radius(6).
-		AlignItems(ui.Center).Label(b.Name).Disabled(g.busy || b.Current).
+	row := ui.ButtonBase().Key("git-br:"+keyPrefix+b.Name).Style(
+		style.Direction(style.Horizontal), style.Width(style.Fill),
+		style.Gap(8), style.Padding(6, 8), style.Radius(6), style.Align(style.Center),
+		colorFade,
+	).Label(b.Name).Disabled(g.busy || b.Current).
 		OnClick(func() {
 			a.runOrPlanProjectGit(p, ops.GitOpRequest{
 				Dir:         p.Dir,
@@ -395,109 +442,106 @@ func (a *App) projectGitBranchRow(c *ui.Context, p projects.Project, b projects.
 			}, dirty, modified)
 		})
 	if b.Current {
-		row.Background(pal.AccentSoft.Alpha(0.6))
-	} else if row.Hovered() {
-		row.Background(menuHoverBg(t))
+		row.Style(style.Background(pal.AccentSoft.Alpha(0.6)))
+	} else {
+		row.Style(style.Hover(style.Background(colorMenuHoverBg)))
 	}
 	row.Children(func() {
 		if b.Current {
-			ui.Icon(c, Icon("check")).Size(13, 13).Shrink(0).TextColor(Accent)
+			ui.Icon(Icon("check")).Style(style.Width(13), style.Height(13), style.NoShrink(true), style.TextColor(Accent))
 		} else if b.Remote {
-			ui.Icon(c, Icon("globe")).Size(12, 12).Shrink(0).TextColor(pal.TextFaint)
+			ui.Icon(Icon("globe")).Style(style.Width(12), style.Height(12), style.NoShrink(true), style.TextColor(pal.TextFaint))
 		} else {
-			ui.Icon(c, Icon("git-branch")).Size(12, 12).Shrink(0).TextColor(pal.TextFaint)
+			ui.Icon(Icon("git-branch")).Style(style.Width(12), style.Height(12), style.NoShrink(true), style.TextColor(pal.TextFaint))
 		}
-		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
 			display := b.Name
 			if b.Remote {
 				display = "origin/" + b.Name
 			}
-			clipped(c, display).Font(FontMono).FontSize(12).FontWeight(500)
+			clipped(display).Style(style.Font(FontMono), style.FontSize(12), style.FontWeight(500))
 			if b.Subject != "" {
-				clipped(c, b.Subject).FontSize(10.5).TextColor(pal.TextFaint)
+				clipped(b.Subject).Style(style.FontSize(10.5), style.TextColor(pal.TextFaint))
 			}
 		})
 		if b.Behind > 0 {
-			ui.Text(c, "↓"+strconv.Itoa(b.Behind)).Font(FontMono).FontSize(10.5).TextColor(Accent).Shrink(0).SingleLine()
+			ui.Text("↓"+strconv.Itoa(b.Behind)).Style(style.Font(FontMono), style.FontSize(10.5), style.TextColor(Accent), style.NoShrink(true), style.SingleLine(true))
 		}
 		if b.Ahead > 0 {
-			ui.Text(c, "↑"+strconv.Itoa(b.Ahead)).Font(FontMono).FontSize(10.5).TextColor(pal.SuccessText).Shrink(0).SingleLine()
+			ui.Text("↑"+strconv.Itoa(b.Ahead)).Style(style.Font(FontMono), style.FontSize(10.5), style.TextColor(pal.SuccessText), style.NoShrink(true), style.SingleLine(true))
 		}
 	})
 }
 
 // projectEnvCard renders the key-only .env vs .env.example comparison card
 // inside the Project Environment tab. Values are never read or displayed.
-func (a *App) projectEnvCard(c *ui.Context, p projects.Project) {
+func (a *App) projectEnvCard(p projects.Project) {
 	if p.Env == nil {
 		return
 	}
-	t := c.Theme()
-	pal := Colors(t)
 	env := p.Env
 
-	ui.Column(c.Key("project-env-card")).Radius(12).Clip().Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(8).Padding(10, 14, 8, 14).MinHeight(44).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, Icon("key-round")).Size(15, 15).Shrink(0).TextColor(t.TextMuted)
-			ui.Text(c, locales.ProjectEnvCardTitle()).FontSize(13.5).FontWeight(600).SingleLine()
+	ui.Column().Key("project-env-section").Style(style.Gap(6)).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Padding(0, 4), style.Align(style.Center)).Children(func() {
+			ui.Icon(Icon("key-round")).Style(style.Width(15), style.Height(15), style.NoShrink(true), style.TextColor(style.Palette.TextMuted))
+			ui.Text(locales.ProjectEnvCardTitle()).Style(style.FontSize(13.5), style.FontWeight(600), style.TextColor(style.Palette.Text), style.SingleLine(true))
 			if env.HasEnv {
-				ui.Text(c, locales.ProjectEnvPresentCount(env.PresentCount)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+				ui.Text(locales.ProjectEnvPresentCount(env.PresentCount)).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
 			}
-			ui.Box(c).Grow(1).MinWidth(0).Height(1)
+			ui.Box().Style(style.Grow(1), style.MinWidth(0), style.Height(1))
 			if a.canOpenFile() {
 				if env.HasEnv {
 					envPath := filepath.Join(p.Dir, env.EnvFile)
-					ui.Button(c.Key("open-env-file"), env.EnvFile).Height(26).Padding(0, 9).
-						OnClick(func() { a.openFile(c, envPath) })
+					ui.Button(env.EnvFile).Key("open-env-file").Style(style.Height(26), style.Padding(0, 9)).
+						OnClick(func() { a.openFile(envPath) })
 				}
 				if env.ExampleFile != "" {
 					exPath := filepath.Join(p.Dir, env.ExampleFile)
-					ui.Button(c.Key("open-env-example"), env.ExampleFile).Height(26).Padding(0, 9).
-						OnClick(func() { a.openFile(c, exPath) })
+					ui.Button(env.ExampleFile).Key("open-env-example").Style(style.Height(26), style.Padding(0, 9)).
+						OnClick(func() { a.openFile(exPath) })
 				}
 			}
 		})
 
-		ui.Column(c).Gap(10).Padding(12, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+		ui.Column().Key("project-env-card").Style(style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider), style.Padding(12, 14), style.Gap(10)).Children(func() {
 			switch {
 			case !env.HasEnv && env.ExampleFile != "":
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Icon(c, Icon("triangle-alert")).Size(14, 14).Shrink(0).TextColor(t.Warning)
-					ui.Text(c, locales.ProjectEnvMissingFile(env.ExampleCount, env.ExampleFile)).FontSize(12.5).FontWeight(500).TextColor(pal.WarningText)
+				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+					ui.Icon(Icon("triangle-alert")).Style(style.Width(14), style.Height(14), style.NoShrink(true), style.TextColor(style.Palette.Warning))
+					ui.Text(locales.ProjectEnvMissingFile(env.ExampleCount, env.ExampleFile)).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(pal.WarningText))
 				})
 			case env.ExampleFile != "" && len(env.MissingKeys) == 0:
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Icon(c, Icon("circle-check")).Size(14, 14).Shrink(0).TextColor(t.Success)
-					ui.Text(c, locales.ProjectEnvAllPresent(env.ExampleCount, env.ExampleFile)).FontSize(12.5).TextColor(pal.SuccessText)
+				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+					ui.Icon(Icon("circle-check")).Style(style.Width(14), style.Height(14), style.NoShrink(true), style.TextColor(style.Palette.Success))
+					ui.Text(locales.ProjectEnvAllPresent(env.ExampleCount, env.ExampleFile)).Style(style.FontSize(12.5), style.TextColor(pal.SuccessText))
 				})
 			}
 
 			if len(env.MissingKeys) > 0 {
-				ui.Column(c).Gap(6).Children(func() {
-					ui.Text(c, locales.ProjectEnvMissingKeys(len(env.MissingKeys))).FontSize(11.5).FontWeight(600).TextColor(pal.WarningText)
-					ui.Row(c).Gap(6).Wrap().Children(func() {
+				ui.Column().Style(style.Gap(6)).Children(func() {
+					ui.Text(locales.ProjectEnvMissingKeys(len(env.MissingKeys))).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(pal.WarningText))
+					ui.Row().Style(style.Gap(6), style.Wrap(true)).Children(func() {
 						for _, k := range env.MissingKeys {
-							aiTag(c, k, pal.WarningSoft, pal.WarningText)
+							aiTag(k, pal.WarningSoft, pal.WarningText)
 						}
 					})
 				})
 			}
 
 			if len(env.ExtraKeys) > 0 {
-				ui.Column(c).Gap(6).Children(func() {
-					ui.Text(c, locales.ProjectEnvExtraKeys(len(env.ExtraKeys))).FontSize(11.5).FontWeight(500).TextColor(t.TextMuted)
-					ui.Row(c).Gap(6).Wrap().Children(func() {
+				ui.Column().Style(style.Gap(6)).Children(func() {
+					ui.Text(locales.ProjectEnvExtraKeys(len(env.ExtraKeys))).Style(style.FontSize(11.5), style.FontWeight(500), style.TextColor(style.Palette.TextMuted))
+					ui.Row().Style(style.Gap(6), style.Wrap(true)).Children(func() {
 						for _, k := range env.ExtraKeys {
-							aiTag(c, k, pal.Muted, t.TextMuted)
+							aiTag(k, pal.Muted, style.Palette.TextMuted)
 						}
 					})
 				})
 			}
 
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				ui.Icon(c, Icon("shield")).Size(13, 13).Shrink(0).TextColor(pal.TextFaint)
-				ui.Text(c, locales.ProjectEnvKeysOnlyNote()).FontSize(11).TextColor(pal.TextFaint)
+			ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+				ui.Icon(Icon("shield")).Style(style.Width(13), style.Height(13), style.NoShrink(true), style.TextColor(pal.TextFaint))
+				ui.Text(locales.ProjectEnvKeysOnlyNote()).Style(style.FontSize(11), style.TextColor(pal.TextFaint))
 			})
 		})
 	})
@@ -546,98 +590,103 @@ func (a *App) projectMatchingVolumes(p projects.Project) []docker.Resource {
 
 // projectVolumesCard shows Compose volumes (with confirmed removal via ops.Plan)
 // and local dependency folders (node_modules, .venv, etc.) inside Environment tab.
-func (a *App) projectVolumesCard(c *ui.Context, p projects.Project) {
-	vols := a.projectMatchingVolumes(p)
+func (a *App) projectVolumesCard(p projects.Project) {
 	hasCompose := len(composeProjects(p)) > 0
 	if !hasCompose && len(p.Installs) == 0 {
 		return
 	}
-	t := c.Theme()
-	pal := Colors(t)
 
-	ui.Column(c.Key("project-volumes-card")).Radius(12).Clip().Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(8).Padding(10, 14, 8, 14).MinHeight(44).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, Icon("hard-drive")).Size(15, 15).Shrink(0).TextColor(t.TextMuted)
-			ui.Text(c, locales.ProjectVolumesCardTitle()).FontSize(13.5).FontWeight(600).SingleLine()
-			total := len(vols) + len(p.Installs)
-			if total > 0 {
-				ui.Text(c, strconv.Itoa(total)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-			}
-		})
+	ui.Dynamic(func() {
+		a.readDocker()
+		a.readSnap()
+		a.readGeneral()
 
-		if hasCompose {
-			if len(vols) == 0 && a.projectVolumes.loaded {
-				ui.Row(c).Padding(10, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-					ui.Text(c, locales.ProjectVolumesEmpty()).FontSize(12).TextColor(pal.TextFaint)
-				})
-			}
-			for _, vol := range vols {
-				item := vol
-				ui.Row(c.Key("proj-vol:"+item.Name)).Gap(10).Padding(9, 14).MinHeight(44).AlignItems(ui.Center).
-					BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-					ui.Icon(c, Icon("database")).Size(14, 14).Shrink(0).TextColor(pal.InfoText)
-					ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-						clipped(c, item.Name).Font(FontMono).FontSize(12.5).FontWeight(500)
-						sub := ""
-						if item.Size > 0 {
-							sub = formatBytes(item.Size)
+		vols := a.projectMatchingVolumes(p)
+		ui.Column().Key("project-volumes-section").Style(style.Gap(6)).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Padding(0, 4), style.Align(style.Center)).Children(func() {
+				ui.Icon(Icon("hard-drive")).Style(style.Width(15), style.Height(15), style.NoShrink(true), style.TextColor(style.Palette.TextMuted))
+				ui.Text(locales.ProjectVolumesCardTitle()).Style(style.FontSize(13.5), style.FontWeight(600), style.TextColor(style.Palette.Text), style.SingleLine(true))
+				total := len(vols) + len(p.Installs)
+				if total > 0 {
+					ui.Text(strconv.Itoa(total)).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
+				}
+			})
+
+			ui.Column().Key("project-volumes-card").Style(style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
+				ui.Column().Style(style.Margin(-1, 0, 0, 0)).Children(func() {
+					if hasCompose {
+						if len(vols) == 0 && a.projectVolumes.loaded {
+							ui.Row().Style(style.Padding(10, 14), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+								ui.Text(locales.ProjectVolumesEmpty()).Style(style.FontSize(12), style.TextColor(pal.TextFaint))
+							})
 						}
-						if len(item.Users) > 0 {
-							if sub != "" {
-								sub += " · "
-							}
-							names := make([]string, 0, len(item.Users))
-							for _, u := range item.Users {
-								if u.Name != "" {
-									names = append(names, u.Name)
+						for _, vol := range vols {
+							item := vol
+							ui.Row().Key("proj-vol:"+item.Name).Style(style.Gap(10), style.Padding(9, 14), style.MinHeight(44), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+								ui.Icon(Icon("database")).Style(style.Width(14), style.Height(14), style.NoShrink(true), style.TextColor(pal.InfoText))
+								ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+									clipped(item.Name).Style(style.Font(FontMono), style.FontSize(12.5), style.FontWeight(500))
+									sub := ""
+									if item.Size > 0 {
+										sub = formatBytes(item.Size)
+									}
+									if len(item.Users) > 0 {
+										if sub != "" {
+											sub += " · "
+										}
+										names := make([]string, 0, len(item.Users))
+										for _, u := range item.Users {
+											if u.Name != "" {
+												names = append(names, u.Name)
+											}
+										}
+										sub += strings.Join(names, ", ")
+									}
+									if sub != "" {
+										clipped(sub).Style(style.FontSize(11), style.TextColor(pal.TextFaint))
+									}
+								})
+								if a.canPlanDocker() && a.projectVolumes.target.Docker != "" {
+									target := a.projectVolumes.target
+									hoverDangerIconButton("trash-2", locales.DockerContainerRemove()+"…", func() {
+										a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+											r := a.Runner
+											if r == nil {
+												r = run.Exec{}
+											}
+											return ops.PlanDockerResourceRemoval(context.Background(), r, target, env, docker.VolumeResource, item)
+										}, a.proposeOrSay)
+									})
 								}
+							})
+						}
+					}
+
+					for _, dirName := range p.Installs {
+						fullPath := filepath.Join(p.Dir, dirName)
+						sizeText := ""
+						if a.Sizes != nil {
+							if u, ok := a.Sizes.Paths[fullPath]; ok && u.Bytes > 0 {
+								sizeText = formatBytes(u.Bytes)
 							}
-							sub += strings.Join(names, ", ")
 						}
-						if sub != "" {
-							clipped(c, sub).FontSize(11).TextColor(pal.TextFaint)
-						}
-					})
-					if a.canPlanDocker() && a.projectVolumes.target.Docker != "" {
-						target := a.projectVolumes.target
-						hoverDangerIconButton(c.Key("proj-vol-rm:"+item.Name), "trash-2", locales.DockerContainerRemove()+"…", func() {
-							a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
-								r := a.Runner
-								if r == nil {
-									r = run.Exec{}
-								}
-								return ops.PlanDockerResourceRemoval(context.Background(), r, target, env, docker.VolumeResource, item)
-							}, a.proposeOrSay)
+						ui.Row().Key("proj-dir:"+dirName).Style(style.Gap(10), style.Padding(9, 14), style.MinHeight(42), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+							ui.Icon(Icon("folder-open")).Style(style.Width(14), style.Height(14), style.NoShrink(true), style.TextColor(style.Palette.TextMuted))
+							clipped(dirName).Style(style.Font(FontMono), style.FontSize(12.5), style.Grow(1), style.MinWidth(0))
+							if sizeText != "" {
+								ui.Text(sizeText).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(pal.TextFaint), style.NoShrink(true), style.SingleLine(true))
+							}
+							if a.Shell != nil {
+								path := fullPath
+								iconButton("folder-open", showInFolder()).OnClick(func() {
+									a.Shell.ShowItemInFolder(path)
+								})
+							}
 						})
 					}
 				})
-			}
-		}
-
-		for _, dirName := range p.Installs {
-			fullPath := filepath.Join(p.Dir, dirName)
-			sizeText := ""
-			if a.Sizes != nil {
-				if u, ok := a.Sizes.Paths[fullPath]; ok && u.Bytes > 0 {
-					sizeText = formatBytes(u.Bytes)
-				}
-			}
-			ui.Row(c.Key("proj-dir:"+dirName)).Gap(10).Padding(9, 14).MinHeight(42).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Icon(c, Icon("folder-open")).Size(14, 14).Shrink(0).TextColor(t.TextMuted)
-				clipped(c, dirName).Font(FontMono).FontSize(12.5).Grow(1).MinWidth(0)
-				if sizeText != "" {
-					ui.Text(c, sizeText).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).Shrink(0).SingleLine()
-				}
-				if a.Shell != nil {
-					path := fullPath
-					iconButton(c.Key("proj-dir-reveal:"+dirName), "folder-open", showInFolder()).OnClick(func() {
-						a.Shell.ShowItemInFolder(path)
-					})
-				}
 			})
-		}
+		})
 	})
 }
 
@@ -669,6 +718,7 @@ func (a *App) projectOpenDockerTerminal(dir, containerID, name string) {
 	if a.projectLogs != nil || a.scriptLogsKey != "" {
 		a.projectLogDrawer.collapsed = true
 	}
+	a.NotifyDrawers()
 }
 
 func (a *App) openProjectLogs(dir, name string, targets []docker.LogTarget, combined bool) {
@@ -681,6 +731,7 @@ func (a *App) openProjectLogs(dir, name string, targets []docker.LogTarget, comb
 	if len(a.projectTerm.tabs) > 0 {
 		a.projectTerm.collapsed = true
 	}
+	a.NotifyDrawers()
 }
 
 func (a *App) closeProjectLogs() {
@@ -689,6 +740,7 @@ func (a *App) closeProjectLogs() {
 	}
 	a.projectLogs = nil
 	a.projectLogsDir = ""
+	a.NotifyDrawers()
 }
 
 func (a *App) syncProjectLogs() {
@@ -720,7 +772,6 @@ func (a *App) syncProjectLogs() {
 	}
 	l.key = key
 	l.lines, l.dropped, l.err, l.ended, l.match = nil, 0, nil, false, 0
-	l.list = ui.ListState{}
 	l.run++
 	l.revision++
 	gen := l.run
@@ -728,10 +779,12 @@ func (a *App) syncProjectLogs() {
 	l.stop = a.StreamDockerLogs(spec, func(lines []containerlog.LogLine) {
 		if a.projectLogs == l && l.run == gen {
 			l.addLines(lines)
+			a.NotifyDrawers()
 		}
 	}, func(err error) {
 		if a.projectLogs == l && l.run == gen {
 			l.err, l.ended = err, err == nil
+			a.NotifyDrawers()
 		}
 	})
 }

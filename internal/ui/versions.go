@@ -5,6 +5,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -118,9 +119,9 @@ func (a *App) installVersion(tool, version string) {
 
 // installButton is the download button of an available version, shown
 // when it can be installed.
-func (a *App) installButton(c *ui.Context, st inventory.ToolState, version, label string) {
+func (a *App) installButton(st inventory.ToolState, version, label string) {
 	if a.canInstall(st, version) {
-		iconButton(c.Key("install:"+version), "download", locales.InstallNamed(label)).
+		iconButton("download", locales.InstallNamed(label)).
 			OnClick(func() { a.installVersion(st.Tool, version) })
 	}
 }
@@ -152,16 +153,18 @@ func (a *App) versionMenu(m *ui.Menu, in inventory.Installation) bool {
 		return false
 	}
 	m.Separator()
-	if canDefault && m.Item(locales.MakeDefault()).Icon(menuIcon("star")).Disabled(in.Default).Chosen() {
-		a.Propose(makeDefault)
+	if canDefault {
+		m.Item(locales.MakeDefault()).Icon(menuIcon("star")).Disabled(in.Default).OnClick(func() {
+			a.Propose(makeDefault)
+		})
 	}
 	if canRemove {
 		if canDefault {
 			m.Separator()
 		}
-		if dangerItem(m.Item(locales.RemoveEllipsis()).Icon(menuIcon("trash-2"))).Chosen() {
+		dangerItem(m.Item(locales.RemoveEllipsis()).Icon(menuIcon("trash-2"))).OnClick(func() {
 			a.Propose(remove)
-		}
+		})
 	}
 	return true
 }
@@ -188,29 +191,31 @@ func (a *App) moveMenu(m *ui.Menu, in inventory.Installation) {
 		return
 	}
 	m.Separator()
-	if canMove && m.Item(locales.MoveToMise()).Icon(menuIcon("arrow-right")).Chosen() {
-		a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
-			s, err := ops.SetUpMise(env)
-			return ops.WithMise(move, s), err
-		}, a.proposeOrSay)
+	if canMove {
+		m.Item(locales.MoveToMise()).Icon(menuIcon("arrow-right")).OnClick(func() {
+			a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+				s, err := ops.SetUpMise(env)
+				return ops.WithMise(move, s), err
+			}, a.proposeOrSay)
+		})
 	}
 	if pythonOrg != "" {
 		if canMove {
 			m.Separator()
 		}
-		if dangerItem(m.Item(locales.RemoveEllipsis()).Icon(menuIcon("trash-2"))).Chosen() {
+		dangerItem(m.Item(locales.RemoveEllipsis()).Icon(menuIcon("trash-2"))).OnClick(func() {
 			detect := a.detect("python")
 			a.BuildPlan(func(sysenv.Env, ops.Terminal) (ops.Plan, error) {
 				return ops.PythonOrgRemove(pythonOrg, in.Version, detect)
 			}, a.proposeOrSay)
-		}
+		})
 	}
 }
 
 // installHeader is the header's button that installs version of tool,
 // the one recommended, once the scan says what there is; nothing when
 // Hearth cannot.
-func (a *App) installHeader(c *ui.Context, tool, version string) {
+func (a *App) installHeader(tool, version string) {
 	st, found := a.toolState(tool)
 	if !found && a.canInstallTool(tool) {
 		return
@@ -228,37 +233,37 @@ func (a *App) installHeader(c *ui.Context, tool, version string) {
 	}
 	label := versionLabel(tool, version)
 	tip := locales.InstallVersionVia(label, manager)
-	installVersionButton(c, tool, label, tip, false, func() { a.installVersion(tool, version) })
+	installVersionButton(tool, label, tip, false, func() { a.installVersion(tool, version) })
 }
 
 // installVersionButton is the header's "Install version" button.
-func installVersionButton(c *ui.Context, tool, target, tooltip string, disabled bool, onClick func()) {
+func installVersionButton(tool, target, tooltip string, disabled bool, onClick func()) {
 	text := locales.InstallVersion()
 	if target != "" {
 		text = locales.InstallNamed(target)
 	}
-	b := ui.PrimaryButton(c.Key(tool+"-install"), "").Height(controlHeight).Disabled(disabled).OnClick(onClick)
+	b := ui.PrimaryButton("").Key(tool + "-install").Style(style.Height(controlHeight)).Disabled(disabled).OnClick(onClick)
 	if tooltip != "" {
 		b.Tooltip(tooltip)
 	}
 	b.Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, Icon("plus")).Size(14, 14)
-			ui.Text(c, text)
+		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+			ui.Icon(Icon("plus")).Style(style.Width(14), style.Height(14))
+			ui.Text(text)
 		})
 	})
 }
 
 // updateVersionButton is the header's "Update to version" primary button.
-func updateVersionButton(c *ui.Context, tool, target, tooltip string, onClick func()) {
-	b := ui.PrimaryButton(c.Key(tool+"-update"), "").Height(controlHeight).OnClick(onClick)
+func updateVersionButton(tool, target, tooltip string, onClick func()) {
+	b := ui.PrimaryButton("").Key(tool + "-update").Style(style.Height(controlHeight)).OnClick(onClick)
 	if tooltip != "" {
 		b.Tooltip(tooltip)
 	}
 	b.Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, Icon("refresh-cw")).Size(14, 14)
-			ui.Text(c, locales.PkgUpgradeTo(target))
+		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+			ui.Icon(Icon("refresh-cw")).Style(style.Width(14), style.Height(14))
+			ui.Text(locales.PkgUpgradeTo(target))
 		})
 	})
 }
@@ -277,36 +282,54 @@ func (a *App) versionInputPtr(tool string) *string {
 
 // customVersionRow renders an inline input at the bottom of a language's
 // available versions card so users can install any specific version spec.
-func (a *App) customVersionRow(c *ui.Context, st inventory.ToolState, example string) {
-	manager := a.installManager(st)
-	if manager == "" && a.BuildPlan == nil {
-		return
-	}
-	if _, ok := a.versionPlan(ops.VersionInstall, st.Tool, cmp.Or(manager, "mise"), "0", "", ""); !ok {
-		return
-	}
-	pal := Colors(c.Theme())
-	ptr := a.versionInputPtr(st.Tool)
-	install := func() {
-		v := strings.TrimSpace(*ptr)
-		if !ops.ValidVersionSpec(v) {
-			return
+// It stays mounted outside ui.Dynamic so typing never remounts the input.
+func (a *App) customVersionRow(tool, example string) {
+	canCustom := func() bool {
+		a.readSnap()
+		st, _ := a.toolState(tool)
+		st.Tool = tool
+		manager := a.installManager(st)
+		if manager == "" && a.BuildPlan == nil {
+			return false
 		}
-		*ptr = ""
-		a.installVersion(st.Tool, v)
+		_, ok := a.versionPlan(ops.VersionInstall, st.Tool, cmp.Or(manager, "mise"), "0", "", "")
+		return ok
 	}
-	ui.Row(c).Gap(8).Padding(8, 12, 10, 14).AlignItems(ui.Center).
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-		ui.TextInput(c.Key(st.Tool+"-custom-version-input"), ptr).
-			Placeholder(locales.CustomVersionPlaceholder(example)).Height(28).Grow(1).MinWidth(0).
-			OnChange(c.Invalidate).OnSubmit(install)
-		v := strings.TrimSpace(*ptr)
-		label := locales.InstallVersion()
-		if v != "" {
-			label = locales.InstallNamed(v)
+	ui.Show(canCustom, func() {
+		ptr := a.versionInputPtr(tool)
+		inputSig := boundSignal(
+			func() string { a.readGeneral(); return *ptr },
+			func(v string) { *ptr = v },
+		)
+		install := func() {
+			v := strings.TrimSpace(inputSig.Peek())
+			if !ops.ValidVersionSpec(v) {
+				return
+			}
+			*ptr = ""
+			inputSig.Set("")
+			a.installVersion(tool, v)
 		}
-		ui.Button(c.Key(st.Tool+"-custom-version-install"), locales.Install()).Height(controlHeight).Label(label).
-			Disabled(!ops.ValidVersionSpec(v)).Shrink(0).OnClick(install)
+		ui.Row().Style(style.Gap(8), style.Padding(8, 12, 10, 14), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.TextInput(inputSig).
+				Placeholder(locales.CustomVersionPlaceholder(example)).
+				OnSubmit(install).
+				Key(tool+"-custom-version-input").
+				Style(style.Height(28), style.Grow(1), style.MinWidth(0))
+			ui.Button(locales.Install()).
+				Key(tool+"-custom-version-install").
+				Style(style.Height(controlHeight), style.NoShrink(true)).
+				Label(func() string {
+					if v := strings.TrimSpace(inputSig.Get()); v != "" {
+						return locales.InstallNamed(v)
+					}
+					return locales.InstallVersion()
+				}).
+				Disabled(func() bool {
+					return !ops.ValidVersionSpec(strings.TrimSpace(inputSig.Get()))
+				}).
+				OnClick(install)
+		})
 	})
 }
 
@@ -321,6 +344,16 @@ func (a *App) availableAside(st inventory.ToolState, asOf string) string {
 		return asOf
 	}
 	return locales.Through(cmp.Or(manager, "mise"))
+}
+
+// reactiveAside renders a listCardHeader aside whose text updates reactively
+// while keeping the card chrome mounted.
+func reactiveAside(text func() string) func() {
+	return func() {
+		ui.Show(func() bool { return text() != "" }, func() {
+			ui.Text(text).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
+		})
+	}
 }
 
 // versionLabel is a version as a plan names it: v22.14.0 for Node, as

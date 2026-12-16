@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/ai"
@@ -15,7 +16,7 @@ import (
 // a value written out, or where it comes from. A Secret's value is not
 // read, and a value written out that looks like a secret shows hidden
 // until its eye is clicked.
-func (a *App) podEnv(c *ui.Context, p kube.Pod) {
+func (a *App) podEnv(p kube.Pod) {
 	var any bool
 	for _, ct := range p.Containers {
 		any = any || len(ct.Env) > 0 || len(ct.EnvFrom) > 0
@@ -23,58 +24,56 @@ func (a *App) podEnv(c *ui.Context, p kube.Pod) {
 	if !any {
 		return
 	}
-	t := c.Theme()
-	pal := Colors(t)
-	detailSection(c, locales.KubeEnvTitle())
+	detailSection(locales.KubeEnvTitle())
 	for _, ct := range p.Containers {
 		if len(ct.Env) == 0 && len(ct.EnvFrom) == 0 {
 			continue
 		}
 		if len(p.Containers) > 1 {
-			ui.Text(c, ct.Name).FontSize(12).FontWeight(500).TextColor(t.TextMuted).Padding(2, 16, 4, 16)
+			ui.Text(ct.Name).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(style.Palette.TextMuted), style.Padding(2, 16, 4, 16))
 		}
-		ui.Column(c).Margin(0, 16, 8, 16).Radius(8).Clip().BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+		ui.Column().Style(style.Margin(0, 16, 8, 16), style.Radius(8), style.Overflow(style.Clip), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
 			for i, from := range ct.EnvFrom {
-				a.envRow(c, p, ct.Name, "from/"+strconv.Itoa(i), kube.EnvVar{Name: from.Prefix + "*", From: "all " + from.Kind, Ref: from.Name})
+				a.envRow(p, ct.Name, "from/"+strconv.Itoa(i), kube.EnvVar{Name: from.Prefix + "*", From: "all " + from.Kind, Ref: from.Name})
 			}
 			for i, v := range ct.Env {
-				a.envRow(c, p, ct.Name, "var/"+strconv.Itoa(i)+"/"+v.Name, v)
+				a.envRow(p, ct.Name, "var/"+strconv.Itoa(i)+"/"+v.Name, v)
 			}
 		})
 	}
 }
 
-func (a *App) envRow(c *ui.Context, p kube.Pod, container, id string, v kube.EnvVar) {
+func (a *App) envRow(p kube.Pod, container, id string, v kube.EnvVar) {
 	s := &a.cluster
-	t := c.Theme()
-	pal := Colors(t)
 	key := p.UID + "/" + container + "/" + id
-	ui.Row(c.Key("env-"+key)).Gap(10).Padding(6, 12).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-		clippedTip(c, v.Name, FontMono, 12, 0).Width(180).Shrink(0)
+	ui.Row().Key("env-"+key).Style(style.Gap(10), style.Padding(6, 12), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		clippedTip(v.Name, FontMono, 12, 0).Style(style.Width(180), style.NoShrink(true))
 		switch v.From {
 		case "":
-			hidden := ai.PlainSecret(v.Name, v.Value) && !s.envShown[key]
+			isSecret := ai.PlainSecret(v.Name, v.Value)
+			hidden := isSecret && !s.envShown[key]
 			text := v.Value
 			if hidden {
 				text = "••••••••"
 			}
-			value := clippedTip(c, text, FontMono, 12, 0).Grow(1).MinWidth(0)
+			value := clippedTip(text, FontMono, 12, 0).Style(style.Grow(1), style.MinWidth(0))
 			if v.Value == "" {
-				value.TextColor(pal.TextFaint)
+				value.Style(style.TextColor(pal.TextFaint))
 			}
 			if !hidden {
 				value.Selectable()
 			}
-			if ai.PlainSecret(v.Name, v.Value) {
+			if isSecret {
 				icon, label := "eye", locales.KubeEnvShow(v.Name)
 				if !hidden {
 					icon, label = "eye-off", locales.KubeEnvHide(v.Name)
 				}
-				iconButton(c.Key("env-eye-"+key), icon, label).OnClick(func() {
+				iconButton(icon, label).OnClick(func() {
 					if s.envShown == nil {
 						s.envShown = map[string]bool{}
 					}
 					s.envShown[key] = hidden
+					a.NotifyKube()
 				})
 			}
 		case "ConfigMap", "Secret", "all ConfigMap", "all Secret":
@@ -84,13 +83,13 @@ func (a *App) envRow(c *ui.Context, p kube.Pod, container, id string, v kube.Env
 			} else {
 				text = locales.KubeEnvFromKey(kind, v.Ref, v.Key)
 			}
-			clippedTip(c, text, "", 12, 0).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+			clippedTip(text, "", 12, 0).Style(style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0))
 			link := linkTo(kube.Relationship{Kind: kind, Namespace: p.Namespace, Name: v.Ref})
-			iconButton(c.Key("env-open-"+key), "arrow-right", locales.KubeOpenOwnerKind(kind, v.Ref)).OnClick(func() { a.openResourceLink(link) })
+			iconButton("arrow-right", locales.KubeOpenOwnerKind(kind, v.Ref)).OnClick(func() { a.openResourceLink(link) })
 		case "Field":
-			clippedTip(c, locales.KubeEnvFromField(v.Ref), "", 12, 0).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+			clippedTip(locales.KubeEnvFromField(v.Ref), "", 12, 0).Style(style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0))
 		case "Resource":
-			clippedTip(c, locales.KubeEnvFromResource(v.Ref), "", 12, 0).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+			clippedTip(locales.KubeEnvFromResource(v.Ref), "", 12, 0).Style(style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0))
 		}
 	})
 }

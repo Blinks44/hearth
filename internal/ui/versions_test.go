@@ -22,7 +22,8 @@ func TestPythonInstall(t *testing.T) {
 	a.Snapshot = pythonSnapshot()
 	a.Shell = &fakeShell{}
 	tt := openPython(t, a)
-	a.PythonVersions = pythonLines(tt.Now())
+	a.PythonVersions = pythonLines(time.Unix(1_000_000, 0))
+	a.NotifyAll()
 	tt.Frame()
 	screenshot(t, tt, "python-install")
 	if !tt.HasText("through uv") {
@@ -61,10 +62,10 @@ func TestRubyVersionMenu(t *testing.T) {
 	if err := tt.Click("More"); err != nil {
 		t.Fatal(err)
 	}
-	if menu := tt.Menu(); !slices.Contains(menu, "Make default") || !slices.Contains(menu, "Remove…") {
+	if menu := drawnMenuItems(tt); !slices.Contains(menu, "Make default") || !slices.Contains(menu, "Remove…") {
 		t.Fatalf("menu %q", menu)
 	}
-	if err := tt.ChooseMenuItem("Remove…"); err != nil {
+	if err := chooseDrawnMenuItem(tt, "Remove…"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -181,8 +182,8 @@ func TestMoveToMise(t *testing.T) {
 	if err := tt.Click("More"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("Move to mise…"); err != nil {
-		t.Fatalf("%v: %q", err, tt.Menu())
+	if err := chooseDrawnMenuItem(tt, "Move to mise…"); err != nil {
+		t.Fatalf("%v: %q", err, drawnMenuItems(tt))
 	}
 	tt.Frame()
 	tt.Advance(time.Second)

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/docker"
@@ -17,19 +18,18 @@ import (
 )
 
 type dockerDetailState struct {
-	id               string
-	tab              int
-	key              string
-	request          *byte
-	stop             func()
-	data             *docker.ContainerDetail
-	err              error
-	secret           secretView
-	shellRequest     *byte
-	metricsWindow    int
-	metricsHoverCPU  int
-	metricsHoverMem  int
-	metricsHoverInit bool
+	id              string
+	tab             int
+	key             string
+	request         *byte
+	stop            func()
+	data            *docker.ContainerDetail
+	err             error
+	secret          secretView
+	shellRequest    *byte
+	metricsWindow   int
+	metricsHoverCPU *ui.Signal[int]
+	metricsHoverMem *ui.Signal[int]
 }
 
 func (s *dockerContainersState) selectContainer(id string) {
@@ -53,7 +53,7 @@ func (s *dockerContainersState) selectedContainer() (docker.Container, bool) {
 	return docker.Container{}, false
 }
 
-func (a *App) syncDockerDetail(c *ui.Context) {
+func (a *App) syncDockerDetail() {
 	s := &a.engine.containers
 	d := &s.detail
 	if d.id == "" {
@@ -66,8 +66,25 @@ func (a *App) syncDockerDetail(c *ui.Context) {
 	}
 	if d.tab != 1 || s.logs != nil || s.err != nil {
 		d.secret.reset()
-	} else {
-		d.secret.tick(c)
+	} else if reveal := d.secret.revealed; reveal != nil {
+		c := ui.Current()
+		if reveal.until.IsZero() {
+			reveal.until = c.Now().Add(secretRevealTime)
+		}
+		if reveal.tickStop != nil {
+			reveal.tickStop()
+			reveal.tickStop = nil
+		}
+		if remaining := reveal.until.Sub(c.Now()); remaining > 0 {
+			reveal.tickStop = c.After(remaining, func() {
+				if d.secret.revealed == reveal {
+					d.secret.hide()
+					a.NotifyDocker()
+				}
+			})
+		} else {
+			d.secret.hide()
+		}
 	}
 	if a.ReadDockerDetail == nil || s.logs != nil {
 		return
@@ -93,113 +110,390 @@ func (a *App) syncDockerDetail(c *ui.Context) {
 		if err == nil {
 			d.data = &detail
 		}
+		a.NotifyDocker()
 	})
 }
 
-func (a *App) dockerDetails(c *ui.Context, item docker.Container) {
-	s := &a.engine.containers
-	d := &s.detail
-	t := c.Theme()
-	pal := Colors(t)
-	dot := pal.TextFaint.Alpha(0.45)
+func dockerContainerDotKind(item docker.Container) int {
 	switch {
 	case item.Problem() && item.State.Status != "restarting":
-		dot = t.Danger
+		return 1
 	case item.State.Status == "restarting" || item.State.Status == "paused":
-		dot = t.Warning
+		return 2
 	case item.State.Status == "running":
-		dot = t.Success
+		return 3
+	default:
+		return 0
 	}
-	detailFrame(c, d.tab, false, func() {
-		ui.Column(c).Gap(8).Padding(16, 16, 10, 16).Children(func() {
-			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-				status, bg, fg := dockerContainerStatus(c, item)
-				dockerTechTile(c, item.Image, 30, &dot)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-						clippedTip(c, item.Name, FontMono, 15, 500).MinWidth(0)
-						tipIfTruncated(aiTag(c, status, bg, fg).MaxWidthPercent(40).Shrink(0), status)
-					})
-					if data := d.data; data != nil {
-						times := locales.KubeCreatedAgo(age(c, data.Created))
-						if item.Active() && !item.State.StartedAt.IsZero() {
-							times += " · " + age(c, item.State.StartedAt)
-						} else if !item.Active() && !data.Finished.IsZero() {
-							times += " · " + locales.DockerFinishedAgo(age(c, data.Finished))
+}
+
+func dockerContainerDotColor(kind int) style.Color {
+	switch kind {
+	case 1:
+		return style.Palette.Danger
+	case 2:
+		return style.Palette.Warning
+	case 3:
+		return style.Palette.Success
+	default:
+		return pal.TextFaint.Alpha(0.45)
+	}
+}
+
+func (a *App) dockerDetails(id string) {
+	s := &a.engine.containers
+	d := &s.detail
+	peekItem := func() (docker.Container, bool) {
+		if i := slices.IndexFunc(s.items, func(c docker.Container) bool { return c.ID == id }); i >= 0 {
+			return s.items[i], true
+		}
+		return docker.Container{}, false
+	}
+	currentItem := func() (docker.Container, bool) {
+		a.readDocker()
+		return peekItem()
+	}
+	tabSig := boundSignal(func() int {
+		a.readDocker()
+		return d.tab
+	}, func(v int) {
+		d.tab = v
+		a.NotifyDocker()
+	})
+
+	type tileKey struct {
+		image   string
+		dotKind int
+	}
+	type statusKey struct {
+		status       string
+		restartCount int
+		exitCode     int
+		oom          bool
+		errText      string
+		health       string
+		conflictPort int
+	}
+	makeStatusKey := func(item docker.Container) statusKey {
+		health := ""
+		if item.State.Health != nil {
+			health = item.State.Health.Status
+		}
+		return statusKey{
+			status:       item.State.Status,
+			restartCount: item.RestartCount,
+			exitCode:     item.State.ExitCode,
+			oom:          item.State.OOMKilled,
+			errText:      item.State.Error,
+			health:       health,
+			conflictPort: item.ConflictPort(),
+		}
+	}
+	type composeKey struct {
+		name       string
+		dir        string
+		hasProject bool
+	}
+	type actionsKey struct {
+		status    string
+		active    bool
+		canAct    bool
+		hasErr    bool
+		shellBusy bool
+	}
+	type bodyPhaseKey struct {
+		phase int // 0=loading, 1=empty/err-only, 2=loaded
+		tab   int
+	}
+	type envKey struct {
+		data        *docker.ContainerDetail
+		errText     string
+		revealedKey string
+		revealedLen int
+		canRead     bool
+	}
+	type overviewStaticKey struct {
+		data   *docker.ContainerDetail
+		status string
+		active bool
+		health string
+	}
+
+	ui.Column().Key("docker-detail-content").Style(style.Grow(1), style.MinHeight(0), style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
+		ui.Column().Style(style.NoShrink(true)).Children(func() {
+			ui.Column().Style(style.Gap(8), style.Padding(16, 16, 10, 16)).Children(func() {
+				ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+					ui.DynamicOn(func() tileKey {
+						item, ok := currentItem()
+						if !ok {
+							return tileKey{}
 						}
-						clippedTip(c, times, "", 11.5, 0).TextColor(t.TextMuted)
-					} else if item.Image != "" {
-						clipped(c, item.Image).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted)
+						return tileKey{image: item.Image, dotKind: dockerContainerDotKind(item)}
+					}, func(k tileKey) {
+						dot := dockerContainerDotColor(k.dotKind)
+						dockerTechTile(k.image, 30, &dot)
+					})
+					ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+						ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+							ui.DynamicOn(func() string {
+								item, ok := currentItem()
+								if !ok {
+									return ""
+								}
+								return item.Name
+							}, func(name string) {
+								clippedTip(name, FontMono, 15, 500).Style(style.MinWidth(0))
+							})
+							ui.DynamicOn(func() statusKey {
+								item, ok := currentItem()
+								if !ok {
+									return statusKey{}
+								}
+								return makeStatusKey(item)
+							}, func(_ statusKey) {
+								item, ok := peekItem()
+								if !ok {
+									return
+								}
+								status, bg, fg := dockerContainerStatus(item)
+								tipIfTruncated(aiTag(status, bg, fg).Style(style.MaxWidth(style.Percent(40)), style.NoShrink(true)), status)
+							})
+						})
+						ui.DynamicOn(func() bool {
+							a.readDocker()
+							return d.data != nil
+						}, func(hasData bool) {
+							if hasData {
+								clipped(func() string {
+									item, ok := currentItem()
+									if !ok || d.data == nil {
+										return ""
+									}
+									times := locales.KubeCreatedAgo(age(d.data.Created))
+									if item.Active() && !item.State.StartedAt.IsZero() {
+										times += " · " + age(item.State.StartedAt)
+									} else if !item.Active() && !d.data.Finished.IsZero() {
+										times += " · " + locales.DockerFinishedAgo(age(d.data.Finished))
+									}
+									return times
+								}).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted))
+								return
+							}
+							clipped(func() string {
+								item, ok := currentItem()
+								if !ok {
+									return ""
+								}
+								return item.Image
+							}).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(style.Palette.TextMuted))
+						})
+					})
+					iconButton("x", locales.KubeCloseDetails()).OnClick(func() {
+						s.closeDetail()
+						a.NotifyDocker()
+					})
+				})
+				ui.DynamicOn(func() composeKey {
+					a.readSnap()
+					item, ok := currentItem()
+					if !ok || item.Compose.Name == "" {
+						return composeKey{}
+					}
+					return composeKey{
+						name:       item.Compose.Name,
+						dir:        item.Compose.Dir,
+						hasProject: slices.ContainsFunc(a.Projects, func(p projects.Project) bool { return p.Dir == item.Compose.Dir }),
+					}
+				}, func(k composeKey) {
+					if k.name == "" {
+						return
+					}
+					if item, ok := peekItem(); ok {
+						a.dockerDetailProject(item)
 					}
 				})
-				iconButton(c.Key("docker-close-detail"), "x", locales.KubeCloseDetails()).OnClick(s.closeDetail)
 			})
-			if item.Compose.Name != "" {
-				a.dockerDetailProject(c, item)
-			}
-		})
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Justify(ui.SpaceBetween).Wrap().Padding(0, 16, 12, 16).Children(func() {
-			count := ""
-			if d.data != nil {
-				count = strconv.Itoa(len(d.data.EnvKeys))
-			}
-			segments(c, "docker-detail-tab", &d.tab, []segment{
-				{locales.KubeTabOverview(), ""},
-				{locales.DockerEnvTab(), count},
-				{locales.DockerInspectTab(), ""},
-			})
-			a.dockerDetailActions(c, item)
-		})
-	}, func() {
-		if d.err != nil {
-			ui.Column(c).Padding(6, 16, 8, 16).Children(func() { warningRow(c, d.err.Error()) })
-		}
-		switch {
-		case d.data == nil && d.err == nil:
-			ui.Column(c).Padding(8, 16).Children(func() { tableSkeleton(c, locales.DockerDetailReading()) })
-		case d.data == nil:
-		case d.tab == 1:
-			a.dockerEnv(c, item.ID)
-		case d.tab == 2:
-			ui.Column(c).Gap(10).Padding(4, 16, 12, 16).Children(func() {
-				toolNote(c, locales.DockerInspectMasked())
-				ui.Column(c).Padding(10, 12).Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-					ui.Text(c, d.data.Inspect).Font(FontMono).FontSize(11.5).Wrap().Selectable()
+			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Justify(style.SpaceBetween), style.Wrap(true), style.Padding(0, 16, 12, 16)).Children(func() {
+				ui.DynamicOn(func() int {
+					a.readDocker()
+					if d.data == nil {
+						return -1
+					}
+					return len(d.data.EnvKeys)
+				}, func(envCount int) {
+					count := ""
+					if envCount >= 0 {
+						count = strconv.Itoa(envCount)
+					}
+					segments("docker-detail-tab", tabSig, []segment{
+						{locales.KubeTabOverview(), ""},
+						{locales.DockerEnvTab(), count},
+						{locales.DockerInspectTab(), ""},
+					})
+				})
+				ui.DynamicOn(func() actionsKey {
+					a.readOps()
+					item, ok := currentItem()
+					if !ok {
+						return actionsKey{}
+					}
+					return actionsKey{
+						status:    item.State.Status,
+						active:    item.Active(),
+						canAct:    a.canActOnDockerContainers(),
+						hasErr:    s.err != nil,
+						shellBusy: s.detail.shellRequest != nil,
+					}
+				}, func(_ actionsKey) {
+					if item, ok := peekItem(); ok {
+						a.dockerDetailActions(item)
+					}
 				})
 			})
-		default:
-			a.dockerDetailOverview(c, item, d.data)
-		}
+		})
+		ui.DynamicOn(tabSig.Get, func(tab int) {
+			ui.ScrollView().Key("detail-tab-"+strconv.Itoa(tab)).Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+				ui.Column().Style(style.Padding(0, 0, 12, 0)).Children(func() {
+					ui.DynamicOn(func() string {
+						a.readDocker()
+						if d.err != nil {
+							return d.err.Error()
+						}
+						return ""
+					}, func(errMsg string) {
+						if errMsg != "" {
+							ui.Column().Style(style.Padding(6, 16, 8, 16)).Children(func() { warningRow(errMsg) })
+						}
+					})
+					ui.DynamicOn(func() bodyPhaseKey {
+						a.readDocker()
+						phase := 2
+						switch {
+						case d.data == nil && d.err == nil:
+							phase = 0
+						case d.data == nil:
+							phase = 1
+						}
+						return bodyPhaseKey{phase: phase, tab: tab}
+					}, func(bp bodyPhaseKey) {
+						switch bp.phase {
+						case 0:
+							ui.Column().Style(style.Padding(8, 16)).Children(func() { tableSkeleton(locales.DockerDetailReading()) })
+						case 1:
+						default:
+							switch bp.tab {
+							case 1:
+								ui.DynamicOn(func() envKey {
+									a.readDocker()
+									rk, rl := "", -1
+									if d.secret.revealed != nil {
+										rk = d.secret.revealed.key
+										rl = len(d.secret.revealed.value)
+									}
+									return envKey{
+										data:        d.data,
+										errText:     d.secret.err,
+										revealedKey: rk,
+										revealedLen: rl,
+										canRead:     a.ReadDockerEnv != nil && a.SecretTimer != nil && s.err == nil,
+									}
+								}, func(k envKey) {
+									if k.data != nil {
+										a.dockerEnv(id)
+									}
+								})
+							case 2:
+								ui.DynamicOn(func() *docker.ContainerDetail {
+									a.readDocker()
+									return d.data
+								}, func(data *docker.ContainerDetail) {
+									if data == nil {
+										return
+									}
+									ui.Column().Style(style.Gap(10), style.Padding(4, 16, 12, 16)).Children(func() {
+										toolNote(locales.DockerInspectMasked())
+										ui.Column().Style(style.Padding(10, 12), style.Radius(8), style.Background(pal.Subtle), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
+											ui.Text(data.Inspect).Style(style.Font(FontMono), style.FontSize(11.5)).Selectable()
+										})
+									})
+								})
+							default:
+								ui.DynamicOn(func() statusKey {
+									item, ok := currentItem()
+									if !ok {
+										return statusKey{}
+									}
+									return makeStatusKey(item)
+								}, func(_ statusKey) {
+									item, ok := peekItem()
+									if !ok {
+										return
+									}
+									a.dockerDetailProblemBanner(item)
+								})
+								ui.Dynamic(func() {
+									item, ok := currentItem()
+									if !ok {
+										return
+									}
+									a.dockerDetailMetricsCharts(item)
+								})
+								ui.DynamicOn(func() overviewStaticKey {
+									item, ok := currentItem()
+									if !ok || d.data == nil {
+										return overviewStaticKey{}
+									}
+									health := ""
+									if item.State.Health != nil {
+										health = item.State.Health.Status
+									}
+									return overviewStaticKey{
+										data:   d.data,
+										status: item.State.Status,
+										active: item.Active(),
+										health: health,
+									}
+								}, func(k overviewStaticKey) {
+									if k.data == nil {
+										return
+									}
+									item, ok := peekItem()
+									if !ok {
+										return
+									}
+									a.dockerDetailOverviewStatic(item, k.data)
+								})
+							}
+						}
+					})
+				})
+			})
+		})
 	})
 }
 
-func (a *App) dockerDetailProject(c *ui.Context, item docker.Container) {
+func (a *App) dockerDetailProject(item docker.Container) {
 	name := "Compose " + item.Compose.Name
 	if item.Compose.Dir != "" {
 		name += " · " + tilde(item.Compose.Dir, a.Home)
 	}
 	if slices.ContainsFunc(a.Projects, func(p projects.Project) bool { return p.Dir == item.Compose.Dir }) {
-		pal := Colors(c.Theme())
-		b := ui.ButtonBase(c.Key("docker-detail-project")).Height(26).Radius(13).Padding(0, 8).Gap(6).
-			AlignSelf(ui.Start).MaxWidthPercent(100).MinWidth(0).AlignItems(ui.Center).
-			BorderWidth(1).BorderColor(pal.ControlBorder).Label(name).
+		b := ui.ButtonBase().Key("docker-detail-project").Style(style.Height(26), style.Radius(13), style.Padding(0, 8), style.Gap(6), style.AlignSelf(style.Start), style.MaxWidth(style.Percent(
+			100)), style.MinWidth(0), style.Align(style.Center), style.BorderWidth(1), style.BorderColor(pal.ControlBorder), style.Hover(style.Background(pal.Muted))).Label(name).
 			OnClick(func() { a.router.Push(projectPath(item.Compose.Dir)) })
-		if b.Hovered() {
-			b.Background(pal.Muted)
-		}
 		b.Children(func() {
-			ui.Icon(c, Icon("folder-open")).Size(14, 14).Shrink(0)
-			tipIfTruncated(clipped(c, name).FontSize(12).MinWidth(0), name)
+			ui.Icon(Icon("folder-open")).Style(style.Width(14), style.Height(14), style.NoShrink(true))
+			tipIfTruncated(clipped(name).Style(style.FontSize(12), style.MinWidth(0)), name)
 		})
 		return
 	}
-	clippedTip(c, name, "", 12, 0).TextColor(c.Theme().TextMuted)
+	clippedTip(name, "", 12, 0).Style(style.TextColor(style.Palette.TextMuted))
 }
 
-func (a *App) dockerDetailActions(c *ui.Context, item docker.Container) {
+func (a *App) dockerDetailActions(item docker.Container) {
 	s := &a.engine.containers
-	ui.Row(c).Gap(iconActionGap).AlignItems(ui.Center).Shrink(0).Children(func() {
-		kubeIconAction(c.Key("docker-detail-logs"), "scroll-text", locales.KubeLogsOpen()).
+	ui.Row().Style(style.Gap(iconActionGap), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+		kubeIconAction("scroll-text", locales.KubeLogsOpen()).
 			Disabled(a.StreamDockerLogs == nil).
 			OnClick(func() { a.openDockerLogs(item.Name, []docker.LogTarget{{ID: item.ID}}, false) })
 		action, icon := ops.DockerStart, "play"
@@ -210,92 +504,92 @@ func (a *App) dockerDetailActions(c *ui.Context, item docker.Container) {
 			action, icon = ops.DockerStop, "square"
 		}
 		if action.Applies(item) {
-			kubeIconAction(c.Key("docker-detail-action"), icon, action.Label()+"…").
+			kubeIconAction(icon, action.Label()+"…").
 				Disabled(!a.canActOnDockerContainers()).
 				OnClick(func() { a.planDockerContainers([]docker.Container{item}, action) })
 		}
 		if ops.DockerPause.Applies(item) {
-			kubeIconAction(c.Key("docker-detail-pause"), "pause", ops.DockerPause.Label()+"…").
+			kubeIconAction("pause", ops.DockerPause.Label()+"…").
 				Disabled(!a.canActOnDockerContainers()).
 				OnClick(func() { a.planDockerContainers([]docker.Container{item}, ops.DockerPause) })
 		}
 		if ops.DockerRestart.Applies(item) {
-			kubeIconAction(c.Key("docker-detail-restart"), "refresh-cw", ops.DockerRestart.Label()+"…").
+			kubeIconAction("refresh-cw", ops.DockerRestart.Label()+"…").
 				Disabled(!a.canActOnDockerContainers()).
 				OnClick(func() { a.planDockerContainers([]docker.Container{item}, ops.DockerRestart) })
 		}
 		if a.StartDockerExec != nil {
-			kubeIconAction(c.Key("docker-detail-terminal"), "square-terminal", locales.KubeTermOpen()).
+			kubeIconAction("square-terminal", locales.KubeTermOpen()).
 				Disabled(item.State.Status != "running" || s.err != nil).
 				OnClick(func() { a.openDockerTerminal(item) })
 		}
-		kubeIconAction(c.Key("docker-detail-shell"), "terminal", locales.KubeShellAction()).
+		kubeIconAction("terminal", locales.KubeShellAction()).
 			Disabled(a.OpenDockerShell == nil || item.State.Status != "running" || s.detail.shellRequest != nil || s.err != nil).
 			OnClick(func() { a.openDockerShell(item) })
-		kubeDangerIconAction(c.Key("docker-detail-remove"), "trash-2", ops.DockerRemove.Label()+"…").
+		kubeDangerIconAction("trash-2", ops.DockerRemove.Label()+"…").
 			Disabled(!a.canActOnDockerContainers() || !ops.DockerRemove.Applies(item)).
 			OnClick(func() { a.planDockerContainers([]docker.Container{item}, ops.DockerRemove) })
 	})
 }
 
-func (a *App) dockerDetailOverview(c *ui.Context, item docker.Container, d *docker.ContainerDetail) {
-	t := c.Theme()
-	pal := Colors(t)
-	if problem := dockerContainerProblem(item); problem != "" {
-		bg, fg, icon := pal.DangerSoft, pal.DangerText, "circle-alert"
-		if item.State.Status == "restarting" {
-			bg, fg, icon = pal.WarningSoft, pal.WarningText, "triangle-alert"
-		}
-		ui.Column(c).Gap(8).Margin(0, 16, 10, 16).Padding(12, 14).Radius(10).Background(bg).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Start).Children(func() {
-				ui.Icon(c, Icon(icon)).Size(15, 15).Shrink(0).TextColor(fg).Margin(1, 0, 0, 0)
-				ui.Text(c, problem).FontSize(12.5).FontWeight(500).TextColor(fg).Grow(1).MinWidth(0).Wrap()
-			})
-			if port := item.ConflictPort(); port > 0 {
-				ui.Row(c).Padding(0, 0, 0, 23).Children(func() {
-					ui.Button(c.Key("docker-detail-conflict"), locales.DockerOpenPorts()).Height(24).OnClick(func() {
-						a.portsFilter = strconv.Itoa(port)
-						a.router.Push(portsPage)
-					})
-				})
-			}
+func (a *App) dockerDetailProblemBanner(item docker.Container) {
+	problem := dockerContainerProblem(item)
+	if problem == "" {
+		return
+	}
+	bg, fg, icon := pal.DangerSoft, pal.DangerText, "circle-alert"
+	if item.State.Status == "restarting" {
+		bg, fg, icon = pal.WarningSoft, pal.WarningText, "triangle-alert"
+	}
+	ui.Column().Style(style.Gap(8), style.Margin(0, 16, 10, 16), style.Padding(12, 14), style.Radius(10), style.Background(bg)).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Start)).Children(func() {
+			ui.Icon(Icon(icon)).Style(style.Width(15), style.Height(15), style.NoShrink(true), style.TextColor(fg), style.Margin(1, 0, 0, 0))
+			ui.Text(problem).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(fg), style.Grow(1), style.MinWidth(0))
 		})
-	}
-	a.dockerDetailMetricsCharts(c, item)
-	if len(d.Ports)+len(d.Mounts) != 0 {
-		detailSection(c, locales.DockerPortsMounts())
-		a.dockerPortsMounts(c, item, d)
-	}
-	detailSection(c, locales.Details())
-	a.dockerDetailFactsCard(c, item, d)
-	if len(d.Health) > 0 {
-		detailSection(c, locales.DockerHealthChecks())
-		dockerHealthChecksCard(c, d.Health)
-	}
-	if len(d.Networks) > 0 {
-		detailSection(c, locales.DockerViewNetworks())
-		dockerNetworksCard(c, d.Networks)
-	}
-	if len(d.Labels) > 0 {
-		detailSection(c, locales.DockerLabels())
-		dockerLabelsCard(c, d.Labels)
-	}
-}
-
-func dockerDetailMetricTile(c *ui.Context, label, value string) {
-	pal := Colors(c.Theme())
-	ui.Column(c).Grow(1).MinWidth(0).Gap(3).Padding(9, 12).Radius(9).
-		Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-		ui.Text(c, strings.ToUpper(label)).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
-		ui.Text(c, value).Font(FontMono).FontSize(15).FontWeight(600).SingleLine()
+		if port := item.ConflictPort(); port > 0 {
+			ui.Row().Style(style.Padding(0, 0, 0, 23)).Children(func() {
+				ui.Button(locales.DockerOpenPorts()).Key("docker-detail-conflict").Style(style.Height(24)).OnClick(func() {
+					a.portsFilter = strconv.Itoa(port)
+					a.router.Push(portsPage)
+				})
+			})
+		}
 	})
 }
 
-func (a *App) dockerDetailFactsCard(c *ui.Context, item docker.Container, d *docker.ContainerDetail) {
+func (a *App) dockerDetailOverviewStatic(item docker.Container, d *docker.ContainerDetail) {
+	if len(d.Ports)+len(d.Mounts) != 0 {
+		detailSection(locales.DockerPortsMounts())
+		a.dockerPortsMounts(item, d)
+	}
+	detailSection(locales.Details())
+	a.dockerDetailFactsCard(item, d)
+	if len(d.Health) > 0 {
+		detailSection(locales.DockerHealthChecks())
+		dockerHealthChecksCard(d.Health)
+	}
+	if len(d.Networks) > 0 {
+		detailSection(locales.DockerViewNetworks())
+		dockerNetworksCard(d.Networks)
+	}
+	if len(d.Labels) > 0 {
+		detailSection(locales.DockerLabels())
+		dockerLabelsCard(d.Labels)
+	}
+}
+
+func dockerDetailMetricTile(label, value string) {
+	ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(3), style.Padding(9, 12), style.Radius(9), style.Background(pal.Subtle), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
+		subSectionHeader(label)
+		ui.Text(value).ContentTransition(numericTransition).Style(style.Font(FontMono), style.FontSize(15), style.FontWeight(600), style.SingleLine(true))
+	})
+}
+
+func (a *App) dockerDetailFactsCard(item docker.Container, d *docker.ContainerDetail) {
 	command := strings.TrimSpace(strings.Join(append([]string{d.Path}, d.Args...), " "))
 	copyEnd := func(val string) func() {
 		return func() {
-			iconButton(c.Key("copy"), "copy", locales.KubeLogsCopy()).OnClick(func() { copyName(c, val) })
+			iconButton("copy", locales.KubeLogsCopy()).OnClick(func() { copyName(val) })
 		}
 	}
 	var rows []detailFactRow
@@ -318,10 +612,10 @@ func (a *App) dockerDetailFactsCard(c *ui.Context, item docker.Container, d *doc
 		rows = append(rows, detailFactRow{label: locales.DockerRestartPolicy(), value: d.RestartPolicy})
 	}
 	if item.State.Health != nil && item.Active() {
-		hl, hbg, hfg := dockerHealthBadge(c, item.State.Health.Status)
+		hl, hbg, hfg := dockerHealthBadge(item.State.Health.Status)
 		rows = append(rows, detailFactRow{label: locales.DockerHealth(), value: hl, chip: true, chipBg: hbg, chipFg: hfg})
 	}
-	detailFactsCard(c, rows)
+	detailFactsCard(rows)
 }
 
 func shortDockerHash(s string) string {
@@ -331,9 +625,7 @@ func shortDockerHash(s string) string {
 	return s
 }
 
-func dockerHealthBadge(c *ui.Context, status string) (string, ui.Color, ui.Color) {
-	t := c.Theme()
-	pal := Colors(t)
+func dockerHealthBadge(status string) (string, style.Color, style.Color) {
 	switch status {
 	case "healthy":
 		return locales.DockerHealthHealthy(), pal.SuccessSoft, pal.SuccessText
@@ -342,34 +634,32 @@ func dockerHealthBadge(c *ui.Context, status string) (string, ui.Color, ui.Color
 	case "starting":
 		return locales.DockerHealthStarting(), pal.WarningSoft, pal.WarningText
 	default:
-		return status, pal.Muted, t.TextMuted
+		return status, pal.Muted, style.Palette.TextMuted
 	}
 }
 
-func dockerHealthChecksCard(c *ui.Context, checks []docker.HealthCheck) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c).Margin(0, 16, 6, 16).Radius(9).Clip().BorderWidth(1).BorderColor(pal.Line).Children(func() {
+func dockerHealthChecksCard(checks []docker.HealthCheck) {
+	ui.Column().Style(style.Margin(0, 16, 6, 16), style.Radius(9), style.Overflow(style.Clip), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
 		total := len(checks)
 		for idx, check := range slices.Backward(checks) {
-			row := ui.Row(c.Key(fmt.Sprintf("hc-%d", idx))).Padding(8, 12).Gap(10).AlignItems(ui.Start)
+			row := ui.Row().Key(fmt.Sprintf("hc-%d", idx)).Style(style.Padding(8, 12), style.Gap(10), style.Align(style.Start))
 			if idx > 0 && total > 1 {
-				row.BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+				row.Style(style.BorderWidth(0, 0, 1, 0), style.BorderColor(pal.Line))
 			}
 			ok := check.ExitCode == 0
-			icon, color, badgeBg, badgeFg, badgeText := "circle-x", t.Danger, pal.DangerSoft, pal.DangerText, locales.DockerContainerExit(check.ExitCode)
+			icon, color, badgeBg, badgeFg, badgeText := "circle-x", style.Palette.Danger, pal.DangerSoft, pal.DangerText, locales.DockerContainerExit(check.ExitCode)
 			if ok {
-				icon, color, badgeBg, badgeFg, badgeText = "circle-check", t.Success, pal.SuccessSoft, pal.SuccessText, locales.DockerHealthPassed()
+				icon, color, badgeBg, badgeFg, badgeText = "circle-check", style.Palette.Success, pal.SuccessSoft, pal.SuccessText, locales.DockerHealthPassed()
 			}
 			row.Children(func() {
-				ui.Icon(c, Icon(icon)).Size(14, 14).Shrink(0).TextColor(color).Margin(2, 0, 0, 0)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-						aiTag(c, badgeText, badgeBg, badgeFg).Shrink(0)
-						ui.Text(c, check.End.Local().Format("15:04:05")).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+				ui.Icon(Icon(icon)).Style(style.Width(14), style.Height(14), style.NoShrink(true), style.TextColor(color), style.Margin(2, 0, 0, 0))
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(3)).Children(func() {
+					ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+						aiTag(badgeText, badgeBg, badgeFg).Style(style.NoShrink(true))
+						ui.Text(check.End.Local().Format("15:04:05")).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
 					})
 					if output := strings.TrimSpace(check.Output); output != "" {
-						ui.Text(c, output).Font(FontMono).FontSize(11).TextColor(t.TextMuted).Wrap().Selectable()
+						ui.Text(output).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(style.Palette.TextMuted)).Selectable()
 					}
 				})
 			})
@@ -377,48 +667,45 @@ func dockerHealthChecksCard(c *ui.Context, checks []docker.HealthCheck) {
 	})
 }
 
-func dockerNetworksCard(c *ui.Context, networks map[string]string) {
-	pal := Colors(c.Theme())
+func dockerNetworksCard(networks map[string]string) {
 	names := slices.Sorted(maps.Keys(networks))
-	ui.Column(c).Margin(0, 16, 6, 16).Radius(9).Clip().BorderWidth(1).BorderColor(pal.Line).Children(func() {
+	ui.Column().Style(style.Margin(0, 16, 6, 16), style.Radius(9), style.Overflow(style.Clip), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
 		for i, name := range names {
 			ip := networks[name]
-			row := ui.Row(c.Key("net-"+name)).Padding(7, 12).Gap(10).AlignItems(ui.Center)
+			row := ui.Row().Key("net-"+name).Style(style.Padding(7, 12), style.Gap(10), style.Align(style.Center))
 			if i < len(names)-1 {
-				row.BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+				row.Style(style.BorderWidth(0, 0, 1, 0), style.BorderColor(pal.Line))
 			}
 			row.Children(func() {
-				ui.Icon(c, Icon("network")).Size(13, 13).Shrink(0).TextColor(pal.TextFaint)
-				clippedTip(c, name, FontMono, 12, 0).Grow(1).MinWidth(0)
+				ui.Icon(Icon("network")).Style(style.Width(13), style.Height(13), style.NoShrink(true), style.TextColor(pal.TextFaint))
+				clippedTip(name, FontMono, 12, 0).Style(style.Grow(1), style.MinWidth(0))
 				if ip != "" {
-					aiTag(c, ip, pal.Muted, pal.MonoText).Font(FontMono).Shrink(0)
-					iconButton(c.Key("copy-ip"), "copy", locales.KubeLogsCopy()).OnClick(func() { copyName(c, ip) })
+					aiTag(ip, pal.Muted, pal.MonoText).Style(style.Font(FontMono), style.NoShrink(true))
+					iconButton("copy", locales.KubeLogsCopy()).OnClick(func() { copyName(ip) })
 				}
 			})
 		}
 	})
 }
 
-func dockerLabelsCard(c *ui.Context, labels map[string]string) {
-	t := c.Theme()
-	pal := Colors(t)
+func dockerLabelsCard(labels map[string]string) {
 	keys := slices.Sorted(maps.Keys(labels))
-	ui.Column(c).Margin(0, 16, 6, 16).Radius(9).Clip().BorderWidth(1).BorderColor(pal.Line).Children(func() {
+	ui.Column().Style(style.Margin(0, 16, 6, 16), style.Radius(9), style.Overflow(style.Clip), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
 		for i, key := range keys {
-			row := ui.Column(c.Key("lbl-"+key)).Padding(7, 12).Gap(2)
+			row := ui.Column().Key("lbl-"+key).Style(style.Padding(7, 12), style.Gap(2))
 			if i < len(keys)-1 {
-				row.BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+				row.Style(style.BorderWidth(0, 0, 1, 0), style.BorderColor(pal.Line))
 			}
 			row.Children(func() {
-				ui.Text(c, key).Font(FontMono).FontSize(10.5).TextColor(t.TextMuted).Wrap().Selectable()
-				ui.Text(c, cmp.Or(labels[key], "—")).Font(FontMono).FontSize(11.5).Wrap().Selectable()
+				ui.Text(key).Style(style.Font(FontMono), style.FontSize(10.5), style.TextColor(style.Palette.TextMuted)).Selectable()
+				ui.Text(cmp.Or(labels[key], "—")).Style(style.Font(FontMono), style.FontSize(11.5)).Selectable()
 			})
 		}
 	})
 }
 
-func (a *App) dockerPortsMounts(c *ui.Context, item docker.Container, d *docker.ContainerDetail) {
-	pal := Colors(c.Theme())
+func (a *App) dockerPortsMounts(item docker.Container, d *docker.ContainerDetail) {
+	c := ui.Current()
 	type entry struct {
 		key, icon, name, info, url, button string
 	}
@@ -461,77 +748,79 @@ func (a *App) dockerPortsMounts(c *ui.Context, item docker.Container, d *docker.
 			info: mount.Type + " · " + access,
 		})
 	}
-	ui.Column(c).Margin(0, 16, 6, 16).Radius(9).Clip().BorderWidth(1).BorderColor(pal.Line).Children(func() {
+	ui.Column().Style(style.Margin(0, 16, 6, 16), style.Radius(9), style.Overflow(style.Clip), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
 		for i, e := range entries {
-			row := ui.Row(c.Key(e.key)).Padding(8, 12).Gap(10).AlignItems(ui.Center)
+			row := ui.Row().Key(e.key).Style(style.Padding(8, 12), style.Gap(10), style.Align(style.Center))
 			if i < len(entries)-1 {
-				row.BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+				row.Style(style.BorderWidth(0, 0, 1, 0), style.BorderColor(pal.Line))
 			}
 			row.Children(func() {
-				ui.Icon(c, Icon(e.icon)).Size(14, 14).Shrink(0).TextColor(pal.TextFaint)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					ui.Text(c, e.name).Font(FontMono).FontSize(12).Wrap().Selectable()
-					ui.Text(c, e.info).FontSize(11).TextColor(pal.TextFaint).Wrap()
+				ui.Icon(Icon(e.icon)).Style(style.Width(14), style.Height(14), style.NoShrink(true), style.TextColor(pal.TextFaint))
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+					ui.Text(e.name).Style(style.Font(FontMono), style.FontSize(12)).Selectable()
+					ui.Text(e.info).Style(style.FontSize(11), style.TextColor(pal.TextFaint))
 				})
 				if e.button != "" {
 					url := e.url
-					kubeActionButton(c.Key("open-port"), "external-link", e.button, 24).Tooltip(url).OnClick(func() { c.OpenURL(url) })
+					kubeActionButton("external-link", e.button, 24).Key("open-" + e.key).Tooltip(url).OnClick(func() { c.OpenURL(url) })
 				}
 			})
 		}
 	})
 }
 
-func (a *App) dockerEnv(c *ui.Context, id string) {
+func (a *App) dockerEnv(id string) {
+	c := ui.Current()
 	s := &a.engine.containers
 	v := &s.detail.secret
-	pal := Colors(c.Theme())
-	ui.Column(c).Gap(10).Padding(4, 16, 12, 16).Children(func() {
-		toolNote(c, locales.DockerInspectMasked())
+	ui.Column().Style(style.Gap(10), style.Padding(4, 16, 12, 16)).Children(func() {
+		toolNote(locales.DockerInspectMasked())
 		if v.err != "" {
-			warningRow(c, v.err)
+			warningRow(v.err)
 		}
 		if len(s.detail.data.EnvKeys) == 0 {
-			toolNote(c, locales.KubeSecretNoKeys())
+			toolNote(locales.KubeSecretNoKeys())
 			return
 		}
-		services := c.Services()
 		canRead := a.ReadDockerEnv != nil && a.SecretTimer != nil && s.err == nil
-		ui.Column(c).Radius(9).Clip().BorderWidth(1).BorderColor(pal.Line).Children(func() {
+		ui.Column().Style(style.Radius(9), style.Overflow(style.Clip), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
 			for i, key := range s.detail.data.EnvKeys {
-				row := ui.Row(c.Key(key)).Gap(6).AlignItems(ui.Center).Padding(7, 12)
+				row := ui.Row().Key(key).Style(style.Gap(6), style.Align(style.Center), style.Padding(7, 12))
 				if i < len(s.detail.data.EnvKeys)-1 {
-					row.BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+					row.Style(style.BorderWidth(0, 0, 1, 0), style.BorderColor(pal.Line))
 				}
 				row.Children(func() {
 					reveal := v.revealed
 					shown := reveal != nil && reveal.key == key
-					ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-						clippedTip(c, key, FontMono, 12, 0)
+					ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(3)).Children(func() {
+						clippedTip(key, FontMono, 12, 0)
 						switch {
 						case !shown:
-							ui.Text(c, "••••••••").Font(FontMono).FontSize(11).TextColor(c.Theme().TextMuted)
+							ui.Text("••••••••").Style(style.Font(FontMono), style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 						case len(reveal.value) == 0:
-							ui.Text(c, locales.KubeSecretEmptyValue()).FontSize(11).TextColor(c.Theme().TextMuted)
+							ui.Text(locales.KubeSecretEmptyValue()).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 						default:
-							secretValue(c, reveal)
+							secretValue(reveal)
 						}
 					})
 					if shown {
-						iconButton(c, "eye-off", locales.KubeSecretHide(key)).OnClick(v.hide)
+						iconButton("eye-off", locales.KubeSecretHide(key)).OnClick(func() {
+							v.hide()
+							a.NotifyDocker()
+						})
 					} else {
-						iconButton(c, "eye", locales.KubeSecretShow(key)).Disabled(!canRead).
-							OnClick(func() { a.loadDockerEnv(services, id, key, false) })
+						iconButton("eye", locales.KubeSecretShow(key)).Disabled(!canRead).
+							OnClick(func() { a.loadDockerEnv(c, id, key, false) })
 					}
-					iconButton(c, "copy", locales.KubeSecretCopy(key)).Disabled(!canRead).
-						OnClick(func() { a.loadDockerEnv(services, id, key, true) })
+					iconButton("copy", locales.KubeSecretCopy(key)).Disabled(!canRead).
+						OnClick(func() { a.loadDockerEnv(c, id, key, true) })
 				})
 			}
 		})
 	})
 }
 
-func (a *App) loadDockerEnv(services ui.Services, id, key string, copyValue bool) {
+func (a *App) loadDockerEnv(c *ui.Context, id, key string, copyValue bool) {
 	s := &a.engine.containers
 	v := &s.detail.secret
 	v.cancel()
@@ -539,6 +828,7 @@ func (a *App) loadDockerEnv(services ui.Services, id, key string, copyValue bool
 		v.hide()
 	}
 	v.err = ""
+	a.NotifyDocker()
 	req := &secretRequest{key: key}
 	v.request = req
 	target := s.target
@@ -551,9 +841,11 @@ func (a *App) loadDockerEnv(services ui.Services, id, key string, copyValue bool
 		if err != nil {
 			clear(value)
 			v.err = err.Error()
+			a.NotifyDocker()
 			return
 		}
-		a.presentSecret(services, v, key, value, copyValue)
+		a.presentSecret(c, v, key, value, copyValue)
+		a.NotifyDocker()
 	})
 }
 

@@ -43,7 +43,8 @@ func TestKubeSecrets(t *testing.T) {
 			}
 
 			a.openCluster("kind-dev")
-			tt := ui.NewTester(a.View, width, 680)
+			tt := ui.NewTester(a.View, float32(width), 680)
+			a.NotifyAll()
 			tt.Advance(time.Second)
 			click := func(label string) {
 				t.Helper()
@@ -55,8 +56,8 @@ func TestKubeSecrets(t *testing.T) {
 			if running := watches.running(); len(running) != 1 || !running[0].Secrets {
 				t.Fatalf("unexpected watches: %+v", running)
 			}
-			fixture := kube.Cluster{Taken: time.Now(), Secrets: []kube.Secret{
-				{UID: "s1", Name: "checkout-db", Namespace: "default", Type: "Opaque", Created: time.Now(),
+			fixture := kube.Cluster{Taken: time.Unix(1_000_000, 0), Secrets: []kube.Secret{
+				{UID: "s1", Name: "checkout-db", Namespace: "default", Type: "Opaque", Created: time.Unix(1_000_000, 0),
 					Keys: []kube.SecretKey{{Name: "DB_HOST", Bytes: 15}, {Name: "DB_USER", Bytes: 4}, {Name: "DB_PASSWORD", Bytes: 12}}},
 				{UID: "s2", Name: "chart", Namespace: "default", Type: "helm.sh/release.v1", Helm: true},
 				{UID: "s3", Name: "shop-tls", Namespace: "default", Type: "kubernetes.io/tls"},
@@ -64,7 +65,7 @@ func TestKubeSecrets(t *testing.T) {
 			watches.got[1](fixture, nil)
 			tt.Frame()
 			click("checkout-db")
-			hasTexts(t, tt, "TYPE · KEYS", "Keys", "DB_HOST", "DB_USER", "DB_PASSWORD")
+			hasTexts(t, tt, "Type · keys", "Keys", "DB_HOST", "DB_USER", "DB_PASSWORD")
 			if len(reads) != 0 {
 				t.Fatal("opening the inspector read a value")
 			}

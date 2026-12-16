@@ -103,6 +103,7 @@ func TestPackageNativeIconLoaderAndDetailActions(t *testing.T) {
 
 	a.router.Push(packagesManagerPath("/opt/homebrew/bin/brew"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	wantKey := pkgmgr.PackageIconKey(a.Snapshot.Tools[0].PackageManagers[0], a.Snapshot.Tools[0].PackageManagers[0].Packages[0])
@@ -124,6 +125,7 @@ func TestPackageNativeIconLoaderAndDetailActions(t *testing.T) {
 	// Clicking the row opens the detail panel with actions ordered:
 	// Upgrade < Copy < Folder < Website < Remove (icon button).
 	a.pkg.detailKey = packageKey(a.Snapshot.Tools[0].PackageManagers[0].Packages[0])
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 
@@ -188,7 +190,8 @@ func TestPackageSizeColumnAndPurgeToggleDialog(t *testing.T) {
 	// Verify separate Size column header and left-to-right column order
 	// at both standard (1280x820) and narrow (1000x680) window sizes.
 	for _, dims := range [][2]int{{1280, 820}, {1000, 680}} {
-		tt := ui.NewTester(a.View, dims[0], dims[1])
+		tt := ui.NewTester(a.View, float32(dims[0]), float32(dims[1]))
+		a.NotifyAll()
 		tt.Advance(time.Second)
 		kindRect, ok := tt.Find(locales.PkgKind())
 		if !ok {

@@ -73,7 +73,7 @@ func (h *appHost) readMCPInfraSnapshot(ctx context.Context) (mcpInfraSnapshot, e
 		return mcpInfraSnapshot{}, errors.New("hearth desktop window is not available")
 	}
 	ch := make(chan mcpInfraSnapshot, 1)
-	h.win.Update(func() {
+	h.updateMCP(func() {
 		var out mcpInfraSnapshot
 		if h.app.Snapshot != nil {
 			if st, ok := h.app.Snapshot.Tool("cli"); ok && st.Cli != nil {

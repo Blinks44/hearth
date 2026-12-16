@@ -29,7 +29,7 @@ func TestGitPage(t *testing.T) {
 		Source: inventory.Source{Kind: inventory.KindPackageManager, Manager: "brew", Root: "/opt/homebrew/Cellar/git/2.47.1"}}
 	system := inventory.Installation{Tool: "git", Version: "2.39.5", Path: "/usr/bin/git", OnPath: 2, InGUI: 1,
 		Source: inventory.Source{Kind: inventory.KindSystem, Root: "/usr"}}
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{
 		{Tool: "git", Installations: []inventory.Installation{brew, system}, Git: &inventory.GitState{
 			ConfigFile: home + "/.gitconfig",
 			Config: []inventory.Setting{{Name: "user.name", Value: "Dev User"}, {Name: "user.email", Value: "dev@example.com"},
@@ -44,6 +44,7 @@ func TestGitPage(t *testing.T) {
 	}}
 	a.router.Push(gitPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "git")
 	hasTexts(t, tt, "Tools · version control", "2 copies", whichCommand+" git → brew", "Dev User",
@@ -88,7 +89,7 @@ func TestGitActionsAndInstallGH(t *testing.T) {
 		done(build(sysenv.Env{"HOME=" + home}, nil))
 	}
 	pub := "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestKey user@host"
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{
 		{Tool: "git", Installations: []inventory.Installation{
 			{Tool: "git", Version: "2.47.1", Path: "/opt/homebrew/bin/git", OnPath: 1, Source: inventory.Source{Kind: inventory.KindPackageManager, Manager: "brew"}},
 		}, Git: &inventory.GitState{
@@ -99,6 +100,7 @@ func TestGitActionsAndInstallGH(t *testing.T) {
 	}}
 	a.router.Push(gitPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if err := tt.Click(locales.GitOpenSetup()); err != nil {
 		t.Fatal(err)
@@ -151,7 +153,7 @@ func TestGitStage4ProfileCredsAndSigningPlans(t *testing.T) {
 	a.BuildPlan = func(build func(sysenv.Env, ops.Terminal) (ops.Plan, error), done func(ops.Plan, error)) {
 		done(build(sysenv.Env{"HOME=" + tmpHome}, nil))
 	}
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{
 		{Tool: "git", Installations: []inventory.Installation{
 			{Tool: "git", Version: "2.47.1", Path: "/opt/homebrew/bin/git", OnPath: 1, Source: inventory.Source{Kind: inventory.KindPackageManager, Manager: "brew"}},
 		}, Git: &inventory.GitState{
@@ -163,6 +165,7 @@ func TestGitStage4ProfileCredsAndSigningPlans(t *testing.T) {
 	a.gitTab = 1
 	a.router.Push(gitPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	planEdits := func(p ops.Plan) []*ops.FileEdit {
@@ -182,6 +185,7 @@ func TestGitStage4ProfileCredsAndSigningPlans(t *testing.T) {
 	tt.Frame()
 	a.gitProfile.name = "Alice Dev"
 	a.gitProfile.email = "alice@example.com"
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click(locales.GitProfileReviewPlan()); err != nil {
 		t.Fatal(err)
@@ -200,6 +204,7 @@ func TestGitStage4ProfileCredsAndSigningPlans(t *testing.T) {
 	}
 	a.op = nil
 	a.gitProfile.open = false
+	a.NotifyAll()
 	tt.Frame()
 
 	// 2. Credential helper setup button opens ops.Plan configuring default helper.
@@ -216,6 +221,7 @@ func TestGitStage4ProfileCredsAndSigningPlans(t *testing.T) {
 			t.Fatalf("expected credential helper edit, got %+v", edits)
 		}
 		a.op = nil
+		a.NotifyAll()
 		tt.Frame()
 	}
 
@@ -257,7 +263,7 @@ func TestGitStage4CreateSSHKeyAndPublishModal(t *testing.T) {
 	a.BuildPlan = func(build func(sysenv.Env, ops.Terminal) (ops.Plan, error), done func(ops.Plan, error)) {
 		done(build(sysenv.Env{"HOME=" + tmpHome}, nil))
 	}
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{
 		{Tool: "git", Installations: []inventory.Installation{
 			{Tool: "git", Version: "2.47.1", Path: "/opt/homebrew/bin/git", OnPath: 1, Source: inventory.Source{Kind: inventory.KindPackageManager, Manager: "brew"}},
 		}, Git: &inventory.GitState{
@@ -269,6 +275,7 @@ func TestGitStage4CreateSSHKeyAndPublishModal(t *testing.T) {
 	a.gitTab = 1
 	a.router.Push(gitPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Open Create SSH key wizard.
@@ -284,6 +291,7 @@ func TestGitStage4CreateSSHKeyAndPublishModal(t *testing.T) {
 
 	// Duplicate name shows validation error.
 	a.gitCreateSSH.keyName = "id_ed25519"
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, locales.GitSSHCreateNameExists())
 
@@ -291,6 +299,7 @@ func TestGitStage4CreateSSHKeyAndPublishModal(t *testing.T) {
 	const secretPass = "super-secret-passphrase-99"
 	a.gitCreateSSH.keyName = "id_ed25519_work"
 	a.gitCreateSSH.passphrase = secretPass
+	a.NotifyAll()
 	tt.Frame()
 	if tt.HasText(secretPass) {
 		t.Fatalf("wizard leaked passphrase in UI texts: %q", tt.Texts())
@@ -326,6 +335,7 @@ func TestGitStage4CreateSSHKeyAndPublishModal(t *testing.T) {
 		t.Fatalf("expected after callback to open Publish .pub modal")
 	}
 	after()
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt,
@@ -352,6 +362,7 @@ func TestGitStage4CreateSSHKeyAndPublishModal(t *testing.T) {
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
 	a.gitPublishSSH.open = false
 	ttRu := ui.NewTester(a.View, 1000, 680)
+	a.NotifyAll()
 	ttRu.Advance(time.Second)
 	hasTexts(t, ttRu, locales.GitChecklistTitle(), locales.GitProfileCardTitle(), locales.GitSigningCardTitle(), locales.GitSSHCreateButton())
 }

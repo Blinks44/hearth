@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-var ErrNoWindow = errors.New("open the Hearth desktop window before proposing a fix")
+var ErrNoWindow = errors.New("open the Hearth desktop window")
 
 // Proposal action kinds accepted by the desktop bridge. Empty kind defaults
 // to KindFix for backward compatibility with older propose_fix callers.
@@ -450,6 +450,24 @@ func ListenWithBridge(dir string, h BridgeHandlers) (func(), error) {
 			callCtx, stop := context.WithTimeout(r.Context(), 12*time.Second)
 			defer stop()
 			out, err := h.GetRuntimeLogs(callCtx, q)
+			if err != nil && out.Error == "" {
+				out.Error = err.Error()
+			}
+			writeJSON(w, out)
+
+		case "/mcp/http-traffic":
+			if h.GetRecentHTTPTraffic == nil {
+				http.Error(w, "unavailable", http.StatusNotFound)
+				return
+			}
+			var q HTTPTrafficRequest
+			if !decodeStrictJSON(w, r.Body, 4096, &q) {
+				http.Error(w, "invalid http traffic request", http.StatusBadRequest)
+				return
+			}
+			callCtx, stop := context.WithTimeout(r.Context(), 8*time.Second)
+			defer stop()
+			out, err := h.GetRecentHTTPTraffic(callCtx, q)
 			if err != nil && out.Error == "" {
 				out.Error = err.Error()
 			}

@@ -44,7 +44,7 @@ func TestStage8ResourcesSearchAndDetail(t *testing.T) {
 				},
 			}
 			a.Resources = &sysmon.Snapshot{
-				Taken: time.Now(),
+				Taken: time.Unix(1_000_000, 0),
 				CPU: sysmon.CPUSnapshot{
 					Total: 28, User: 20, System: 8,
 					Cores: []sysmon.CoreUsage{{Index: 0, Label: "C1", Percent: 25}, {Index: 1, Label: "C2", Percent: 31}},
@@ -79,12 +79,14 @@ func TestStage8ResourcesSearchAndDetail(t *testing.T) {
 			}
 
 			for _, sz := range [][2]int{{1280, 820}, {1000, 680}} {
-				tt := ui.NewTester(a.View, sz[0], sz[1])
+				tt := ui.NewTester(a.View, float32(sz[0]), float32(sz[1]))
 				a.router.Push(resourcesPage)
+				a.NotifyAll()
 				tt.Advance(time.Second)
 
 				// Filter by port to isolate node process.
 				a.resourcesProcQuery = "5173"
+				a.NotifyAll()
 				tt.Frame()
 				hasTexts(t, tt, "node", "PID 4201")
 				if tt.HasText("PID 8812") {
@@ -93,6 +95,7 @@ func TestStage8ResourcesSearchAndDetail(t *testing.T) {
 
 				// Click process row to inspect details.
 				a.selectProcess(4201)
+				a.NotifyAll()
 				tt.Frame()
 				if detailRead != 4201 {
 					t.Fatalf("ReadProcessDetail pid = %d, want 4201", detailRead)
@@ -168,6 +171,7 @@ func TestStage8PackagesTapFilterAndBrewDoctor(t *testing.T) {
 	a.packageManager = brew.Path
 	a.pkg.view = pkgViewPackages
 	a.router.Push(packagesManagerPath(brew.Path))
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Both packages visible before tap filter.
@@ -175,6 +179,7 @@ func TestStage8PackagesTapFilterAndBrewDoctor(t *testing.T) {
 
 	// Filter by tap oven-sh/bun.
 	a.packageTapFilter = "oven-sh/bun"
+	a.NotifyAll()
 	tt.Frame()
 	if !tt.HasText("bun") || tt.HasText("ripgrep") {
 		t.Fatalf("tap filter did not isolate oven-sh/bun: %v", tt.Texts())
@@ -217,6 +222,7 @@ func TestStage8PackagesTapFilterAndBrewDoctor(t *testing.T) {
 	a.brewDoctorShowRaw = false
 	a.packageTapFilter = ""
 	a.pkg.view = pkgViewOverview
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click("oven-sh/bun"); err != nil {
 		t.Fatal(err)
@@ -276,6 +282,7 @@ func TestStage8EnvVarsAndNoRehash(t *testing.T) {
 	tt := ui.NewTester(a.View, 1280, 820)
 	a.pathTab = 2
 	a.router.Push(pathPage)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	hasTexts(t, tt,
@@ -309,6 +316,7 @@ func TestStage8EnvVarsAndNoRehash(t *testing.T) {
 
 	// Switch to Startup tab (index 4) and check slow rehash badge + --no-rehash button.
 	a.pathTab = 4
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, locales.StartupSlowRehashBadge(), locales.StartupNoRehashBtn())
 	if err := tt.Click(locales.StartupNoRehashBtn()); err != nil {
@@ -347,6 +355,7 @@ func TestStage8SettingsTwoColumnAndControls(t *testing.T) {
 			tt := ui.NewTester(a.View, 1280, 820)
 			a.settingsTab = settingsTabGeneral
 			a.router.Push(settings.path)
+			a.NotifyAll()
 			tt.Advance(time.Second)
 
 			hasTexts(t, tt,
@@ -399,6 +408,7 @@ func TestStage8SettingsTwoColumnAndControls(t *testing.T) {
 
 			// Data & About tab displays total storage size.
 			a.settingsTab = settingsTabData
+			a.NotifyAll()
 			tt.Frame()
 			hasTexts(t, tt, locales.SettingsData())
 		})
@@ -421,7 +431,7 @@ func TestStage8TrayPopoverPolish(t *testing.T) {
 			a := NewApp()
 			a.Snapshot = &inventory.Snapshot{}
 			a.Resources = &sysmon.Snapshot{
-				Taken: time.Now(),
+				Taken: time.Unix(1_000_000, 0),
 				CPU: sysmon.CPUSnapshot{
 					Total: 32, User: 24, System: 8,
 					Cores: []sysmon.CoreUsage{{Index: 0, Label: "C1", Percent: 30}, {Index: 1, Label: "C2", Percent: 34}},
@@ -431,10 +441,12 @@ func TestStage8TrayPopoverPolish(t *testing.T) {
 				},
 				Disk: sysmon.DiskSnapshot{Mount: "/", Total: 500 << 30, Used: 100 << 30, Free: 400 << 30, UsedPercent: 20},
 			}
-			tt := ui.NewTester(func(c *ui.Context) {
-				a.TrayPopoverView(c, TrayPopoverActions{
-					OnOpenPorts:     func() {},
-					OnOpenResources: func() {},
+			tt := ui.NewTester(func() {
+				a.TrayPopoverView(func() TrayPopoverActions {
+					return TrayPopoverActions{
+						OnOpenPorts:     func() {},
+						OnOpenResources: func() {},
+					}
 				})
 			}, 440, 560)
 			tt.Frame()
@@ -606,10 +618,11 @@ func TestStage8VMRegressionLayouts(t *testing.T) {
 				},
 			}
 			for _, sz := range [][2]int{{1000, 680}, {1072, 702}, {1280, 820}} {
-				tt := ui.NewTester(a.View, sz[0], sz[1])
+				tt := ui.NewTester(a.View, float32(sz[0]), float32(sz[1]))
 				a.packageManager = brew.Path
 				a.pkg.view = pkgViewPackages
 				a.router.Push(packagesManagerPath(brew.Path))
+				a.NotifyAll()
 				tt.Advance(time.Second)
 
 				casksRect, okC := tt.Find(locales.PkgKindCasks())
@@ -643,6 +656,7 @@ func TestStage8VMRegressionLayouts(t *testing.T) {
 		tt := ui.NewTester(a.View, 1000, 680)
 		a.pathTab = 4
 		a.router.Push(pathPage)
+		a.NotifyAll()
 		tt.Advance(time.Second)
 
 		adviceRect, okA := tt.Find(culpritAdvice(sysenv.CulpritPyenv))
@@ -664,7 +678,7 @@ func TestStage8VMRegressionLayouts(t *testing.T) {
 		a.Home = home
 		a.Snapshot = &inventory.Snapshot{}
 		a.Resources = &sysmon.Snapshot{
-			Taken: time.Now(),
+			Taken: time.Unix(1_000_000, 0),
 			CPU: sysmon.CPUSnapshot{
 				Total: 16, User: 5, System: 11,
 				Cores: []sysmon.CoreUsage{{Index: 0, Label: "C1", Percent: 16}},
@@ -672,8 +686,8 @@ func TestStage8VMRegressionLayouts(t *testing.T) {
 			Memory: sysmon.MemorySnapshot{Total: 16 << 30, Used: 5 << 30, UsedPercent: 31, Pressure: sysmon.PressureNormal},
 			Disk:   sysmon.DiskSnapshot{Mount: "/", Total: 500 << 30, Used: 200 << 30, Free: 300 << 30, UsedPercent: 40},
 		}
-		tt := ui.NewTester(func(c *ui.Context) {
-			a.TrayPopoverView(c, TrayPopoverActions{})
+		tt := ui.NewTester(func() {
+			a.TrayPopoverView(func() TrayPopoverActions { return TrayPopoverActions{} })
 		}, 420, 480)
 		tt.Frame()
 
@@ -695,7 +709,7 @@ func TestStage8VMRegressionLayouts(t *testing.T) {
 		exePath := `C:\Users\dev\AppData\Local\Programs\Ollama\ollama.exe`
 		a.Snapshot = &inventory.Snapshot{}
 		a.Resources = &sysmon.Snapshot{
-			Taken:  time.Now(),
+			Taken:  time.Unix(1_000_000, 0),
 			CPU:    sysmon.CPUSnapshot{Total: 10, Cores: []sysmon.CoreUsage{{Index: 0, Label: "C1", Percent: 10}}},
 			Memory: sysmon.MemorySnapshot{Total: 16 << 30, Used: 4 << 30, UsedPercent: 25, Pressure: sysmon.PressureNormal},
 			Disk:   sysmon.DiskSnapshot{Mount: "C:\\", Total: 500 << 30, Used: 200 << 30, Free: 300 << 30, UsedPercent: 40},
@@ -705,8 +719,10 @@ func TestStage8VMRegressionLayouts(t *testing.T) {
 		}
 		tt := ui.NewTester(a.View, 1280, 820)
 		a.router.Push(resourcesPage)
+		a.NotifyAll()
 		tt.Advance(time.Second)
 		a.selectProcess(5500)
+		a.NotifyAll()
 		tt.Frame()
 		hasTexts(t, tt, exePath)
 	})
@@ -720,6 +736,7 @@ func TestStage8VMRegressionLayouts(t *testing.T) {
 		a.GlobalShortcutError = "not supported on Wayland"
 		tt := ui.NewTester(a.View, 1280, 820)
 		a.router.Push(settings.path)
+		a.NotifyAll()
 		tt.Advance(time.Second)
 
 		want := locales.SettingsHotkeyError("not supported on Wayland")

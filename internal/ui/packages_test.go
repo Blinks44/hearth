@@ -50,6 +50,7 @@ func TestPackagesDirectEntryAndLanding(t *testing.T) {
 	// Landing page shows detected managers, quick sections, attention, and Available tab.
 	a.router.Push(packagesPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "packages-landing")
 	hasTexts(t, tt, "Package managers", "Detected managers", "Homebrew", "Nix", "Manager sections", "Available", "Open Homebrew")
@@ -123,6 +124,7 @@ func TestPackagesPage(t *testing.T) {
 	}}}}
 	a.router.Push(packagesManagerPath("/opt/homebrew/bin/brew"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "packages")
 	hasTexts(t, tt, "postgresql@17", "orbstack", "node")
@@ -132,12 +134,14 @@ func TestPackagesPage(t *testing.T) {
 
 	// Overview view shows taps and settings.
 	a.pkg.view = pkgViewOverview
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "custom/tools", "HOMEBREW_NO_AUTO_UPDATE=—", "Taps")
 
 	// Updates view filters to packages with updates only.
 	a.pkg.view = pkgViewUpdates
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if tt.HasText("node") || !tt.HasText("python@3.13") {
@@ -147,12 +151,14 @@ func TestPackagesPage(t *testing.T) {
 	// Switching to Nix shows read-only badge and unknown-updates note.
 	a.router.Replace(packagesManagerPath("/nix/bin/nix-env"))
 	a.pkg.view = pkgViewPackages
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "hello", "read only", "Online Nix update data is not available yet. Flake versions are evaluated without building packages or changing profiles; configured channels are queried as they are.")
 
 	// Switching to WinGet shows local-only note.
 	a.router.Replace(packagesManagerPath("/winget"))
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Example.CLI", "Only locally registered portable packages are shown until an online WinGet query succeeds. Sources may require agreements you must accept outside Hearth.")
@@ -160,6 +166,7 @@ func TestPackagesPage(t *testing.T) {
 
 	// Clearing managers leaves no stale packages shown.
 	a.Snapshot.Tools[0].PackageManagers = nil
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if tt.HasText("hello") || tt.HasText("Example.CLI") {
@@ -174,6 +181,7 @@ func TestPackagesOnlineOverlay(t *testing.T) {
 	a.PackageUpdates = map[string]inventory.PackageManager{"/winget": {ID: "winget", Name: "WinGet", Path: "/winget", UpdatesKnown: true, UpdatesFetched: time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC), Packages: []inventory.SystemPackage{{Name: "Example.CLI", Version: "1.0", Available: "2.0"}}}}
 	a.router.Push(packagesManagerPath("/winget"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if !tt.HasText("Example.CLI") || !tt.HasText("available 2.0") {
 		t.Fatal(tt.Texts())
@@ -182,6 +190,7 @@ func TestPackagesOnlineOverlay(t *testing.T) {
 	// A new local scan must not continue showing a result for its predecessor.
 	a.PackageUpdates = nil
 	a.PackageChecks = map[string]bool{"/winget": true}
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if tt.HasText("Example.CLI") || !tt.HasText("Checking…") {
@@ -200,6 +209,7 @@ func TestPackagesPartialSources(t *testing.T) {
 	a.pkg.view = pkgViewOverview
 	a.router.Push(packagesManagerPath("/winget"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	for _, s := range []string{"≥ 2", "≥ 1", "not all sources responded"} {
 		if !tt.HasText(s) {
@@ -223,6 +233,7 @@ func TestPackageNameTooltip(t *testing.T) {
 	}}}}
 	a.router.Push(packagesManagerPath("/opt/homebrew/bin/brew"))
 	tt := ui.NewTester(a.View, 1000, 680)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	verAt, ok := tt.Find("1.0")
 	if !ok {
@@ -236,7 +247,7 @@ func TestPackageNameTooltip(t *testing.T) {
 	// rather than the clipped name text sitting above the version line. Hovering
 	// directly above the version line lands on the name text regardless of OS
 	// font line-height differences.
-	tt.Move(verAt.X+40, verAt.Y-8)
+	tt.MoveTo(ui.Point{X: verAt.X + 40, Y: verAt.Y - 8})
 	tt.Advance(time.Second)
 	if n := countText(tt, long); n != before+1 {
 		t.Errorf("%d copies of the name after resting on it, want %d (cell plus tooltip)", n, before+1)
@@ -252,13 +263,14 @@ func TestPackageShortNameNoTooltip(t *testing.T) {
 	}}}}
 	a.router.Push(packagesManagerPath("/opt/homebrew/bin/brew"))
 	tt := ui.NewTester(a.View, 1000, 680)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	verAt, ok := tt.Find("1.7")
 	if !ok {
 		t.Fatalf("no version label: %q", tt.Texts())
 	}
 	before := countText(tt, short)
-	tt.Move(verAt.X+8, verAt.Y-8)
+	tt.MoveTo(ui.Point{X: verAt.X + 8, Y: verAt.Y - 8})
 	tt.Advance(time.Second)
 	if n := countText(tt, short); n != before {
 		t.Errorf("%d copies of short name %q after resting on it, want %d (no redundant tooltip)", n, short, before)
@@ -287,6 +299,7 @@ func TestPackageReasonsAndDependenciesAutoremove(t *testing.T) {
 	}}}}
 	a.router.Push(packagesManagerPath("/opt/homebrew/bin/brew"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Installed by you", "installed by you", "needed by node", "dependency · no longer needed")
 
@@ -332,6 +345,7 @@ func TestPackageDependentNamesTruncation(t *testing.T) {
 	}}}}
 	a.router.Push(packagesManagerPath("/opt/homebrew/bin/brew"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "needed by app-a, app-b, app-c (+1)")
 }
@@ -355,6 +369,7 @@ func TestPackageSizes(t *testing.T) {
 	}}
 	a.router.Push(packagesManagerPath("/opt/homebrew/bin/brew"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "packages-sizes")
 	hasTexts(t, tt, "Size", "Who installed it and who needs it", "74 MB", "1.4 GB",
@@ -363,6 +378,7 @@ func TestPackageSizes(t *testing.T) {
 		t.Error("the path shows next to who installed it")
 	}
 	a.packageSort = sortBySize
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	var order []string
@@ -392,6 +408,7 @@ func TestPackageOperationsAndBulkBar(t *testing.T) {
 	}}}}
 	a.router.Push(packagesManagerPath("/opt/homebrew/bin/brew"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "packages-actions")
 
@@ -425,6 +442,7 @@ func TestPackageOperationsAndBulkBar(t *testing.T) {
 
 	// Switch to Updates view and select all -> floating bulk bar appears.
 	a.pkg.view = pkgViewUpdates
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if tt.HasText("oniguruma") {
@@ -464,6 +482,7 @@ func TestPackageOperationsAndBulkBar(t *testing.T) {
 	// Pacman updates the whole system only.
 	a.router.Replace(packagesManagerPath("/usr/bin/pacman"))
 	a.pkg.view = pkgViewUpdates
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if err := tt.Click("Update the whole system…"); err != nil {
@@ -501,6 +520,7 @@ func TestPackageDetailSplitView(t *testing.T) {
 	}}
 	a.router.Push(packagesManagerPath("/opt/homebrew/bin/brew"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Clicking anywhere on a package row (e.g. its usage column) opens the split-view inspector.
@@ -516,11 +536,13 @@ func TestPackageDetailSplitView(t *testing.T) {
 
 	// Switch to Dependencies tab inside detail panel and jump to oniguruma.
 	a.pkg.detailTab = 1
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "oniguruma")
 	a.pkg.detailKey = packageKey(a.Snapshot.Tools[0].PackageManagers[0].Packages[1])
 	a.pkg.detailTab = 2
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "gh")
@@ -579,10 +601,12 @@ func TestPackageInstallSearchView(t *testing.T) {
 	a.pkg.view = pkgViewInstall
 	a.router.Push(packagesManagerPath("/opt/homebrew/bin/brew"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Must never query before explicit Search action.
 	a.pkg.searchQuery = "ripgrep"
+	a.NotifyAll()
 	tt.Frame()
 	if len(searched) != 0 {
 		t.Fatalf("searched while typing: %v", searched)
@@ -615,6 +639,7 @@ func TestPackageInstallSearchView(t *testing.T) {
 		t.Fatalf("install plan from icon button = %+v", a.op)
 	}
 	a.op = nil
+	a.NotifyAll()
 	tt.Frame()
 
 	// Clicking a not-installed row opens the split detail pane and fetches full metadata lazily.
@@ -637,10 +662,10 @@ func TestPackageInstallSearchView(t *testing.T) {
 	)
 
 	// Narrow window (1000x680) keeps the split pane readable.
-	tt.SetSize(1000, 680)
+	tt.Resize(1000, 680)
 	tt.Frame()
 	hasTexts(t, tt, "Unlicense", "pcre2")
-	tt.SetSize(1280, 820)
+	tt.Resize(1280, 820)
 	tt.Frame()
 
 	// Primary Install… button and adjacent Homepage icon action share identical height.
@@ -660,6 +685,7 @@ func TestPackageInstallSearchView(t *testing.T) {
 		t.Fatalf("install plan from detail header = %+v", a.op)
 	}
 	a.op = nil
+	a.NotifyAll()
 	tt.Frame()
 
 	// Clicking an already-installed row shows its local details inline without leaving Install tab.
@@ -692,6 +718,7 @@ func TestPackageInstallSearchView(t *testing.T) {
 
 	// Error response shows warning.
 	a.pkg.searchQuery = "fail"
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click("Search"); err != nil {
 		t.Fatal(err)
@@ -701,6 +728,7 @@ func TestPackageInstallSearchView(t *testing.T) {
 
 	// Read-only Nix shows unsupported note and clears previous search query.
 	a.router.Replace(packagesManagerPath("/nix/bin/nix-env"))
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if a.pkg.searchQuery != "" {
@@ -728,7 +756,8 @@ func TestKubeContextIconKindCluster(t *testing.T) {
 }
 
 func TestPackagesShowMoreAndRefresh(t *testing.T) {
-	pkgs := make([]inventory.SystemPackage, 650)
+	total := 2*maxPackageRows + 10
+	pkgs := make([]inventory.SystemPackage, total)
 	for i := range pkgs {
 		pkgs[i] = inventory.SystemPackage{
 			Name:    "pkg-" + string(rune('a'+i/100)) + "-" + time.Duration(i).String(),
@@ -747,6 +776,7 @@ func TestPackagesShowMoreAndRefresh(t *testing.T) {
 	}}}}
 	a.router.Push(packagesManagerPath("/opt/homebrew/bin/brew"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Refresh index button is shown for brew and proposes brew update.
@@ -761,14 +791,17 @@ func TestPackagesShowMoreAndRefresh(t *testing.T) {
 		t.Fatalf("refresh plan = %+v", a.op)
 	}
 	a.op.open = false
+	a.NotifyAll()
 	tt.Frame()
 
-	// Initially shows 300 of 650 packages with "Show 300 more".
-	if !tt.HasText("Showing 300 of 650 packages.") || !tt.HasText("Show 300 more") {
+	// Initially shows maxPackageRows of total packages with "Show <maxPackageRows> more".
+	firstSummary := locales.PkgShownMore(maxPackageRows, total)
+	firstMore := locales.PkgShowMore(maxPackageRows)
+	if !tt.HasText(firstSummary) || !tt.HasText(firstMore) {
 		t.Fatalf("initial pagination missing: %q", tt.Texts())
 	}
-	if a.packageLimit != 300 {
-		t.Fatalf("packageLimit = %d, want 300", a.packageLimit)
+	if a.packageLimit != maxPackageRows {
+		t.Fatalf("packageLimit = %d, want %d", a.packageLimit, maxPackageRows)
 	}
 	scrollTo := func(label string) {
 		t.Helper()
@@ -776,33 +809,37 @@ func TestPackagesShowMoreAndRefresh(t *testing.T) {
 		if !ok {
 			t.Fatalf("cannot find %q", label)
 		}
-		tt.Scroll(500, 400, 0, b.Y-400)
+		tt.Scroll(ui.Point{X: 500, Y: 400}, 0, b.Y-400)
 		tt.Frame()
 	}
-	scrollTo("Show 300 more")
-	if err := tt.Click("Show 300 more"); err != nil {
+	scrollTo(firstMore)
+	if err := tt.Click(firstMore); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if a.packageLimit != 600 || !tt.HasText("Showing 600 of 650 packages.") || !tt.HasText("Show 50 more") {
+	secondSummary := locales.PkgShownMore(2*maxPackageRows, total)
+	lastMore := locales.PkgShowMore(10)
+	if a.packageLimit != 2*maxPackageRows || !tt.HasText(secondSummary) || !tt.HasText(lastMore) {
 		t.Fatalf("after first expand: limit=%d", a.packageLimit)
 	}
-	scrollTo("Show 50 more")
-	if err := tt.Click("Show 50 more"); err != nil {
+	scrollTo(lastMore)
+	if err := tt.Click(lastMore); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if tt.HasText("Show 50 more") || tt.HasText("Showing 600 of 650 packages.") {
+	if tt.HasText(lastMore) || tt.HasText(secondSummary) {
 		t.Fatal("pagination footer should disappear once all rows are shown")
 	}
 
-	// Filtering resets packageLimit back to 300.
+	// Filtering resets packageLimit back to maxPackageRows.
 	a.packageFilter = "pkg-"
+	a.NotifyAll()
 	tt.Frame()
-	if a.packageLimit != 300 {
+	if a.packageLimit != maxPackageRows {
 		t.Fatalf("filter did not reset packageLimit: %d", a.packageLimit)
 	}
 	a.packageFilter = ""
+	a.NotifyAll()
 	tt.Frame()
 
 	// Narrow window check (1000x680).
@@ -815,6 +852,7 @@ func TestPackagesShowMoreAndRefresh(t *testing.T) {
 
 	// Switching to pacman hides Refresh index (Arch forbids -Sy without -u).
 	a.router.Replace(packagesManagerPath("/usr/bin/pacman"))
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if tt.HasText("Refresh index…") {
@@ -845,6 +883,7 @@ func TestPackagesLandingCompactControls(t *testing.T) {
 	a.router.Push(packagesPage)
 
 	tt := ui.NewTester(a.View, 1000, 680)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	var refreshIcon *ui.Rect
@@ -869,7 +908,7 @@ func TestPackagesLandingCompactControls(t *testing.T) {
 		t.Fatalf("expected full-width clickable nav row for cleanup, got %+v", cleanupRow.Bounds)
 	}
 	if cleanupRow.Bounds.Y+cleanupRow.Bounds.H > 680 {
-		tt.Scroll(500, 400, 0, cleanupRow.Bounds.Y-300)
+		tt.Scroll(ui.Point{X: 500, Y: 400}, 0, cleanupRow.Bounds.Y-300)
 		tt.Frame()
 	}
 	if err := tt.Click(locales.PkgOpenCleanup()); err != nil {
@@ -906,8 +945,10 @@ func TestPackagesInstallWinGetKindAgnosticMatch(t *testing.T) {
 	a.router.Push(packagesManagerPath(`C:\Users\dev\AppData\Local\Microsoft\WindowsApps\winget.exe`))
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	a.pkg.searchQuery = "jq"
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click(locales.PkgSearchButton()); err != nil {
 		t.Fatal(err)
@@ -949,29 +990,35 @@ func TestPackagesSeparateFiltersAndBrewKindAutoSearch(t *testing.T) {
 	a.pkg.view = pkgViewPackages
 	a.router.Push(packagesManagerPath("/opt/homebrew/bin/brew"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Filtering Packages does not carry over to Updates or Dependencies.
 	a.packageFilter = "ripgrep"
+	a.NotifyAll()
 	tt.Frame()
 	if tt.HasText("jq") {
 		t.Fatalf("Packages filter failed to hide jq: %q", tt.Texts())
 	}
 	a.pkg.view = pkgViewUpdates
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "ripgrep", "jq")
 	a.pkg.updatesFilter = "jq"
+	a.NotifyAll()
 	tt.Frame()
 	if tt.HasText("ripgrep") {
 		t.Fatalf("Updates filter failed to hide ripgrep: %q", tt.Texts())
 	}
 	a.pkg.view = pkgViewDependencies
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "oniguruma")
 
 	// Switching Homebrew All / Formulae / Casks auto re-runs search when query is non-empty.
 	a.pkg.view = pkgViewInstall
 	a.pkg.searchQuery = "rip"
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click(locales.PkgKindCasks()); err != nil {
 		t.Fatalf("click Casks segment: %v", err)
@@ -1001,9 +1048,11 @@ func TestPackagesManagerPopover(t *testing.T) {
 	}}}
 	a.router.Push(packagesManagerPath("/opt/homebrew/bin/brew"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	a.pkg.managerOpen = true
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(250 * time.Millisecond)
 	screenshot(t, tt, "packages-manager-popover")
@@ -1032,6 +1081,7 @@ func TestPackagesManagerPopover(t *testing.T) {
 
 	// Navigate to All managers via footer row.
 	a.pkg.managerOpen = true
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click(locales.PkgAllManagers()); err != nil {
 		t.Fatal(err)

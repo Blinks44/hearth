@@ -27,6 +27,7 @@ func TestKubeContextQuickSwitchPinned(t *testing.T) {
 	a.openCluster("kind-dev")
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Open switcher via Cmd+Shift+K shortcut.
@@ -51,6 +52,7 @@ func TestKubeContextQuickSwitchPinned(t *testing.T) {
 
 	// Filter contexts.
 	a.cluster.contextQuery = "prod"
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "production")
 	if tt.HasText("cluster eks-staging") {
@@ -81,10 +83,11 @@ func TestKubeConfigMapAndSecretKVEditor(t *testing.T) {
 	a.openCluster("kind-dev")
 	a.selectClusterKind(kindConfigMaps, nil)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	watches.got[len(watches.got)-1](kube.Cluster{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Resources: &kube.ResourceList{
 			Kind: kube.ConfigMaps,
 			Items: []kube.Resource{{
@@ -119,6 +122,7 @@ func TestKubeConfigMapAndSecretKVEditor(t *testing.T) {
 
 	// Modify a value and trigger Review changes…
 	a.cluster.kv.rows[0].value = "debug"
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click(locales.KubeKvApply()); err != nil {
 		t.Fatal(err)
@@ -131,15 +135,16 @@ func TestKubeConfigMapAndSecretKVEditor(t *testing.T) {
 
 	// Switch to Secrets and test masked KV editing.
 	a.selectClusterKind(kindSecrets, nil)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	watches.got[len(watches.got)-1](kube.Cluster{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Secrets: []kube.Secret{{
 			UID:       "sec-1",
 			Name:      "api-secret",
 			Namespace: "default",
 			Type:      "Opaque",
-			Created:   time.Now(),
+			Created:   time.Unix(1_000_000, 0),
 			Keys:      []kube.SecretKey{{Name: "API_TOKEN", Bytes: 24}},
 		}},
 	}, nil)
@@ -161,6 +166,7 @@ func TestKubeConfigMapAndSecretKVEditor(t *testing.T) {
 	// Update masked secret key and submit.
 	a.cluster.kv.rows[0].value = "new-secret-value"
 	a.cluster.kv.rows[0].touched = true
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click(locales.KubeKvApply()); err != nil {
 		t.Fatal(err)
@@ -180,6 +186,7 @@ func TestKubeAccessRoleBoundBy(t *testing.T) {
 	a.setNamespaces("kind-dev", []string{"shop"})
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	role := kube.Resource{
@@ -200,7 +207,7 @@ func TestKubeAccessRoleBoundBy(t *testing.T) {
 		},
 	}
 	watches.got[len(watches.got)-1](kube.Cluster{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Access: &kube.AccessReview{
 			Namespace: "shop",
 			Resources: []kube.ResourceList{
@@ -215,6 +222,7 @@ func TestKubeAccessRoleBoundBy(t *testing.T) {
 	// Switch to Roles tab and verify reverse "Bound by" link.
 	a.cluster.access.tab = accessRolesTab
 	a.cluster.access.selected = accessObjectKey(role)
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "pod-reader", "BOUND BY", "RoleBinding devs-read-pods")
 
@@ -269,6 +277,7 @@ func TestKubeMultiEngineLocalClusters(t *testing.T) {
 
 	// Open create dialog and switch engine to minikube.
 	a.openKindDialog()
+	a.NotifyAll()
 	tt.Frame()
 	// First installed engine in localCreateEngines is k3d (since kind is not installed in this fixture).
 	if a.kind.engine != 1 {

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/detect"
@@ -116,6 +117,7 @@ type kubeClusterState struct {
 	helmDetail                 *helmDetails
 	secret                     secretView
 	forward                    *forwardForm
+	forwardRev                 *ui.Signal[uint64]
 	shell                      *shellForm
 	term                       terminalDrawerState
 	logDrawer                  logDrawerState
@@ -125,6 +127,7 @@ type kubeClusterState struct {
 	claimFilter, nodeFilter    int
 	namespaceFilter            int
 	namespaceCreate            *namespaceCreateForm
+	cleanup                    *kubeCleanupForm
 	access                     accessView
 	policyTab                  int
 	resources                  map[ops.KubeResource]*kubeResourceForm
@@ -146,7 +149,7 @@ type kubeClusterState struct {
 	// queryField is the search's own: the Kubernetes page's filter,
 	// bound to App.filterField, is built beside it while the page slides
 	// in.
-	queryField ui.Handle
+	queryField ui.Element
 	// toggled are the owner groups shown otherwise than by default:
 	// open, as groups show closed.
 	toggled map[string]bool
@@ -165,6 +168,13 @@ type kubeClusterState struct {
 	logs       *logView
 	logRunning string
 	logStop    func()
+	notify     func()
+}
+
+func (s *kubeClusterState) fireNotify() {
+	if s.notify != nil {
+		s.notify()
+	}
 }
 
 // clusterEntry records access for the last context opened this session.
@@ -327,6 +337,7 @@ func (a *App) syncCluster() {
 			if err == nil {
 				ownerLog.pods = cl.Pods
 			}
+			a.NotifyKube()
 			return
 		}
 		check := a.kubeChecks[t.Context]
@@ -341,6 +352,7 @@ func (a *App) syncCluster() {
 				delete(s.cache, view)
 				s.other.reset()
 			}
+			a.NotifyKube()
 			return
 		}
 		s.bulk.retain(cl)
@@ -364,6 +376,7 @@ func (a *App) syncCluster() {
 			s.other.reset()
 		}
 		s.batchData = t.Batch && !t.Overview
+		a.NotifyKube()
 	})
 }
 
@@ -477,12 +490,14 @@ func (a *App) StopCluster() {
 	a.cluster.custom.reset("")
 	a.cluster.secret.reset()
 	a.cluster.kv.reset()
+	a.cluster.cleanup.close()
 	a.ClearSecretClipboard()
 }
 
 // openCluster shows the cluster of the context name.
 func (a *App) openCluster(name string) {
 	a.cluster.contextOpen, a.cluster.kindsOpen = false, false
+	a.NotifyKube()
 	a.router.Push(kubeClusterPath(name))
 }
 
@@ -492,6 +507,7 @@ func (a *App) setNamespaces(name string, ns []string) {
 		a.cluster.namespaces = map[string][]string{}
 	}
 	a.cluster.namespaces[name] = ns
+	a.NotifyKube()
 }
 
 type kubeNamespaceRequest struct {
@@ -525,47 +541,62 @@ func (a *App) listNamespaces(name string) {
 			return
 		}
 		s.nsLoading, s.nsNames, s.nsErr = false, names, err
+		a.NotifyKube()
 	})
 }
 
-func (a *App) kubeClusterView(c *ui.Context, name string) {
+func isSplitClusterKind(kind int) bool {
+	return kind == kindPods || kind == kindDeployments || isBatchKind(kind) ||
+		kind == kindServices || kind == kindHelm || kind == kindSecrets ||
+		otherResourceKind(kind) != "" || kind == kindCustom || kind == kindPolicies ||
+		kind == kindAccess || kind == kindEvents
+}
+
+type clusterContentMode struct {
+	state      int
+	kind       int
+	customName string
+	errText    string
+}
+
+func (a *App) kubeClusterView(name string) {
 	s := &a.cluster
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c).Fill().Children(func() {
-		a.clusterHeader(c, name)
-		a.resourceEditorDialog(c)
-		a.namespaceCreate(c)
-		a.kubeApplyView(c)
-		resourceKind := otherResourceKind(s.kind)
-		split := s.kind == kindPods || s.kind == kindDeployments || isBatchKind(s.kind) || s.kind == kindServices || s.kind == kindHelm || s.kind == kindSecrets || resourceKind != "" || s.kind == kindCustom || s.kind == kindPolicies || s.kind == kindAccess || s.kind == kindEvents
-		var viewport ui.Element
-		if split {
-			viewport = ui.Column(c.Key("cluster-workloads"))
-		} else {
-			viewport = ui.Scroll(c.Key("cluster-resources"))
-		}
-		viewport.Grow(1).MinHeight(0).Children(func() {
-			bottom := float32(24)
-			if len(s.bulk.selected) > 0 {
-				bottom = 54
-			}
-			body := ui.Column(c).Gap(14).Padding(20, 28, bottom, 28)
-			if split {
-				body.Grow(1).MinHeight(0)
-			}
-			body.Children(func() {
-				a.kindChips(c)
-				a.forwardList(c, name)
-				_, hasKubectl := cliCopy(a.cliState(), "kubectl")
-				helm, hasHelm := cliCopy(a.cliState(), "helm")
-				if a.Snapshot != nil && !hasKubectl {
-					ui.Row(c.Key("kube-no-kubectl-notice")).Gap(10).Padding(8, 12).Radius(9).Background(pal.InfoSoft).AlignItems(ui.Center).Shrink(0).Children(func() {
-						ui.Icon(c, Icon("info")).Size(15, 15).Shrink(0).TextColor(pal.InfoText)
-						ui.Text(c, locales.KubeReadOnlyNoKubectl()).FontSize(12).TextColor(pal.InfoText).Wrap().Grow(1).MinWidth(0)
-						a.installToolButton(c, "kubectl")
-					})
+	s.notify = a.NotifyKube
+	s.bulk.onChange = a.NotifyKube
+	bodyContent := func(split bool) {
+		body := ui.Column().Style(
+			style.Gap(14),
+			style.Dynamic(func() style.Attr {
+				a.readKube()
+				bottom := float32(24)
+				if len(s.bulk.selected) > 0 {
+					bottom = 54
 				}
+				return style.Padding(20, 28, bottom, 28)
+			}),
+		)
+		if split {
+			body.Style(style.Grow(1), style.MinHeight(0))
+		}
+		body.Children(func() {
+			a.kindChips()
+			a.forwardList(name)
+			ui.Show(func() bool {
+				a.readSnap()
+				_, hasKubectl := cliCopy(a.cliState(), "kubectl")
+				return a.Snapshot != nil && !hasKubectl
+			}, func() {
+				ui.Row().Key("kube-no-kubectl-notice").Style(style.Gap(10), style.Padding(8, 12), style.Radius(9), style.Background(pal.InfoSoft), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+					ui.Icon(Icon("info")).Style(style.Width(15), style.Height(15), style.NoShrink(true), style.TextColor(pal.InfoText))
+					ui.Text(locales.KubeReadOnlyNoKubectl()).Style(style.FontSize(12), style.TextColor(pal.InfoText), style.Grow(1), style.MinWidth(0))
+					a.installToolButton("kubectl")
+				})
+			})
+			ui.DynamicOn(func() clusterContentMode {
+				a.readKube()
+				a.readSnap()
+				_, hasHelm := cliCopy(a.cliState(), "helm")
+				resourceKind := otherResourceKind(s.kind)
 				waiting := s.data == nil || (s.kind == kindSecrets) != (s.data.Secrets != nil) || (s.kind == kindServices) != (s.data.Services != nil) || (s.kind == kindHelm) != (s.data.HelmReleases != nil) || s.kind == kindOverview && s.data.Overview == nil || !isBatchKind(s.kind) && s.batchData || isBatchKind(s.kind) && s.data.Batch == nil
 				if s.data != nil && (s.kind == kindEvents || s.data.EventsList != nil) {
 					waiting = s.kind != kindEvents || s.data.EventsList == nil
@@ -580,59 +611,105 @@ func (a *App) kubeClusterView(c *ui.Context, name string) {
 				}
 				switch {
 				case a.Snapshot == nil:
-					toolNote(c, locales.CleanupWaiting())
+					return clusterContentMode{state: 0}
 				case s.kind == kindHelm && (!hasHelm || errors.Is(s.err, fs.ErrNotExist)):
-					infoBanner(c.Key("kube-no-helm-notice"), locales.KubeHelmMissing(), func() {
-						a.installPrimary(c, "helm")
-					})
+					return clusterContentMode{state: 1}
 				case s.kind == kindCustom && s.custom.name == "":
-					a.customDefinitionsView(c)
+					return clusterContentMode{state: 2}
 				case waiting && s.err != nil:
-					a.clusterError(c, name, s.err)
+					return clusterContentMode{state: 3, kind: s.kind, errText: s.err.Error()}
 				case waiting:
-					tableSkeleton(c, locales.KubeClusterReading(name))
+					return clusterContentMode{state: 4, kind: s.kind}
 				default:
-					if s.err != nil {
-						warningRow(c, locales.KubeClusterStale(s.err.Error()))
-					}
-					switch s.kind {
+					return clusterContentMode{state: 5, kind: s.kind, customName: s.custom.name}
+				}
+			}, func(mode clusterContentMode) {
+				switch mode.state {
+				case 0:
+					toolNote(locales.CleanupWaiting())
+				case 1:
+					infoBanner(locales.KubeHelmMissing(), func() {
+						a.installPrimary("helm")
+					})
+				case 2:
+					a.customDefinitionsView()
+				case 3:
+					a.clusterError(name, s.err)
+				case 4:
+					tableSkeleton(locales.KubeClusterReading(name))
+				default:
+					ui.Show(func() bool { a.readKube(); return s.err != nil }, func() {
+						ui.Dynamic(func() {
+							a.readKube()
+							if s.err != nil {
+								warningRow(locales.KubeClusterStale(s.err.Error()))
+							}
+						})
+					})
+					helm, _ := cliCopy(a.cliState(), "helm")
+					switch mode.kind {
 					case kindOverview:
-						a.clusterOverview(c, s.data)
+						a.clusterOverview(s.data)
 					case kindEvents:
-						a.eventsView(c, s.data.EventsList)
+						a.eventsView(s.data.EventsList)
 					case kindDeployments:
-						a.deploymentsView(c, s.data)
+						a.deploymentsView(s.data)
 					case kindPods:
-						a.podsView(c, s.data)
+						a.podsView(s.data)
 					case kindJobs:
-						a.jobsView(c, s.data)
+						a.jobsView(s.data)
 					case kindCronJobs:
-						a.cronJobsView(c, s.data)
+						a.cronJobsView(s.data)
 					case kindServices:
-						a.servicesView(c, s.data)
+						a.servicesView(s.data)
 					case kindSecrets:
-						a.secretsView(c, s.data.Secrets)
+						a.secretsView(s.data.Secrets)
 					case kindAccess:
-						a.clusterAccessView(c, name, s.data.Access)
+						a.clusterAccessView(name, s.data.Access)
 					case kindPolicies:
 						view := *s.data
 						view.Resources = s.activeResourceList(s.data)
-						a.otherResourcesView(c, &view)
+						a.otherResourcesView(&view)
 					case kindCustom:
-						a.customResourcesView(c, s.data)
+						a.customResourcesView(s.data)
 					case kindHelm:
-						a.helmView(c, s.data.HelmReleases, helm.Version)
+						a.helmView(s.data.HelmReleases, helm.Version)
 					default:
-						a.otherResourcesView(c, s.data)
+						a.otherResourcesView(s.data)
 					}
-					if s.resourceLink.missing && s.resourceLink.kind == s.kind {
-						toolNote(c, locales.KubeStorageTargetMissing(s.resourceLink.name))
-					}
+					ui.Show(func() bool {
+						a.readKube()
+						return s.resourceLink.missing && s.resourceLink.kind == s.kind
+					}, func() {
+						ui.Dynamic(func() {
+							a.readKube()
+							toolNote(locales.KubeStorageTargetMissing(s.resourceLink.name))
+						})
+					})
 				}
 			})
 		})
-		a.kubeLogsDrawer(c)
-		a.clusterTerminalDrawer(c)
+	}
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		a.clusterHeader(name)
+		a.resourceEditorDialog()
+		a.namespaceCreate()
+		a.kubeCleanupDialog()
+		a.kubeApplyView()
+		ui.Show(func() bool {
+			a.readKube()
+			return isSplitClusterKind(s.kind)
+		}, func() {
+			ui.Column().Key("cluster-workloads").Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+				bodyContent(true)
+			})
+		}, func() {
+			ui.ScrollView().Key("cluster-resources").Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+				bodyContent(false)
+			})
+		})
+		a.kubeLogsDrawer()
+		a.clusterTerminalDrawer()
 	})
 }
 
@@ -650,28 +727,28 @@ func (s *kubeClusterState) sortOf(kind int) *tableSort {
 // tableSkeleton stands for a table being read for the first time: its
 // header and rows of bars under a line saying what is read; it fades as
 // the table comes.
-func tableSkeleton(c *ui.Context, reading string) {
-	t := c.Theme()
-	pal := Colors(t)
-	bar := func(w float32) { ui.Box(c).Width(w).Height(8).Radius(4).Background(pal.Muted) }
-	ui.Column(c.Key("table-skeleton")).Transition(skeletonExit).Gap(10).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Spinner(c).Size(14, 14)
-			ui.Text(c, reading).FontSize(12.5).TextColor(t.TextMuted)
+func tableSkeleton(reading string) {
+	bar := func(w float32) {
+		ui.Box().Style(style.Width(w), style.Height(8), style.Radius(4), style.Background(pal.Muted))
+	}
+	ui.Column().Key("table-skeleton").Style(skeletonExit, style.Gap(10)).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Spinner().Style(style.Width(14), style.Height(14))
+			ui.Text(reading).Style(style.FontSize(12.5), style.TextColor(style.Palette.TextMuted))
 		})
-		ui.Column(c).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-			ui.Row(c).Gap(40).Padding(12, 16).Background(t.Background).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+		ui.Column().Style(style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
+			ui.Row().Style(style.Gap(40), style.Padding(12, 16), style.Background(style.Palette.Background), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 				for _, w := range []float32{60, 50, 40, 50} {
 					bar(w)
 				}
 			})
 			for i, w := range []float32{220, 180, 260, 150, 200, 240} {
-				ui.Row(c).Gap(10).Padding(14, 16).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-					ui.Box(c).Size(14, 14).Radius(4).Background(pal.Muted)
-					ui.Box(c).Width(w).Height(10).Radius(5).Background(pal.Muted)
-					ui.Box(c).Grow(1)
-					ui.Box(c).Width(float32(60 + i%3*14)).Height(14).Radius(7).Background(pal.Muted)
-					ui.Box(c).Width(120).Height(1)
+				ui.Row().Style(style.Gap(10), style.Padding(14, 16), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+					ui.Box().Style(style.Width(14), style.Height(14), style.Radius(4), style.Background(pal.Muted))
+					ui.Box().Style(style.Width(w), style.Height(10), style.Radius(5), style.Background(pal.Muted))
+					ui.Box().Style(style.Grow(1))
+					ui.Box().Style(style.Width(float32(60+i%3*14)), style.Height(14), style.Radius(7), style.Background(pal.Muted))
+					ui.Box().Style(style.Width(120), style.Height(1))
 				})
 			}
 		})
@@ -691,169 +768,240 @@ func (s *kubeClusterState) toggleWorkload(selection *string, uid string) {
 
 func (s *kubeClusterState) revealWorkloadRow(row ui.Element, uid string) {
 	if s.revealWorkload == uid {
-		row.ScrollIntoView()
+		row.ScrollIntoView(ui.ScrollIntoViewOptions{})
 		s.revealWorkload = ""
 	}
 }
 
 // workloadPanes keeps the list's scroll position as the details open and
 // gives each selected resource its own details viewport inside paired 12px islands.
-func workloadPanes(c *ui.Context, header, list func(), uid string, detail func()) {
-	workloadPanesWithFooter(c, header, list, nil, uid, detail)
+func workloadPanes(header, list func(), uid string, detail func()) {
+	workloadPanesWithFooter(header, list, nil, uid, detail)
 }
 
 // workloadPanesWithFooter renders workloadPanes with an optional pinned footer
 // anchored to the bottom edge of the left island below the scrollable list.
-func workloadPanesWithFooter(c *ui.Context, header, list, footer func(), uid string, detail func()) {
-	t := c.Theme()
-	pal := Colors(t)
-	border := pal.Divider
-	ui.Row(c).Grow(1).MinHeight(0).Gap(14).AlignItems(ui.Stretch).Children(func() {
-		left := ui.Column(c).MinWidth(0).MinHeight(0).
-			Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(border)
-		if uid == "" {
-			left.Grow(1)
-		} else if narrow(c) {
-			left.Width(300).Shrink(0)
-		} else {
-			left.Width(390).Shrink(0)
+func workloadPanesWithFooter(header, list, footer func(), uid string, detail func()) {
+	workloadPanesReactive(header, list, footer, func() string { return uid }, func(string) {
+		if detail != nil {
+			detail()
 		}
+	})
+}
+
+// workloadPanesReactive keeps the left ScrollView mounted while the selected
+// resource uid changes, so opening or switching details preserves list scroll.
+func workloadPanesReactive(header, list, footer func(), uidFn func() string, detail func(uid string)) {
+	ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Gap(14), style.Align(style.Stretch)).Children(func() {
+		left := ui.Column().Style(
+			style.MinWidth(0),
+			style.MinHeight(0),
+			style.Radius(12),
+			style.Overflow(style.Clip),
+			style.Background(style.Palette.Background),
+			style.BorderWidth(1),
+			style.BorderColor(pal.Divider),
+			style.Dynamic(func() style.Attr {
+				if uidFn() == "" {
+					return style.Grow(1)
+				}
+				if narrow() {
+					return style.Of(style.Width(300), style.NoShrink(true))
+				}
+				return style.Of(style.Width(390), style.NoShrink(true))
+			}),
+		)
 		left.Children(func() {
-			ui.Column(c).Shrink(0).Children(header)
-			ui.Scroll(c.Key("workload-list")).Grow(1).MinHeight(0).Children(func() {
-				ui.Column(c).Children(list)
+			ui.Column().Style(style.NoShrink(true)).Children(header)
+			ui.ScrollView().Key("workload-list").Style(style.Grow(1), style.MinHeight(0)).Children(func() {
+				ui.Column().Children(list)
 			})
 			if footer != nil {
-				ui.Column(c).Shrink(0).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(footer)
+				ui.Column().Style(style.NoShrink(true), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(footer)
 			}
 		})
-		if uid != "" {
-			ui.Column(c.Key("workload-detail-" + uid)).Transition(drawerEnter).Grow(1).MinWidth(0).MinHeight(0).Children(detail)
-		}
+		ui.DynamicOn(uidFn, func(uid string) {
+			if uid != "" && detail != nil {
+				ui.Column().Key("workload-detail-"+uid).Style(drawerEnter, style.Grow(1), style.MinWidth(0), style.MinHeight(0)).Children(func() {
+					detail(uid)
+				})
+			}
+		})
 	})
 }
 
 // clusterHeader is the page's path: context, namespaces and kind, each a
 // select; and how fresh the data is, with a button reading it again.
-func (a *App) clusterHeader(c *ui.Context, name string) {
+func (a *App) clusterHeader(name string) {
 	s := &a.cluster
-	t := c.Theme()
-	right := float32(28)
-	if bar := c.TitleBar(); bar.Right > 0 {
-		right = bar.Right + 12
-	}
-	ui.Row(c).Height(56).Shrink(0).AlignItems(ui.Center).Gap(6).Padding(0, right, 0, 20).
-		DragWindow().Children(func() {
-		a.historyNav(c)
-		breadcrumbRoot(c, "kube-root", "brand/kubernetes", "Kubernetes", locales.BackToKubernetes(), func() { a.router.Push(kubePage) })
-		pathSlash(c)
-		ctxIcon := "brand/kubernetes"
-		if k := a.kubeContext(name); k != nil {
-			ctxIcon = kubeContextIcon(*k)
-		}
-		anchor := pathButton(c, "cluster-context", ctxIcon, name, 0)
-		if anchor.Clicked() {
-			s.contextOpen = !s.contextOpen
-		}
-		styledPopover(c, anchor, &s.contextOpen, func() { a.contextPopover(c, name) })
-		pathSlash(c)
+
+	contextOpen := boundSignal(
+		func() bool { a.readKube(); return s.contextOpen },
+		func(v bool) { s.contextOpen = v; a.NotifyKube() },
+	)
+	namespaceOpen := boundSignal(
+		func() bool { a.readKube(); return s.namespaceOpen },
+		func(v bool) { s.namespaceOpen = v; a.NotifyKube() },
+	)
+
+	nsLabel := func() string {
+		a.readKube()
 		ns := a.clusterNamespaces(name)
 		if s.kind == kindAccess {
 			ns = []string{a.accessNamespace(name)}
 		}
-		label := strings.Join(ns, ", ")
 		if len(ns) == 0 {
-			label = locales.KubeClusterAllNamespaces()
+			return locales.KubeClusterAllNamespaces()
 		}
-		anchor = pathButton(c, "cluster-namespace", "lucide/folder-tree", label, 0)
-		if anchor.Clicked() {
-			s.namespaceOpen = !s.namespaceOpen
-			if s.namespaceOpen {
-				a.listNamespaces(name)
-			}
+		return strings.Join(ns, ", ")
+	}
+
+	a.liveHeader(func() {
+		breadcrumbRoot("kube-root", "brand/kubernetes", "Kubernetes", locales.BackToKubernetes(), func() { a.router.Push(kubePage) })
+		pathSlash()
+		ctxIcon := "brand/kubernetes"
+		if k := a.kubeContext(name); k != nil {
+			ctxIcon = kubeContextIcon(*k)
 		}
-		styledPopover(c, anchor, &s.namespaceOpen, func() { a.namespacePopover(c, name) })
-		ui.Box(c).Grow(1).Height(1)
-		a.freshness(c)
-		if cli, ok := cliCopy(a.cliState(), "kubectl"); ok && len(ns) == 1 && a.PickManifest != nil && a.BuildPlan != nil {
-			applyBtn := ui.Button(c.Key("cluster-apply"), "").Label(locales.KubeApplyOpen()).Tooltip(locales.KubeApplyOpen()).
-				Size(controlHeight, controlHeight).Shrink(0).Padding(0).OnClick(func() {
-				a.openProjectApply(projects.Project{}, cli.Path, name, ns[0])
+		anchor := pathButton("cluster-context", ctxIcon, name, 0)
+		anchor.OnClick(func() {
+			s.contextOpen = !s.contextOpen
+			a.NotifyKube()
+		})
+		styledPopover(anchor, contextOpen, func() { a.contextPopover(name) })
+		pathSlash()
+		nsAnchor := ui.ButtonBase().Key("cluster-namespace").
+			Style(style.Height(controlHeight), style.Padding(0, 8), style.Radius(8), style.Align(style.Center), style.Gap(7), style.Hover(style.Background(pal.Muted))).
+			Label(nsLabel).
+			OnClick(func() {
+				s.namespaceOpen = !s.namespaceOpen
+				if s.namespaceOpen {
+					a.listNamespaces(name)
+				}
+				a.NotifyKube()
+			}).
+			Children(func() {
+				iconOrLogo("lucide/folder-tree", 16, style.Palette.TextMuted)
+				ui.Text(nsLabel).Style(style.FontSize(14), style.FontWeight(600), style.SingleLine(true), style.MaxWidth(260))
+				ui.Icon(Icon("chevron-down")).Style(style.Width(12), style.Height(12), style.TextColor(pal.TextFaint))
 			})
-			iconCol := t.TextMuted
-			if applyBtn.Hovered() {
-				iconCol = t.Text
+		styledPopover(nsAnchor, namespaceOpen, func() { a.namespacePopover(name) })
+		ui.Box().Style(style.Grow(1), style.Height(1))
+		a.freshness()
+		ui.Show(func() bool {
+			a.readKube()
+			a.readSnap()
+			ns := a.clusterNamespaces(name)
+			if s.kind == kindAccess {
+				ns = []string{a.accessNamespace(name)}
 			}
-			applyBtn.Children(func() {
-				ui.Icon(c, Icon("file-text")).Size(14, 14).TextColor(iconCol)
-			})
-		}
-		headerRefreshButton(c, locales.KubeClusterRefresh(), locales.KubeClusterRefresh(), s.reading, false, func() {
+			_, ok := cliCopy(a.cliState(), "kubectl")
+			return ok && len(ns) == 1 && a.BuildPlan != nil
+		}, func() {
+			if a.SearchKubeCleanup != nil {
+				headerIconButton("cluster-cleanup", "brush-cleaning", locales.KubeCleanupOpen(), false, func() {
+					ns := a.clusterNamespaces(name)
+					if s.kind == kindAccess {
+						ns = []string{a.accessNamespace(name)}
+					}
+					if len(ns) == 1 {
+						a.openKubeCleanup(name, ns[0])
+					}
+				})
+			}
+			if a.PickManifest != nil {
+				headerIconButton("cluster-apply", "file-text", locales.KubeApplyOpen(), false, func() {
+					cli, ok := cliCopy(a.cliState(), "kubectl")
+					ns := a.clusterNamespaces(name)
+					if s.kind == kindAccess {
+						ns = []string{a.accessNamespace(name)}
+					}
+					if ok && len(ns) == 1 {
+						a.openProjectApply(projects.Project{}, cli.Path, name, ns[0])
+					}
+				})
+			}
+		})
+		headerRefreshButton("kube-cluster-refresh", locales.KubeClusterRefresh(), func() bool { a.readKube(); return s.reading }, false, func() {
 			s.refresh++
 			s.custom.catalog.invalidatePresence()
 			if s.kind == kindCustom {
 				a.loadCustomDefinitions(name)
 			}
+			a.NotifyKube()
 		})
 	})
 }
 
 // pathButton is a select of the header's path: an icon, the value and a
 // chevron.
-func pathButton(c *ui.Context, key, icon, value string, width float32) ui.Element {
-	t := c.Theme()
-	b := ui.ButtonBase(c.Key(key)).Height(controlHeight).Padding(0, 8).Radius(8).AlignItems(ui.Center).Gap(7).Label(value)
+func pathButton(key, icon, value string, width float32) ui.Element {
+	b := ui.ButtonBase().Key(key).Style(
+		style.Height(controlHeight),
+		style.Padding(0, 8),
+		style.Radius(8),
+		style.Align(style.Center),
+		style.Gap(7),
+		style.Hover(style.Background(pal.Muted)),
+	).Label(value)
 	if width > 0 {
-		b.MinWidth(0).Shrink(1)
-	}
-	if b.Hovered() {
-		b.Background(Colors(t).Muted)
+		b.Style(style.MinWidth(0), style.Shrink(1))
 	}
 	return b.Children(func() {
-		iconOrLogo(c, icon, 16, t.TextMuted)
-		label := ui.Text(c, value).FontSize(14).FontWeight(600).SingleLine().MaxWidth(260)
+		iconOrLogo(icon, 16, style.Palette.TextMuted)
+		label := ui.Text(value).Style(style.FontSize(14), style.FontWeight(600), style.SingleLine(true), style.MaxWidth(260))
 		if width > 0 {
-			tipIfTruncated(label.MaxWidth(width).MinWidth(0).Shrink(1), value)
+			tipIfTruncated(label.Style(style.MaxWidth(width), style.MinWidth(0), style.Shrink(1)), value)
 		}
-		ui.Icon(c, Icon("chevron-down")).Size(12, 12).TextColor(Colors(t).TextFaint)
+		ui.Icon(Icon("chevron-down")).Style(style.Width(12), style.Height(12), style.TextColor(pal.TextFaint))
 	})
 }
 
-func pathSlash(c *ui.Context) {
-	ui.Icon(c, Icon("chevron-right")).Size(12, 12).TextColor(Colors(c.Theme()).TextFaint).Shrink(0)
+func pathSlash() {
+	ui.Icon(Icon("chevron-right")).Style(style.Width(12), style.Height(12), style.TextColor(pal.TextFaint), style.NoShrink(true))
 }
 
 // freshness says when the data was read: as it keeps coming, how long ago
 // the last read was; after a failure, why.
-func (a *App) freshness(c *ui.Context) {
+func (a *App) freshness() {
 	s := &a.cluster
-	t := c.Theme()
-	pal := Colors(t)
-	dot, text := pal.TextFaint, locales.KubeClusterConnecting()
-	readErr := s.err
-	var taken time.Time
-	if s.kind == kindCustom && s.custom.name == "" {
-		readErr = nil
-		if catalog := s.custom.catalog; catalog != nil && catalog.result != nil {
-			taken, readErr = catalog.taken, catalog.result.Err
+	state := func() (style.Color, string) {
+		a.readKube()
+		a.readSnap()
+		a.readGeneral()
+		dot, text := pal.TextFaint, locales.KubeClusterConnecting()
+		readErr := s.err
+		var taken time.Time
+		if s.kind == kindCustom && s.custom.name == "" {
+			readErr = nil
+			if catalog := s.custom.catalog; catalog != nil && catalog.result != nil {
+				taken, readErr = catalog.taken, catalog.result.Err
+			}
+		} else if s.data != nil {
+			taken = s.data.Taken
+			if s.kind == kindAccess && s.access.tab == accessRulesTab && s.data.Access != nil {
+				readErr = s.data.Access.RulesErr
+			}
 		}
-	} else if s.data != nil {
-		taken = s.data.Taken
-		if s.kind == kindAccess && s.access.tab == accessRulesTab && s.data.Access != nil {
-			readErr = s.data.Access.RulesErr
+		switch {
+		case s.kind == kindHelm && a.Snapshot != nil && (cliFound(a.cliState(), []string{"helm"}) == 0 || errors.Is(s.err, fs.ErrNotExist)):
+			dot, text = style.Palette.Warning, locales.KubeHelmUnavailable()
+		case readErr != nil:
+			dot, text = style.Palette.Warning, a.accessWords(readErr)
+		case !taken.IsZero() || s.data != nil && s.kind != kindCustom:
+			dot, text = style.Palette.Success, liveFreshness(taken, a.WindowHidden)
 		}
+		return dot, text
 	}
-	switch {
-	case s.kind == kindHelm && a.Snapshot != nil && (cliFound(a.cliState(), []string{"helm"}) == 0 || errors.Is(s.err, fs.ErrNotExist)):
-		dot, text = t.Warning, locales.KubeHelmUnavailable()
-	case readErr != nil:
-		dot, text = t.Warning, a.accessWords(readErr)
-	case !taken.IsZero() || s.data != nil && s.kind != kindCustom:
-		dot, text = t.Success, liveFreshness(c, taken, a.WindowHidden)
-	}
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Padding(0, 4).Children(func() {
-		ui.Box(c).Size(6, 6).Radius(3).Background(dot)
-		ui.Text(c, text).FontSize(11.5).TextColor(t.TextMuted).SingleLine().MaxWidth(260)
+	ui.Row().Style(style.Gap(6), style.Align(style.Center), style.NoShrink(true), style.Padding(0, 4)).Children(func() {
+		ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(func() style.Color {
+			dot, _ := state()
+			return dot
+		}))
+		ui.Text(func() string {
+			_, text := state()
+			return text
+		}).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.MaxWidth(260))
 	})
 }
 
@@ -881,10 +1029,8 @@ func (a *App) accessWords(err error) string {
 
 // clusterError is the page when nothing could be read: why, kubectl's
 // own line, and a button to read again.
-func (a *App) clusterError(c *ui.Context, name string, err error) {
+func (a *App) clusterError(name string, err error) {
 	s := &a.cluster
-	t := c.Theme()
-	pal := Colors(t)
 	title, text := locales.KubeClusterUnknownTitle(), locales.KubeClusterUnknownText()
 	detail := err.Error()
 	if kerr, ok := errors.AsType[*kube.Error](err); ok {
@@ -916,43 +1062,47 @@ func (a *App) clusterError(c *ui.Context, name string, err error) {
 	k := a.kubeContext(name)
 	// The state is centered as the other empty states are: icon, title,
 	// words and buttons on one axis, the checks under them full width.
-	ui.Column(c).Width(520).MaxWidthPercent(100).Gap(12).Padding(56, 0, 0, 0).AlignSelf(ui.Center).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Size(48, 48).Radius(12).Background(pal.WarningSoft).Center().Children(func() {
-			ui.Icon(c, Icon(icon)).Size(22, 22).TextColor(pal.WarningText)
+	ui.Column().Style(style.Width(520), style.MaxWidth(style.Percent(100)), style.Gap(12), style.Padding(56, 0, 0, 0), style.AlignSelf(style.Center), style.Align(style.Center)).Children(func() {
+		ui.Box().Style(style.Width(48), style.Height(48), style.Radius(12), style.Background(pal.WarningSoft), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+			ui.Icon(Icon(icon)).Style(style.Width(22), style.Height(22), style.TextColor(pal.WarningText))
 		})
-		ui.Text(c, title).FontSize(19).FontWeight(600).TextAlign(ui.Center).Wrap()
-		ui.Text(c, text).FontSize(12.5).TextColor(t.TextMuted).TextAlign(ui.Center).Wrap()
-		ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Wrap().Justify(ui.Center).Children(func() {
-			ui.PrimaryButton(c.Key("cluster-retry"), "").Height(podActionHeight).Label(locales.KubeClusterRetry()).OnClick(func() { s.refresh++ }).Children(func() {
-				spinIcon(c, "refresh-cw", 14, ui.Color{}, s.reading)
-				ui.Text(c, locales.KubeClusterRetry()).FontSize(12).SingleLine()
+		ui.Text(title).Style(style.FontSize(19), style.FontWeight(600), style.TextAlign(style.Center))
+		ui.Text(text).Style(style.FontSize(12.5), style.TextColor(style.Palette.TextMuted), style.TextAlign(style.Center))
+		ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0), style.Wrap(true), style.Justify(style.Center)).Children(func() {
+			ui.PrimaryButton("").Key("cluster-retry").Style(style.Height(podActionHeight)).Label(locales.KubeClusterRetry()).OnClick(func() {
+				s.refresh++
+				a.NotifyKube()
+			}).Children(func() {
+				spinIcon("refresh-cw", 14, style.Color{}, func() bool { a.readKube(); return s.reading })
+				ui.Text(locales.KubeClusterRetry()).Style(style.FontSize(12), style.SingleLine(true))
 			})
 			if a.OpenTerminal != nil {
-				kubeActionButton(c.Key("cluster-terminal"), "terminal", locales.KubeOpenTerminal(), podActionHeight).OnClick(func() {
+				kubeActionButton("terminal", locales.KubeOpenTerminal(), podActionHeight).OnClick(func() {
 					a.OpenTerminal(func(err error) {
 						if err != nil {
 							a.planErr = locales.KubeShellLaunchFailed(err.Error())
+							a.NotifyOps()
 						}
 					})
 				})
 			}
-			kubeActionButton(c.Key("cluster-contexts"), "chevron-left", locales.KubeClusterAllContexts(), podActionHeight).OnClick(func() { a.router.Push(kubePage) })
+			kubeActionButton("chevron-left", locales.KubeClusterAllContexts(), podActionHeight).OnClick(func() { a.router.Push(kubePage) })
 		})
 		// What Hearth checked, as the access check's steps.
-		ui.Column(c).AlignSelf(ui.Stretch).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Margin(4, 0, 0, 0).Children(func() {
+		ui.Column().Style(style.AlignSelf(style.Stretch), style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider), style.Margin(4, 0, 0, 0)).Children(func() {
 			if k != nil {
-				checkStep(c, true, locales.KubeStepContext(name), tilde(k.File, a.Home))
+				checkStep(true, locales.KubeStepContext(name), tilde(k.File, a.Home))
 				if k.Auth != "" {
 					found := kerr == nil || kerr.Access.State != detect.KubeNoAuthProgram
 					label := locales.KubeStepProgramFound()
 					if !found {
 						label = locales.KubeStepProgramMissing()
 					}
-					checkStep(c, found, label, tilde(k.Auth, a.Home))
+					checkStep(found, label, tilde(k.Auth, a.Home))
 				}
 			}
 			if line := kubectlLine(detail); line != "" {
-				checkStep(c, false, locales.KubeStepAnswer(), line)
+				checkStep(false, locales.KubeStepAnswer(), line)
 			}
 		})
 	})
@@ -960,19 +1110,17 @@ func (a *App) clusterError(c *ui.Context, name string, err error) {
 
 // checkStep is a step of an access check: done or not, what it is, and
 // its detail in kubectl's words.
-func checkStep(c *ui.Context, ok bool, label, detail string) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Row(c).Gap(10).Padding(9, 12).AlignItems(ui.Start).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-		icon, color := "circle-check", t.Success
+func checkStep(ok bool, label, detail string) {
+	ui.Row().Style(style.Gap(10), style.Padding(9, 12), style.Align(style.Start), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		icon, color := "circle-check", style.Palette.Success
 		if !ok {
-			icon, color = "circle-alert", t.Warning
+			icon, color = "circle-alert", style.Palette.Warning
 		}
-		ui.Icon(c, Icon(icon)).Size(15, 15).Shrink(0).TextColor(color).Margin(1, 0, 0, 0)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, label).FontSize(12.5).FontWeight(500).Wrap()
+		ui.Icon(Icon(icon)).Style(style.Width(15), style.Height(15), style.NoShrink(true), style.TextColor(color), style.Margin(1, 0, 0, 0))
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+			ui.Text(label).Style(style.FontSize(12.5), style.FontWeight(500))
 			if detail != "" {
-				ui.Text(c, detail).Font(FontMono).FontSize(11).TextColor(t.TextMuted).Wrap().Selectable()
+				ui.Text(detail).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(style.Palette.TextMuted)).Selectable()
 			}
 		})
 	})
@@ -1001,6 +1149,7 @@ func kubectlLine(detail string) string {
 func (a *App) toggleContextSwitcher() {
 	a.cluster.contextOpen = !a.cluster.contextOpen
 	a.cluster.contextQuery = ""
+	a.NotifyKube()
 }
 
 func (a *App) isContextPinned(name string) bool {
@@ -1016,50 +1165,52 @@ func (a *App) togglePinContext(name string) {
 	if a.OnSettings != nil {
 		a.OnSettings()
 	}
+	a.NotifyKube()
 }
 
 // contextPopover chooses the context the page shows, with search, Pinned
 // contexts at top, and remaining contexts grouped by kubeconfig file.
-func (a *App) contextPopover(c *ui.Context, name string) {
-	t := c.Theme()
-	pal := Colors(t)
-	cli := a.cliState()
-	current := kubeCurrent(cli)
-	q := strings.ToLower(strings.TrimSpace(a.cluster.contextQuery))
-	matches := func(k inventory.KubeContext) bool {
-		if q == "" {
-			return true
-		}
-		return strings.Contains(strings.ToLower(k.Name+" "+k.Cluster+" "+k.Namespace), q)
-	}
-	renderContextItem := func(prefix string, k inventory.KubeContext) {
+func (a *App) contextPopover(name string) {
+	contextQuery := boundSignal(
+		func() string { a.readKube(); return a.cluster.contextQuery },
+		func(v string) { a.cluster.contextQuery = v; a.NotifyKube() },
+	)
+	renderContextItem := func(prefix string, k inventory.KubeContext, current *inventory.KubeContext) {
 		pinned := a.isContextPinned(k.Name)
-		ui.Row(c.Key(prefix + "-wrap-" + k.File + "\n" + k.Name)).AlignItems(ui.Center).Gap(4).Children(func() {
-			row := ui.ButtonBase(c.Key(prefix+"-"+k.File+"\n"+k.Name)).Grow(1).MinWidth(0).Padding(7, 10).Radius(7).AlignItems(ui.Center).Gap(10).Label(k.Name)
+		ui.Row().Key(prefix+"-wrap-"+k.File+"\n"+k.Name).Style(style.Align(style.Center), style.Gap(4)).Children(func() {
+			row := ui.ButtonBase().Key(prefix+"-"+k.File+"\n"+k.Name).Style(
+				style.Grow(1),
+				style.MinWidth(0),
+				style.Padding(7, 10),
+				style.Radius(7),
+				style.Align(style.Center),
+				style.Gap(10),
+			).Label(k.Name)
 			if k.Name == name {
-				row.Background(pal.ActiveRow)
-			} else if row.Hovered() {
-				row.Background(menuHoverBg(t))
+				row.Style(style.Background(pal.ActiveRow))
+			} else {
+				row.Style(style.Hover(style.Background(colorMenuHoverBg)))
 			}
 			row.OnClick(func() {
 				a.cluster.contextOpen = false
 				a.cluster.contextQuery = ""
+				a.NotifyKube()
 				if k.Name != name {
 					a.router.Replace(kubeClusterPath(k.Name))
 				}
 			}).Children(func() {
-				entityTile(c, kubeContextIcon(k), 28)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						clipped(c, k.Name).FontSize(13).FontWeight(500)
+				entityTile(kubeContextIcon(k), 28)
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+					ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+						clipped(k.Name).Style(style.FontSize(13), style.FontWeight(500))
 						if current != nil && current.Name == k.Name {
-							aiTag(c, locales.KubeKubectlNow(), pal.InfoSoft, pal.InfoText)
+							aiTag(locales.KubeKubectlNow(), pal.InfoSoft, pal.InfoText)
 						}
 					})
-					clipped(c, locales.KubeCluster(k.Cluster)).FontSize(10.5).TextColor(pal.TextFaint)
+					clipped(locales.KubeCluster(k.Cluster)).Style(style.FontSize(10.5), style.TextColor(pal.TextFaint))
 				})
 				if ch, ok := a.kubeChecks[k.Name]; ok {
-					a.kubeAccessTag(c, k, ch)
+					a.kubeAccessTag(k, ch)
 				}
 			})
 			starIcon := "star"
@@ -1068,93 +1219,122 @@ func (a *App) contextPopover(c *ui.Context, name string) {
 			if pinned {
 				starIcon = "star-filled"
 				starLabel = locales.KubeContextUnpin()
-				starColor = t.Warning
+				starColor = style.Palette.Warning
 			}
-			pinBtn := ui.ButtonBase(c.Key(prefix+"-pin-"+k.Name)).Size(26, 26).Radius(6).Center().
-				Label(starLabel).Tooltip(starLabel).Shrink(0).OnClick(func() { a.togglePinContext(k.Name) })
-			if pinBtn.Hovered() {
-				pinBtn.Background(pal.Muted)
-			}
+			pinBtn := ui.ButtonBase().Key(prefix+"-pin-"+k.Name).Style(
+				style.Width(26),
+				style.Height(26),
+				style.Radius(6),
+				style.Align(style.Center),
+				style.Justify(style.Center),
+				style.NoShrink(true),
+				style.Hover(style.Background(pal.Muted)),
+			).Label(starLabel).Tooltip(starLabel).OnClick(func() { a.togglePinContext(k.Name) })
 			pinBtn.Children(func() {
-				ui.Icon(c, Icon(starIcon)).Size(13, 13).TextColor(starColor)
+				ui.Icon(Icon(starIcon)).Style(style.Width(13), style.Height(13), style.TextColor(starColor))
 			})
 		})
 	}
-	ui.Column(c).Width(460).Gap(2).Padding(6).Children(func() {
-		ui.Row(c).Padding(4, 6, 6, 6).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.SearchField(c.Key("context-search"), &a.cluster.contextQuery).
-				Placeholder(locales.KubeContextSearch()).Height(30).Grow(1).AutoFocus()
-			ui.Text(c, ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyK)).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).Padding(2, 6).Radius(5).Background(pal.Muted).Shrink(0)
+	ui.Column().Style(style.Width(460), style.Gap(2), style.Padding(6)).Children(func() {
+		ui.Row().Style(style.Padding(4, 6, 6, 6), style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.SearchField(contextQuery).
+				Placeholder(locales.KubeContextSearch()).Key("context-search").
+				Style(style.Height(30), style.Grow(1)).AutoFocus()
+			ui.Text(ui.ShortcutText(ui.Cmd|ui.Shift, ui.KeyK)).Style(style.Font(FontMono), style.FontSize(10.5), style.TextColor(pal.TextFaint), style.Padding(2, 6), style.Radius(5), style.Background(pal.Muted), style.NoShrink(true))
 		})
-		var pinnedList []inventory.KubeContext
-		pinnedSet := make(map[string]bool, len(a.KubePinnedContexts))
-		for _, pn := range a.KubePinnedContexts {
-			for _, k := range cli.KubeContexts {
-				if k.Name == pn && !k.Shadowed && matches(k) {
-					pinnedList = append(pinnedList, k)
-					pinnedSet[k.Name] = true
-					break
-				}
-			}
-		}
-		ui.Scroll(c.Key("context-list-scroll")).MaxHeight(340).Children(func() {
-			ui.Column(c).Gap(2).Children(func() {
-				if len(pinnedList) > 0 {
-					ui.Text(c, strings.ToUpper(locales.KubeContextPinned())).FontSize(10.5).FontWeight(600).
-						TextColor(pal.TextFaint).Padding(4, 10, 4, 10)
-					for _, k := range pinnedList {
-						renderContextItem("pinned-context", k)
+		ui.ScrollView().Key("context-list-scroll").Style(style.MaxHeight(340)).Children(func() {
+			ui.Column().Style(style.Gap(2)).Children(func() {
+				ui.Dynamic(func() {
+					a.readKube()
+					a.readSnap()
+					a.readGeneral()
+					cli := a.cliState()
+					current := kubeCurrent(cli)
+					q := strings.ToLower(strings.TrimSpace(a.cluster.contextQuery))
+					matches := func(k inventory.KubeContext) bool {
+						if q == "" {
+							return true
+						}
+						return strings.Contains(strings.ToLower(k.Name+" "+k.Cluster+" "+k.Namespace), q)
 					}
-					ui.Box(c).Height(1).Background(pal.Line).Margin(4, 6)
-				}
-				shown := len(pinnedList)
-				for _, f := range cli.KubeFiles {
-					var ks []inventory.KubeContext
-					for _, k := range cli.KubeContexts {
-						if k.File == f.Path && !k.Shadowed && !pinnedSet[k.Name] && matches(k) {
-							ks = append(ks, k)
+					var pinnedList []inventory.KubeContext
+					pinnedSet := make(map[string]bool, len(a.KubePinnedContexts))
+					for _, pn := range a.KubePinnedContexts {
+						for _, k := range cli.KubeContexts {
+							if k.Name == pn && !k.Shadowed && matches(k) {
+								pinnedList = append(pinnedList, k)
+								pinnedSet[k.Name] = true
+								break
+							}
 						}
 					}
-					if len(ks) == 0 {
-						continue
+					if len(pinnedList) > 0 {
+						ui.Text(strings.ToUpper(locales.KubeContextPinned())).Style(style.FontSize(10.5), style.FontWeight(600), style.TextColor(pal.TextFaint), style.Padding(4, 10, 4, 10))
+						for _, k := range pinnedList {
+							renderContextItem("pinned-context", k, current)
+						}
+						ui.Box().Style(style.Height(1), style.Background(pal.Line), style.Margin(4, 6))
 					}
-					shown += len(ks)
-					ui.Text(c, tilde(f.Path, a.Home)).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).Padding(6, 10, 4, 10)
-					for _, k := range ks {
-						renderContextItem("context", k)
+					shown := len(pinnedList)
+					for _, f := range cli.KubeFiles {
+						var ks []inventory.KubeContext
+						for _, k := range cli.KubeContexts {
+							if k.File == f.Path && !k.Shadowed && !pinnedSet[k.Name] && matches(k) {
+								ks = append(ks, k)
+							}
+						}
+						if len(ks) == 0 {
+							continue
+						}
+						shown += len(ks)
+						ui.Text(tilde(f.Path, a.Home)).Style(style.Font(FontMono), style.FontSize(10.5), style.TextColor(pal.TextFaint), style.Padding(6, 10, 4, 10))
+						for _, k := range ks {
+							renderContextItem("context", k, current)
+						}
 					}
-				}
-				if shown == 0 {
-					ui.Text(c, locales.SearchNoResults(a.cluster.contextQuery)).FontSize(12).TextColor(t.TextMuted).Padding(10)
-				}
+					if shown == 0 {
+						ui.Text(locales.SearchNoResults(a.cluster.contextQuery)).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Padding(10))
+					}
+				})
 			})
 		})
-		ui.Box(c).Height(1).Background(pal.Line).Margin(4, 0)
-		note := locales.KubeClusterPickNoteNone()
-		if current != nil {
-			note = locales.KubeClusterPickNote(current.Name)
-		}
-		ui.Row(c).Gap(8).Padding(4, 10).Children(func() {
-			ui.Icon(c, Icon("info")).Size(14, 14).TextColor(pal.Info)
-			ui.Text(c, note).FontSize(11.5).TextColor(t.TextMuted).Wrap().Grow(1)
-		})
-		ui.Row(c).Gap(8).Padding(4, 10, 6, 10).AlignItems(ui.Center).Children(func() {
-			in, found := cliCopy(cli, "kubectl")
-			if found && a.BuildPlan != nil && (current == nil || current.Name != name) && a.kubeContext(name) != nil {
-				from := ""
-				if current != nil {
-					from = current.Name
+		ui.Box().Style(style.Height(1), style.Background(pal.Line), style.Margin(4, 0))
+		ui.Row().Style(style.Gap(8), style.Padding(4, 10)).Children(func() {
+			ui.Icon(Icon("info")).Style(style.Width(14), style.Height(14), style.TextColor(pal.Info))
+			ui.Text(func() string {
+				a.readSnap()
+				if current := kubeCurrent(a.cliState()); current != nil {
+					return locales.KubeClusterPickNote(current.Name)
 				}
-				ui.Button(c.Key("context-use"), locales.KubeClusterUse(name)).OnClick(func() {
+				return locales.KubeClusterPickNoteNone()
+			}).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.Grow(1))
+		})
+		ui.Row().Style(style.Gap(8), style.Padding(4, 10, 6, 10), style.Align(style.Center)).Children(func() {
+			ui.Show(func() bool {
+				a.readSnap()
+				cli := a.cliState()
+				current := kubeCurrent(cli)
+				_, found := cliCopy(cli, "kubectl")
+				return found && a.BuildPlan != nil && (current == nil || current.Name != name) && a.kubeContext(name) != nil
+			}, func() {
+				ui.Button(locales.KubeClusterUse(name)).Key("context-use").OnClick(func() {
+					cli := a.cliState()
+					in, _ := cliCopy(cli, "kubectl")
+					from := ""
+					if current := kubeCurrent(cli); current != nil {
+						from = current.Name
+					}
 					a.cluster.contextOpen = false
+					a.NotifyKube()
 					a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 						return ops.KubeContextPlan(in.Path, from, name, env, run.Exec{})
 					}, a.proposeThen(a.refreshKubeConfigAfter))
 				})
-			}
-			ui.Box(c).Grow(1)
-			ui.Button(c.Key("context-all"), locales.KubeClusterAllContexts()+" ›").OnClick(func() {
+			})
+			ui.Box().Style(style.Grow(1))
+			ui.Button(locales.KubeClusterAllContexts() + " ›").Key("context-all").OnClick(func() {
 				a.cluster.contextOpen = false
+				a.NotifyKube()
 				a.router.Push(kubePage)
 			})
 		})
@@ -1164,78 +1344,96 @@ func (a *App) contextPopover(c *ui.Context, name string) {
 // namespacePopover chooses the namespaces the page reads: all of them,
 // or some of those the cluster lists, or one typed when it lets no one
 // list them.
-func (a *App) namespacePopover(c *ui.Context, name string) {
+func (a *App) namespacePopover(name string) {
 	s := &a.cluster
-	t := c.Theme()
-	pal := Colors(t)
-	chosen := a.clusterNamespaces(name)
-	if s.kind == kindAccess {
-		chosen = []string{a.accessNamespace(name)}
-	}
-	ui.Column(c).Width(300).Gap(4).Padding(10).Children(func() {
-		if s.kind != kindAccess {
-			all := len(chosen) == 0
-			if ui.Checkbox(c.Key("ns-all"), &all, locales.KubeClusterAllNamespaces()).Changed() {
-				if all {
-					a.setNamespaces(name, []string{})
-				} else if k := a.kubeContext(name); k != nil {
-					a.setNamespaces(name, []string{namespaceOf(*k)})
-				} else {
-					a.setNamespaces(name, []string{"default"})
-				}
+	allSig := boundSignal(
+		func() bool {
+			a.readKube()
+			return len(a.clusterNamespaces(name)) == 0
+		},
+		func(all bool) {
+			if all {
+				a.setNamespaces(name, []string{})
+			} else if k := a.kubeContext(name); k != nil {
+				a.setNamespaces(name, []string{namespaceOf(*k)})
+			} else {
+				a.setNamespaces(name, []string{"default"})
 			}
-			ui.Box(c).Height(1).Background(pal.Line).Margin(4, 0)
-		}
-		names := slices.Clone(s.nsNames)
-		for _, ns := range chosen {
-			if !slices.Contains(names, ns) {
-				names = append(names, ns)
+		},
+	)
+	nsTypedSig := boundSignal(
+		func() string { a.readKube(); return s.nsTyped },
+		func(v string) { s.nsTyped = v; a.NotifyKube() },
+	)
+	ui.Column().Style(style.Width(300), style.Gap(4), style.Padding(10)).Children(func() {
+		ui.Show(func() bool { a.readKube(); return s.kind != kindAccess }, func() {
+			ui.Checkbox(allSig, locales.KubeClusterAllNamespaces()).Key("ns-all")
+			ui.Box().Style(style.Height(1), style.Background(pal.Line), style.Margin(4, 0))
+		})
+		ui.Dynamic(func() {
+			a.readKube()
+			switch {
+			case s.nsLoading:
+				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+					ui.Spinner().Style(style.Width(12), style.Height(12))
+					ui.Text(locales.KubeClusterListingNamespaces()).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted))
+				})
+			case s.nsErr != nil:
+				ui.Text(locales.KubeClusterNoNamespaces(a.accessWords(s.nsErr))).Style(style.FontSize(11.5), style.TextColor(pal.WarningText))
 			}
-		}
-		slices.Sort(names)
-		switch {
-		case s.nsLoading:
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Spinner(c).Size(12, 12)
-				ui.Text(c, locales.KubeClusterListingNamespaces()).FontSize(11.5).TextColor(t.TextMuted)
-			})
-		case s.nsErr != nil:
-			ui.Text(c, locales.KubeClusterNoNamespaces(a.accessWords(s.nsErr))).FontSize(11.5).TextColor(pal.WarningText).Wrap()
-		}
-		ui.Scroll(c).MaxHeight(280).Children(func() {
-			ui.Column(c).Gap(2).Children(func() {
-				for _, ns := range names {
-					on := slices.Contains(chosen, ns)
+		})
+		ui.ScrollView().Style(style.MaxHeight(280)).Children(func() {
+			ui.Column().Style(style.Gap(2)).Children(func() {
+				ui.Dynamic(func() {
+					a.readKube()
+					chosen := a.clusterNamespaces(name)
 					if s.kind == kindAccess {
-						ui.Button(c.Key("ns-"+ns), ns).Disabled(on).OnClick(func() {
-							a.setNamespaces(name, []string{ns})
-							s.namespaceOpen = false
+						chosen = []string{a.accessNamespace(name)}
+					}
+					names := slices.Clone(s.nsNames)
+					for _, ns := range chosen {
+						if !slices.Contains(names, ns) {
+							names = append(names, ns)
+						}
+					}
+					slices.Sort(names)
+					for _, ns := range names {
+						on := slices.Contains(chosen, ns)
+						if s.kind == kindAccess {
+							ui.Button(ns).Key("ns-" + ns).Disabled(on).OnClick(func() {
+								a.setNamespaces(name, []string{ns})
+								s.namespaceOpen = false
+								a.NotifyKube()
+							})
+							continue
+						}
+						onSig := ui.NewSignal(on)
+						ui.Checkbox(onSig, ns).Key("ns-" + ns).OnChange(func() {
+							cur := a.clusterNamespaces(name)
+							next := slices.DeleteFunc(slices.Clone(cur), func(n string) bool { return n == ns })
+							if onSig.Peek() {
+								next = append(next, ns)
+								slices.Sort(next)
+							}
+							if len(next) == 0 {
+								// None chosen is not all: keep the last one.
+								next = []string{ns}
+							}
+							a.setNamespaces(name, next)
 						})
-						continue
 					}
-					if ui.Checkbox(c.Key("ns-"+ns), &on, ns).Changed() {
-						next := slices.DeleteFunc(slices.Clone(chosen), func(n string) bool { return n == ns })
-						if on {
-							next = append(next, ns)
-							slices.Sort(next)
-						}
-						if len(next) == 0 {
-							// None chosen is not all: keep the last one.
-							next = []string{ns}
-						}
-						a.setNamespaces(name, next)
-					}
-				}
+				})
 			})
 		})
-		if s.nsErr != nil {
-			ui.TextInput(c.Key("ns-typed"), &s.nsTyped).Placeholder(locales.KubeClusterTypeNamespace()).OnSubmit(func() {
+		ui.Show(func() bool { a.readKube(); return s.nsErr != nil }, func() {
+			ui.TextInput(nsTypedSig).Placeholder(locales.KubeClusterTypeNamespace()).OnSubmit(func() {
 				if ns := strings.TrimSpace(s.nsTyped); ns != "" {
 					a.setNamespaces(name, []string{ns})
 					s.nsTyped, s.namespaceOpen = "", false
+					a.NotifyKube()
 				}
-			})
-		}
+			}).Key("ns-typed")
+		})
 	})
 }
 
@@ -1243,38 +1441,53 @@ func (a *App) namespacePopover(c *ui.Context, name string) {
 // kind chosen there that is not pinned shows after them while it is
 // chosen. Trouble counts live inside each view's filter tabs so switching
 // views never shifts chip widths.
-func (a *App) kindChips(c *ui.Context) {
+func (a *App) kindChips() {
 	s := &a.cluster
-	options := clusterKindOptions()
-	ui.Row(c).Gap(6).Wrap().Children(func() {
-		k := options[kindOverview]
-		kindChip(c, &s.kind, kindOverview, k.icon, k.label, 0, func() { s.tab = 0 })
-		pinned := a.pinnedKinds()
-		if !slices.Contains(pinned, s.kind) && s.kind != kindOverview {
-			pinned = append(pinned, s.kind)
-		}
-		for _, i := range pinned {
-			k := options[i]
-			if i == kindCustom && s.kind == kindCustom && s.custom.name != "" {
-				k.label = s.custom.label
+	kindsOpen := boundSignal(
+		func() bool { a.readKube(); return s.kindsOpen },
+		func(v bool) { s.kindsOpen = v; a.NotifyKube() },
+	)
+	ui.Row().Style(style.Gap(6), style.Wrap(true)).Children(func() {
+		ui.Dynamic(func() {
+			a.readKube()
+			a.readGeneral()
+			options := clusterKindOptions()
+			k := options[kindOverview]
+			kindChip(&s.kind, kindOverview, k.icon, k.label, 0, func() { s.tab = 0; a.NotifyKube() })
+			pinned := a.pinnedKinds()
+			if !slices.Contains(pinned, s.kind) && s.kind != kindOverview {
+				pinned = append(pinned, s.kind)
 			}
-			kindChip(c, &s.kind, i, k.icon, k.label, 0, func() { s.tab = 0 })
-		}
-		t := c.Theme()
-		pal := Colors(t)
-		b := ui.ButtonBase(c.Key("all-kinds")).Height(28).Padding(0, 11).Radius(14).AlignItems(ui.Center).Gap(6).
-			Background(t.Background).BorderWidth(1).BorderColor(pal.ControlBorder).Label(locales.KubeKindsAll()).OnClick(a.toggleClusterKinds)
-		if b.Hovered() {
-			b.Background(pal.Subtle)
-		}
-		b.Children(func() {
-			ui.Icon(c, Icon("plus")).Size(14, 14).TextColor(t.TextMuted)
-			ui.Text(c, locales.KubeKindsAll()).FontSize(12.5).TextColor(t.TextMuted)
-			if !narrow(c) {
-				ui.Text(c, ui.ShortcutText(ui.Cmd, ui.KeyJ)).FontSize(10).TextColor(pal.TextFaint)
+			for _, i := range pinned {
+				k := options[i]
+				if i == kindCustom && s.kind == kindCustom && s.custom.name != "" {
+					k.label = s.custom.label
+				}
+				kindChip(&s.kind, i, k.icon, k.label, 0, func() { s.tab = 0; a.NotifyKube() })
 			}
 		})
-		styledPopover(c, b, &s.kindsOpen, func() { a.clusterKindPicker(c) })
+		b := ui.ButtonBase().Key("all-kinds").Style(
+			style.Height(28),
+			style.Padding(0, 11),
+			style.Radius(14),
+			style.Align(style.Center),
+			style.Gap(6),
+			style.Background(style.Palette.Background),
+			style.BorderWidth(1),
+			style.BorderColor(pal.ControlBorder),
+			style.Hover(style.Background(pal.Subtle)),
+		).Label(locales.KubeKindsAll()).OnClick(func() {
+			a.toggleClusterKinds()
+			a.NotifyKube()
+		})
+		b.Children(func() {
+			ui.Icon(Icon("plus")).Style(style.Width(14), style.Height(14), style.TextColor(style.Palette.TextMuted))
+			ui.Text(locales.KubeKindsAll()).Style(style.FontSize(12.5), style.TextColor(style.Palette.TextMuted))
+			ui.Show(func() bool { return !narrow() }, func() {
+				ui.Text(ui.ShortcutText(ui.Cmd, ui.KeyJ)).Style(style.FontSize(10), style.TextColor(pal.TextFaint))
+			})
+		})
+		styledPopover(b, kindsOpen, func() { a.clusterKindPicker() })
 	})
 }
 
@@ -1332,19 +1545,17 @@ func clampDetailTab(tab *int, yamlTab int, hasYAML bool) int {
 	return *tab
 }
 
-func kindChip(c *ui.Context, kind *int, value int, icon, label string, trouble int, onChange func()) {
-	t := c.Theme()
-	pal := Colors(t)
+func kindChip(kind *int, value int, icon, label string, trouble int, onChange func()) {
 	chosen := *kind == value
-	b := ui.ButtonBase(c.Key("kind-"+label)).Height(28).Padding(0, 11).Radius(14).AlignItems(ui.Center).Gap(6).
-		Background(t.Background).BorderWidth(1).BorderColor(pal.ControlBorder).Label(label)
-	fg := t.Text
-	switch {
-	case chosen:
-		b.Background(t.Text).BorderColor(t.Text)
-		fg = t.Background
-	case b.Hovered():
-		b.Background(pal.Subtle)
+	b := ui.ButtonBase().Key("kind-"+label).Style(
+		pillTabRestStyle,
+		style.Padding(0, 11),
+		style.Gap(6),
+	).Label(label)
+	fg := style.Palette.Text
+	if chosen {
+		b.Style(pillTabActiveStyle)
+		fg = style.Palette.Background
 	}
 	b.OnClick(func() {
 		if *kind != value {
@@ -1354,10 +1565,10 @@ func kindChip(c *ui.Context, kind *int, value int, icon, label string, trouble i
 			}
 		}
 	}).Children(func() {
-		ui.Icon(c, Icon(icon)).Size(14, 14).TextColor(fg)
-		ui.Text(c, label).FontSize(12.5).FontWeight(500).TextColor(fg)
+		ui.Icon(Icon(icon)).Style(style.Width(14), style.Height(14), style.TextColor(fg))
+		ui.Text(label).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(fg))
 		if trouble > 0 {
-			ui.Text(c, strconv.Itoa(trouble)).FontSize(11).TextColor(t.Danger)
+			ui.Text(strconv.Itoa(trouble)).Style(style.FontSize(11), style.TextColor(style.Palette.Danger))
 		}
 	})
 }
@@ -1379,4 +1590,4 @@ func podTrouble(p kube.Pod) bool {
 func deploymentTrouble(d kube.Deployment) bool { return d.Ready < d.Replicas }
 
 // age says how old a resource is, as kubectl does: 40s, 5m, 2h, 12d.
-func age(c *ui.Context, t time.Time) string { return span(c.Now().Sub(t)) }
+func age(t time.Time) string { return span(windowNow().Sub(t)) }

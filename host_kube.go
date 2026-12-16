@@ -27,7 +27,7 @@ func (h *appHost) wireKube() {
 			ctx, cancel := context.WithTimeout(context.Background(), detect.KubeAccessTimeout)
 			defer cancel()
 			res := detect.CheckKubeAccess(ctx, run.Exec{}, kubectl, k, env)
-			h.win.Update(func() { done(res) })
+			h.updateKube(func() { done(res) })
 		}()
 	}
 
@@ -36,7 +36,7 @@ func (h *appHost) wireKube() {
 		t.API = api
 		ctx, cancel := context.WithCancel(context.Background())
 		go kube.Watch(ctx, run.Exec{}, env, t, func(c kube.Cluster, err error) {
-			h.win.Update(func() { got(c, err) })
+			h.updateKube(func() { got(c, err) })
 		})
 		return cancel
 	}
@@ -51,7 +51,7 @@ func (h *appHost) wireKube() {
 				clear(value)
 				return
 			}
-			h.win.Update(func() {
+			h.updateKube(func() {
 				if ctx.Err() != nil {
 					clear(value)
 					return
@@ -71,7 +71,7 @@ func (h *appHost) wireKube() {
 			if ctx.Err() != nil {
 				return
 			}
-			h.win.Update(func() {
+			h.updateKube(func() {
 				if ctx.Err() != nil {
 					return
 				}
@@ -89,14 +89,14 @@ func (h *appHost) wireKube() {
 				if ctx.Err() != nil {
 					return
 				}
-				h.win.Update(func() {
+				h.updateKube(func() {
 					if ctx.Err() == nil {
 						got(lines)
 					}
 				})
 			})
 			if ctx.Err() == nil {
-				h.win.Update(func() {
+				h.updateKube(func() {
 					if ctx.Err() == nil {
 						done(err)
 					}
@@ -112,16 +112,16 @@ func (h *appHost) wireKube() {
 		terminal := a.Terminal
 		go func() {
 			err := run.OpenTerminal(context.Background(), run.Exec{}, terminal, s.Args(), env, env.Get("PATH"), env.Get("KUBECONFIG"), closeHint)
-			h.win.Update(func() { done(err) })
+			h.updateKube(func() { done(err) })
 		}()
 	}
 
 	a.StartKubeExec = func(spec kube.ExecSpec, onData func([]byte), onExit func(error)) (kube.ExecHandle, error) {
 		env := h.scanner.Terminal()
 		return kube.StartExec(context.Background(), api, env, spec, func(chunk []byte) {
-			h.win.Update(func() { onData(chunk) })
+			h.updateKube(func() { onData(chunk) })
 		}, func(err error) {
-			h.win.Update(func() { onExit(err) })
+			h.updateKube(func() { onExit(err) })
 		})
 	}
 
@@ -132,7 +132,7 @@ func (h *appHost) wireKube() {
 		go func() {
 			defs := kube.ListCustomDefinitions(ctx, run.Exec{}, env, t)
 			if ctx.Err() == nil {
-				h.win.Update(func() { done(defs) })
+				h.updateKube(func() { done(defs) })
 			}
 		}()
 		return cancel
@@ -145,7 +145,33 @@ func (h *appHost) wireKube() {
 		go func() {
 			present := kube.ProbeCustomPresence(ctx, env, t, defs)
 			if ctx.Err() == nil {
-				h.win.Update(func() { done(present) })
+				h.updateKube(func() { done(present) })
+			}
+		}()
+		return cancel
+	}
+
+	a.SearchKubeCleanup = func(t kube.Target, namespace, query string, extraCRDs []kube.CustomDefinition, done func(kube.CleanupScan, error)) func() {
+		env := h.scanner.Terminal()
+		t.API = api
+		ctx, cancel := context.WithCancel(context.Background())
+		go func() {
+			scan, err := kube.SearchCleanup(ctx, run.Exec{}, env, t, namespace, query, extraCRDs)
+			if ctx.Err() == nil {
+				h.updateKube(func() { done(scan, err) })
+			}
+		}()
+		return cancel
+	}
+
+	a.LoadKubeRelated = func(t kube.Target, root kube.CleanupItem, done func(kube.CleanupScan, error)) func() {
+		env := h.scanner.Terminal()
+		t.API = api
+		ctx, cancel := context.WithCancel(context.Background())
+		go func() {
+			scan, err := kube.RelatedCleanup(ctx, run.Exec{}, env, t, root)
+			if ctx.Err() == nil {
+				h.updateKube(func() { done(scan, err) })
 			}
 		}()
 		return cancel
@@ -157,7 +183,7 @@ func (h *appHost) wireKube() {
 		go func() {
 			hist, err := kube.HelmHistory(ctx, run.Exec{}, env, t, "")
 			if ctx.Err() == nil {
-				h.win.Update(func() { done(hist, err) })
+				h.updateKube(func() { done(hist, err) })
 			}
 		}()
 		return cancel
@@ -169,7 +195,7 @@ func (h *appHost) wireKube() {
 		go func() {
 			text, err := kube.HelmContent(ctx, run.Exec{}, env, t, "", revision, manifest)
 			if ctx.Err() == nil {
-				h.win.Update(func() { done(text, err) })
+				h.updateKube(func() { done(text, err) })
 			}
 		}()
 		return cancel
@@ -182,7 +208,7 @@ func (h *appHost) wireKube() {
 		go func() {
 			yaml, err := kube.ReadResourceYAML(ctx, run.Exec{}, env, t, resource)
 			if ctx.Err() == nil {
-				h.win.Update(func() { done(yaml, err) })
+				h.updateKube(func() { done(yaml, err) })
 			}
 		}()
 		return cancel
@@ -191,7 +217,7 @@ func (h *appHost) wireKube() {
 	a.CheckForwardPort = func(port int, done func(int, error)) {
 		go func() {
 			suggestion, err := ops.CheckForwardPort(port)
-			h.win.Update(func() { done(suggestion, err) })
+			h.updateKube(func() { done(suggestion, err) })
 		}()
 	}
 
@@ -201,7 +227,7 @@ func (h *appHost) wireKube() {
 		h.forwardsWG.Go(func() {
 			defer cancel()
 			err := ops.RunForwardWithLogs(ctx, run.Exec{}, run.Lines, env, f, func(pod kube.ForwardPod) {
-				h.win.Update(func() {
+				h.updateKube(func() {
 					ready(pod)
 					if h.tray != nil {
 						h.tray.invalidatePopover()
@@ -209,11 +235,11 @@ func (h *appHost) wireKube() {
 				})
 			}, func(line string) {
 				if h.forwardCtx.Err() == nil {
-					h.win.Update(func() { a.AppendForwardLog(f.Local, line) })
+					h.updateKube(func() { a.AppendForwardLog(f.Local, line) })
 				}
 			})
 			if h.forwardCtx.Err() == nil {
-				h.win.Update(func() {
+				h.updateKube(func() {
 					done(err)
 					if h.tray != nil {
 						h.tray.invalidatePopover()
@@ -233,7 +259,7 @@ func (h *appHost) wireKube() {
 			if ctx.Err() != nil {
 				return
 			}
-			h.win.Update(func() {
+			h.updateKube(func() {
 				if ctx.Err() == nil {
 					done(names, err)
 				}
@@ -252,7 +278,7 @@ func (h *appHost) refreshKubeConfig() {
 	}
 	go func() {
 		ks := detect.ReadKubeConfig(env)
-		h.win.Update(func() {
+		h.updateKube(func() {
 			h.app.ApplyKubeConfig(ks)
 			if h.tray != nil {
 				h.tray.refresh()

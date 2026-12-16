@@ -1,0 +1,26 @@
+# Local API tests
+@apiVersion = v2
+
+### List paid orders
+GET {{baseUrl}}/api/{{apiVersion}}/orders
+  ?status=paid
+  &limit=20
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### Create checkout
+POST {{baseUrl}}/api/checkout
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "plan": "pro_annual",
+  "currency": "USD"
+}
+
+### Live events stream
+GET {{baseUrl}}/ai/stream
+Accept: text/event-stream
+
+### Realtime socket
+WEBSOCKET ws://127.0.0.1:3000/ws/events

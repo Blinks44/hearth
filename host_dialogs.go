@@ -33,7 +33,7 @@ func (h *appHost) wireDialogs() {
 			} else {
 				err = mygo.Shell.OpenPath(path)
 			}
-			h.win.Update(func() { done(err) })
+			h.updateUI(func() { done(err) })
 		}()
 	}
 	a.PickPath = func(title string, directory bool, done func(string, error)) {
@@ -43,7 +43,7 @@ func (h *appHost) wireDialogs() {
 			if len(paths) > 0 {
 				chosen = paths[0]
 			}
-			h.win.Update(func() { done(chosen, err) })
+			h.updateUI(func() { done(chosen, err) })
 		}()
 	}
 	a.SaveExportFile = func(defaultName, kind string, exts []string, data []byte, done func(string, error)) {
@@ -60,7 +60,7 @@ func (h *appHost) wireDialogs() {
 			if err == nil && path != "" {
 				err = os.WriteFile(path, data, 0o600)
 			}
-			h.win.Update(func() { done(path, err) })
+			h.updateUI(func() { done(path, err) })
 		}()
 	}
 	a.SaveBackupPath = func(defaultName string, exts []string, done func(string, error)) {
@@ -74,7 +74,7 @@ func (h *appHost) wireDialogs() {
 				Parent: h.win, Title: defaultName, DefaultPath: filepath.Join(dir, defaultName),
 				Filters: filters, CreateDirectories: true,
 			})
-			h.win.Update(func() { done(path, err) })
+			h.updateUI(func() { done(path, err) })
 		}()
 	}
 }
@@ -133,6 +133,12 @@ func (h *appHost) applySettingsToApp() {
 	a.MCPProfiles = cloneMCPProfiles(s.MCPProfiles)
 	a.ActiveMCPProfile = s.ActiveMCPProfile
 	a.HearthMCP = s.HearthMCP.Clone()
+	a.APIEnvironments = cloneAPIEnvironments(s.APIEnvironments)
+	a.APICollections = cloneAPICollections(s.APICollections)
+	a.APIActiveEnvID = s.APIActiveEnvID
+	a.APIProxySettings = s.APIProxySettings.Clone()
+	a.ForgeHosts = slices.Clone(s.ForgeHosts)
+	a.ServerProfiles = slices.Clone(s.ServerProfiles)
 	run.SetTimeouts(time.Duration(a.CommandTimeoutSec)*time.Second, time.Duration(a.PackageTimeoutSec)*time.Second)
 }
 
@@ -141,6 +147,28 @@ func cloneMCPProfiles(in []store.MCPProfile) []store.MCPProfile {
 		return nil
 	}
 	out := make([]store.MCPProfile, len(in))
+	for i := range in {
+		out[i] = in[i].Clone()
+	}
+	return out
+}
+
+func cloneAPIEnvironments(in []store.APIEnvironment) []store.APIEnvironment {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]store.APIEnvironment, len(in))
+	for i := range in {
+		out[i] = in[i].Sanitized()
+	}
+	return out
+}
+
+func cloneAPICollections(in []store.APICollection) []store.APICollection {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]store.APICollection, len(in))
 	for i := range in {
 		out[i] = in[i].Clone()
 	}
@@ -233,6 +261,12 @@ func (h *appHost) onSettingsChanged() {
 	s.MCPProfiles = cloneMCPProfiles(a.MCPProfiles)
 	s.ActiveMCPProfile = a.ActiveMCPProfile
 	s.HearthMCP = a.HearthMCP.Clone()
+	s.APIEnvironments = cloneAPIEnvironments(a.APIEnvironments)
+	s.APICollections = cloneAPICollections(a.APICollections)
+	s.APIActiveEnvID = a.APIActiveEnvID
+	s.APIProxySettings = a.APIProxySettings.Clone()
+	s.ForgeHosts = slices.Clone(a.ForgeHosts)
+	s.ServerProfiles = slices.Clone(a.ServerProfiles)
 
 	h.syncUIHints()
 	mygo.Theme.SetSource(mygo.ThemeSource(a.ThemeMode))

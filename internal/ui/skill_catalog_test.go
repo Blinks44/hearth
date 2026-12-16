@@ -53,15 +53,18 @@ func TestSkillCatalogPage(t *testing.T) {
 	tt.Frame()
 	hasTexts(t, tt, "Example license text")
 	a.skillCatalog.query = "no-such-skill"
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "Nothing matches")
 	a.skillCatalog.query = ""
 	a.skillCatalog.file = ""
+	a.NotifyAll()
 	tt.Frame()
 	a.Locale = "ru"
 	i18n.SetLocaleFunc(func() string { return "ru" })
 	defer i18n.SetLocaleFunc(nil)
 	tt = ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "skill-catalog-ru")
 	tt = ui.NewTester(a.View, 1000, 680)
@@ -199,6 +202,7 @@ func TestSkillCatalogCacheDefaultAgentURLAndProject(t *testing.T) {
 	}
 	// Load custom GitHub repository URL.
 	a.skillCatalog.customURL = "https://github.com/acme/custom-skills"
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click("Load"); err != nil {
 		t.Fatal(err)
@@ -275,6 +279,7 @@ func TestSkillsRemoveBrokenAndDiff(t *testing.T) {
 		t.Fatalf("unexpected broken link plan: %+v", a.op)
 	}
 	a.op = nil
+	a.NotifyAll()
 	tt.Frame()
 
 	// Select differing skill "pdf".
@@ -299,6 +304,7 @@ func TestSkillsRemoveBrokenAndDiff(t *testing.T) {
 		t.Fatalf("unexpected merge-keep plan: %+v", a.op)
 	}
 	a.op = nil
+	a.NotifyAll()
 	tt.Frame()
 
 	// Propose removing managed skill.
@@ -373,6 +379,7 @@ func TestSkillCatalogSkillsShAndDestination(t *testing.T) {
 		t.Fatalf("expected skills.sh tab active, repo=%d", a.skillCatalog.repo)
 	}
 	a.skillCatalog.skillsShQuery = "grill-me"
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click("Search"); err != nil {
 		t.Fatal(err)
@@ -394,6 +401,7 @@ func TestSkillCatalogSkillsShAndDestination(t *testing.T) {
 
 	// 3. Pasting an npx skills add command also loads and preselects the skill.
 	a.skillCatalog.customURL = "npx skills add mattpocock/skills --skill alpha"
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click("Load"); err != nil {
 		t.Fatal(err)
@@ -434,6 +442,7 @@ func TestSkillCatalogGitLabAndSavedSources(t *testing.T) {
 	tt := openAI(t, a, skillsPage)
 
 	a.skillCatalog.customURL = "https://gitlab.company.internal/team/sub/skills"
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click(locales.SkillCatalogLoad()); err != nil {
 		t.Fatal(err)

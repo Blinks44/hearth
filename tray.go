@@ -167,8 +167,19 @@ func (t *trayController) setPopoverOpen(open bool) {
 }
 
 func (t *trayController) invalidatePopover() {
-	if t.popover != nil && t.popoverOpen {
-		t.popover.Invalidate()
+	if t.app != nil {
+		t.app.NotifyTray()
+	}
+}
+
+func (t *trayController) popoverBgColor() string {
+	switch t.app.ThemeMode {
+	case "light":
+		return "#F7F5F1"
+	case "dark":
+		return "#1A1816"
+	default:
+		return "light-dark(#F7F5F1, #1A1816)"
 	}
 }
 
@@ -177,23 +188,31 @@ func (t *trayController) showPopover() {
 		return
 	}
 	pop := mygo.NewFlyout(mygo.FlyoutOptions{
-		Tray:         t.tray,
-		Placement:    mygo.PlacementBottom,
-		Gap:          6,
-		Popover:      false,
-		FitContent:   true,
-		Focusable:    true,
-		Shadow:       true,
-		CornerRadius: 14,
-		Width:        444,
-		MinWidth:     444,
-		MaxWidth:     444,
-		MaxHeight:    680,
-		Content: ui.View(func(c *ui.Context) {
-			t.app.TrayPopoverView(c, t.popoverActions())
+		Tray:            t.tray,
+		Placement:       mygo.PlacementBottom,
+		Gap:             6,
+		Popover:         true,
+		BackgroundColor: t.popoverBgColor(),
+		FitContent:      true,
+		Focusable:       true,
+		Hidden:          true,
+		Shadow:          true,
+		CornerRadius:    14,
+		Width:           444,
+		Height:          520,
+		MinWidth:        444,
+		MaxWidth:        444,
+		MaxHeight:       680,
+		Content: ui.View(func() {
+			t.app.TrayPopoverView(t.popoverActions)
 		}),
 	})
 	t.popover = pop
+	pop.OnReadyToShow(func() {
+		if t.popover == pop {
+			pop.Show()
+		}
+	})
 	pop.OnClosed(func() {
 		t.closeContextPicker()
 		if t.popover == pop {
@@ -257,13 +276,14 @@ func (t *trayController) openContextPicker(key string, anchor ui.Rect, current s
 		Gap:        0,
 		FitContent: true,
 		Focusable:  true,
+		Hidden:     true,
 		Shadow:     false,
 		Width:      w + shadowPad*2,
 		MinWidth:   w + shadowPad*2,
 		MaxWidth:   w + shadowPad*2,
 		MaxHeight:  278,
-		Content: ui.View(func(c *ui.Context) {
-			hearthui.TrayContextPickerView(c, current, items, func(choice string) {
+		Content: ui.View(func() {
+			hearthui.TrayContextPickerView(current, items, func(choice string) {
 				if t.popover != nil {
 					t.popover.Focus()
 				}
@@ -275,6 +295,11 @@ func (t *trayController) openContextPicker(key string, anchor ui.Rect, current s
 		}),
 	})
 	t.contextPicker = picker
+	picker.OnReadyToShow(func() {
+		if t.contextPicker == picker {
+			picker.Show()
+		}
+	})
 	t.contextPickerKey = key
 	picker.OnClosed(func() {
 		if t.contextPicker == picker {
@@ -558,7 +583,7 @@ func (t *trayController) showWindow() {
 		return
 	}
 	syncDockIcon(t.app.TrayEnabled, t.app.ShowInDock, true)
-	t.win.Invalidate()
+	t.app.NotifyAll()
 	t.win.Show()
 	t.win.Focus()
 }

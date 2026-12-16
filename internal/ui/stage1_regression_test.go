@@ -50,7 +50,7 @@ func TestStage1PackageManagerTimeoutAndStaleCache(t *testing.T) {
 				},
 			}
 			a.Snapshot = &inventory.Snapshot{
-				Taken: time.Now(),
+				Taken: time.Unix(1_000_000, 0),
 				Tools: []inventory.ToolState{{
 					Tool:            "packages",
 					PackageManagers: []inventory.PackageManager{mgr},
@@ -61,7 +61,8 @@ func TestStage1PackageManagerTimeoutAndStaleCache(t *testing.T) {
 			a.router.Push(packagesManagerPath(mgr.Path))
 
 			for _, sz := range [][2]int{{1280, 820}, {1000, 680}} {
-				tt := ui.NewTester(a.View, sz[0], sz[1])
+				tt := ui.NewTester(a.View, float32(sz[0]), float32(sz[1]))
+				a.NotifyAll()
 				tt.Advance(time.Second)
 
 				if tt.HasText(locales.PkgNoAttention()) {
@@ -100,6 +101,7 @@ func TestStage1PackageManagerTimeoutAndStaleCache(t *testing.T) {
 
 			// Packages list keeps showing cached rows with stale footer note.
 			a.pkg.view = pkgViewPackages
+			a.NotifyAll()
 			tt.Frame()
 			hasTexts(t, tt, "ripgrep", "jq", locales.PkgShownCached(2, 2, fetchedAt.Local().Format("15:04")))
 		})
@@ -122,7 +124,7 @@ func TestStage1ResourcesDiskPressureAndRussianLayout(t *testing.T) {
 	a := NewApp()
 	a.Home = home
 	a.Snapshot = calmSnapshot()
-	snap := sampleResourcesSnapshot(time.Now(), 5, true)
+	snap := sampleResourcesSnapshot(time.Unix(1_000_000, 0), 5, true)
 	snap.Disk = sysmon.DiskSnapshot{
 		Mount:       "/",
 		Label:       "Macintosh HD",
@@ -136,7 +138,8 @@ func TestStage1ResourcesDiskPressureAndRussianLayout(t *testing.T) {
 	a.router.Push(resourcesPage)
 
 	for _, sz := range [][2]int{{1280, 820}, {1000, 680}} {
-		tt := ui.NewTester(a.View, sz[0], sz[1])
+		tt := ui.NewTester(a.View, float32(sz[0]), float32(sz[1]))
+		a.NotifyAll()
 		tt.Advance(time.Second)
 		hasTexts(t, tt, locales.ResourcesCpuNow(), locales.ResourcesPressureNormal())
 		nowPos, ok := tt.Find(locales.ResourcesCpuNow())
@@ -162,7 +165,8 @@ func TestStage1OverviewInstallAndSidebar(t *testing.T) {
 	a.Home = home
 	a.Snapshot = calmSnapshot()
 	tt := ui.NewTester(a.View, 1280, 820)
-	a.Snapshot.Taken = tt.Now().Add(-12 * time.Minute)
+	a.Snapshot.Taken = time.Unix(1_000_000, 0).Add(-12 * time.Minute)
+	a.NotifyAll()
 	tt.Frame()
 
 	hasTexts(t, tt, "Проверено 12 мин назад", locales.InstallTitle())
@@ -174,6 +178,7 @@ func TestStage1OverviewInstallAndSidebar(t *testing.T) {
 	// Open Install page at narrow width and verify categories & rows render cleanly.
 	a.router.Push(setupPage)
 	ttNarrow := ui.NewTester(a.View, 1000, 680)
+	a.NotifyAll()
 	ttNarrow.Advance(time.Second)
 	hasTexts(t, ttNarrow, locales.InstallTitle(), locales.TabAll())
 }
@@ -201,6 +206,7 @@ func TestStage1CountersAndDetectionConsistency(t *testing.T) {
 	}
 	a.router.Push(instructionsPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if tt.HasText(strings.ToUpper(locales.InstructionsGlobal())) {
 		t.Errorf("empty GLOBAL section header should not render when no global files exist: %q", tt.Texts())
@@ -208,13 +214,14 @@ func TestStage1CountersAndDetectionConsistency(t *testing.T) {
 
 	// 2. Quotas: 0 connected providers hides pacing legend & empty Upcoming resets, shows empty-state card.
 	a.Quotas = &aiquota.Snapshot{
-		CheckedAt: time.Now(),
+		CheckedAt: time.Unix(1_000_000, 0),
 		Providers: []aiquota.ProviderQuota{
 			{Provider: aiquota.ProviderClaude, Name: "Claude Code", Installed: true, Status: aiquota.StatusSignedOut},
 			{Provider: aiquota.ProviderCodex, Name: "Codex", Installed: false, Status: aiquota.StatusNotFound},
 		},
 	}
 	a.router.Push(quotasPage)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, locales.QuotasNoConnectedTitle(), locales.QuotasStatAfterSignIn(), locales.QuotasStatOfFound(1))
 	if tt.HasText(locales.QuotasRightUpcomingTitle()) {
@@ -230,6 +237,7 @@ func TestStage1CountersAndDetectionConsistency(t *testing.T) {
 		{Name: "orphan-mcp", Agent: "claude", Transport: "stdio", Command: "npx"},
 	}
 	a.router.Push("/ai/agents")
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	texts := tt.Texts()
 	if idx := slices.Index(texts, "MCP"); idx >= 0 && idx > 0 && texts[idx-1] == "1" {
@@ -250,9 +258,11 @@ func TestStage1CountersAndDetectionConsistency(t *testing.T) {
 	}
 	a.engine.view = dockerContainers
 	a.router.Push(dockerEnginePath("colima"))
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	eng := colimaEngine()
 	a.engine.data = &eng
+	a.NotifyAll()
 	tt.Frame()
 	runningCt := docker.Container{
 		ID:    strings.Repeat("c", 64),
@@ -284,6 +294,7 @@ func TestStage1CountersAndDetectionConsistency(t *testing.T) {
 		{Dir: filepath.Join(t.TempDir(), "missing-b"), Missing: true},
 	}
 	a.router.Push(pathPage)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	pathTexts := tt.Texts()
 	idx := slices.Index(pathTexts, locales.PathTitle())

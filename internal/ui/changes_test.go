@@ -17,7 +17,7 @@ import (
 // overview links it.
 func TestChangesPage(t *testing.T) {
 	a := cleanupApp()
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	a.History = []history.Entry{
 		{Taken: now.Add(-time.Hour), Changes: []history.Change{
 			{Kind: history.Added, Area: history.Copy, Name: "bun", Manager: "script", Path: home + "/.bun/bin/bun", Root: home + "/.bun", To: "1.2.5"},
@@ -34,6 +34,7 @@ func TestChangesPage(t *testing.T) {
 	}
 	a.router.Push(overview.path)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "3 changes since the last check")
 	if err := tt.Click("3 changes since the last check"); err != nil {
@@ -79,12 +80,14 @@ func TestChangesPage(t *testing.T) {
 		t.Errorf("the status went to %q", a.router.Path())
 	}
 	a.changesTab = 3 // removed
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if tt.HasText("Bun 1.2.5 · script") || !tt.HasText("Python 3.11.11 · uv") {
 		t.Errorf("removed tab: %q", tt.Texts())
 	}
 	a.History = nil
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "No changes yet: the history fills as checks find something new, updated or gone.")
@@ -136,7 +139,7 @@ func TestCheckDateDST(t *testing.T) {
 }
 
 func TestChangesRowsClickable(t *testing.T) {
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	entries := []history.Entry{{
 		Taken: now.Add(-time.Hour),
 		Changes: []history.Change{
@@ -187,6 +190,7 @@ func TestChangesRowsClickable(t *testing.T) {
 			a.History = entries
 			a.router.Push(changesPage.path)
 			tt := ui.NewTester(a.View, 1280, 900)
+			a.NotifyAll()
 			tt.Advance(time.Second)
 			if err := tt.Click(tc.click); err != nil {
 				t.Fatalf("click %q: %v", tc.click, err)
@@ -204,7 +208,7 @@ func TestChangesRowsClickable(t *testing.T) {
 
 func TestTriesCardClickFiltersHistory(t *testing.T) {
 	a := cleanupApp()
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	a.History = []history.Entry{
 		{Taken: now.Add(-time.Hour), Changes: []history.Change{
 			{Kind: history.Added, Area: history.Copy, Name: "bun", Manager: "script", Path: home + "/.bun/bin/bun", Root: home + "/.bun", To: "1.2.5"},
@@ -216,6 +220,7 @@ func TestTriesCardClickFiltersHistory(t *testing.T) {
 	a.router.Push(changesPage.path)
 	a.changesTab = 2 // Updated tab initially so click must reset to All tab
 	tt := ui.NewTester(a.View, 1280, 900)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if err := tt.Click("Node.js 23.6.0 · brew · 200 MB"); err != nil {
 		t.Fatal(err)

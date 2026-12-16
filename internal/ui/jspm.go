@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/mod/semver"
 
@@ -28,86 +29,132 @@ func jsTool(id string) bool { return id == "corepack" || slices.Contains(jsManag
 
 // jspm shows JavaScript package managers, their local Corepack cache,
 // .npmrc registries, caches, and the managers requested by project manifests.
-func (a *App) jspm(c *ui.Context, p page) {
-	ui.Column(c).Fill().Children(func() {
-		a.header(c, p.title(), p.subtitle())
-		a.canvasScroll(c, "jspm-scroll", func() {
-			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				toolHead(c, "pnpm", "npm · pnpm · Yarn", func() {}, locales.JsManagersSubtitle(), func() {
-					for _, id := range jsManagers {
-						st, _ := a.Snapshot.Tool(id)
-						active := inventory.TerminalCopy(st.Installations)
-						value, caption := "—", locales.NotInPath()
-						dot := Colors(c.Theme()).TextFaint
-						if active >= 0 {
-							in := st.Installations[active]
-							value, caption = versionText(in.Version), sourceName(in.Source)
-							dot = c.Theme().Success
-						} else if slices.ContainsFunc(st.Installations, func(in inventory.Installation) bool {
-							return in.OnPath == 1 && in.Source.Shim && in.Source.Manager == "corepack"
-						}) {
-							// Corepack's shim with nothing cached picks the version per project.
-							value, caption = locales.JsCorepackShim(), locales.JsShimVersionCaption()
-							dot = c.Theme().Success
-						}
-						stateCard(c, dot, id, value, caption)
-					}
-				})
-				toolbar := ui.Row(c).Gap(12).AlignItems(ui.Center)
-				if narrow(c) {
-					toolbar.Wrap()
-				}
-				toolbar.Children(func() {
-					segments(c, "jspm-tabs", &a.jspmTab, []segment{
-						{locales.JsManagers(), strconv.Itoa(a.jsCount())},
-						{locales.GlobalPackages(), ""},
-						{locales.JsRegistriesCachesTab(), ""},
-						{locales.ProjectsTitle(), strconv.Itoa(a.jsProjectCount())},
-						{"PATH", ""},
-					})
-					ui.Box(c).Grow(1).Height(1)
-					if a.jspmTab == 0 {
-						ui.SearchField(c.Key("jspm-filter"), &a.jspmFilter).Bind(&a.filterField).Placeholder(locales.JsFilter()).Height(controlHeight).Width(200)
-					}
-				})
-				var side func()
-				switch a.jspmTab {
-				case 0:
-					side = func() {
-						a.jsUpdates(c)
-						a.jsCorepack(c)
-						a.jsRegistries(c)
-						a.jsCaches(c)
-						a.jsGlobals(c)
-					}
-				case 2:
-					side = func() {
-						a.jsCaches(c)
-						a.jsCorepack(c)
-					}
-				}
-				columns(c, 12, func() {
-					switch a.jspmTab {
-					case 0:
-						a.jsTable(c)
-						a.jsBunShortcut(c)
-						if a.corepackInstalled() {
-							toolNote(c, locales.JsCorepackNote())
-						}
-						a.jsProjects(c)
-					case 1:
-						a.jsGlobals(c)
-					case 2:
-						a.jsRegistries(c)
-					case 3:
-						a.jsProjects(c)
-					case 4:
+func (a *App) jspm(p page) {
+	tabSig := boundSignal(
+		func() int { a.readGeneral(); return a.jspmTab },
+		func(v int) { a.jspmTab = v; a.Notify() },
+	)
+	filterSig := boundSignal(
+		func() string { a.readGeneral(); return a.jspmFilter },
+		func(v string) { a.jspmFilter = v },
+	)
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		a.header(p.title(), p.subtitle())
+		a.canvasScroll("jspm-scroll", func() {
+			ui.Column().Style(s.Gap(18), s.Padding(22, 28, 24, 28)).Children(func() {
+				ui.Dynamic(func() {
+					a.readSnap()
+					toolHead("pnpm", "npm · pnpm · Yarn", func() {}, locales.JsManagersSubtitle(), func() {
 						for _, id := range jsManagers {
 							st, _ := a.Snapshot.Tool(id)
-							pathCard(c, id, st.Installations, inventory.TerminalCopy(st.Installations), a.Home)
+							active := inventory.TerminalCopy(st.Installations)
+							value, caption := "—", locales.NotInPath()
+							dot := pal.TextFaint
+							if active >= 0 {
+								in := st.Installations[active]
+								value, caption = versionText(in.Version), sourceName(in.Source)
+								dot = s.Palette.Success
+							} else if slices.ContainsFunc(st.Installations, func(in inventory.Installation) bool {
+								return in.OnPath == 1 && in.Source.Shim && in.Source.Manager == "corepack"
+							}) {
+								// Corepack's shim with nothing cached picks the version per project.
+								value, caption = locales.JsCorepackShim(), locales.JsShimVersionCaption()
+								dot = s.Palette.Success
+							}
+							stateCard(dot, id, value, caption)
+						}
+					})
+				})
+				ui.Row().Style(s.Gap(12), s.Align(s.Center), s.Wrap(narrowReader())).Children(func() {
+					toolSegments("jspm-tabs", tabSig, []toolSegment{
+						{
+							label: locales.JsManagers(),
+							count: func() string {
+								a.readSnap()
+								return strconv.Itoa(a.jsCount())
+							},
+						},
+						{label: locales.GlobalPackages()},
+						{label: locales.JsRegistriesCachesTab()},
+						{
+							label: locales.ProjectsTitle(),
+							count: func() string {
+								a.readSnap()
+								return strconv.Itoa(a.jsProjectCount())
+							},
+						},
+						{label: "PATH"},
+					})
+					ui.Box().Style(s.Grow(1), s.Height(1))
+					ui.Show(func() bool { return tabSig.Get() == 0 }, func() {
+						ui.SearchField(filterSig).
+							Placeholder(locales.JsFilter()).
+							Key("jspm-filter").
+							Ref(&a.filterField).
+							Style(s.Height(controlHeight), s.Width(200))
+					})
+				})
+				ui.DynamicOn(tabSig.Get, func(tab int) {
+					var side func()
+					switch tab {
+					case 0:
+						side = func() {
+							ui.Dynamic(func() {
+								a.readSnap()
+								a.jsUpdates()
+								a.jsCorepack()
+								a.jsRegistries()
+								a.jsCaches()
+								a.jsGlobals()
+							})
+						}
+					case 2:
+						side = func() {
+							ui.Dynamic(func() {
+								a.readSnap()
+								a.jsCaches()
+								a.jsCorepack()
+							})
 						}
 					}
-				}, side)
+					columns(12, func() {
+						switch tab {
+						case 0:
+							a.jsTable(filterSig)
+							ui.Dynamic(func() {
+								a.readSnap()
+								a.jsBunShortcut()
+								if a.corepackInstalled() {
+									toolNote(locales.JsCorepackNote())
+								}
+								a.jsProjects()
+							})
+						case 1:
+							ui.Dynamic(func() {
+								a.readSnap()
+								a.jsGlobals()
+							})
+						case 2:
+							ui.Dynamic(func() {
+								a.readSnap()
+								a.jsRegistries()
+							})
+						case 3:
+							ui.Dynamic(func() {
+								a.readSnap()
+								a.jsProjects()
+							})
+						case 4:
+							ui.Dynamic(func() {
+								a.readSnap()
+								for _, id := range jsManagers {
+									st, _ := a.Snapshot.Tool(id)
+									pathCard(id, st.Installations, inventory.TerminalCopy(st.Installations), a.Home)
+								}
+							})
+						}
+					}, side)
+				})
 			})
 		})
 	})
@@ -159,196 +206,198 @@ type jsProjectRef struct {
 	name, dir string
 }
 
-func (a *App) jsTable(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
-	// The projects each copy runs in, as the terminal there picks it.
-	usedBy := map[string][]jsProjectRef{}
-	for _, p := range a.Projects {
-		for _, st := range projects.Resolve(p, a.Snapshot, a.nodeLines()) {
-			if st.Terminal != nil && slices.Contains(jsManagers, st.Tool) {
-				key := st.Tool + "\x00" + st.Terminal.Path
-				if !slices.ContainsFunc(usedBy[key], func(r jsProjectRef) bool { return r.dir == p.Dir }) {
-					usedBy[key] = append(usedBy[key], jsProjectRef{name: filepath.Base(p.Dir), dir: p.Dir})
-				}
-			}
-		}
-	}
-	listCard(c, locales.JsManagers(), "", func() {
-		ui.Row(c).Gap(12).Padding(8, 16).Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.JsColumnManager()).Width(172).Shrink(0).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
-			ui.Text(c, locales.ColumnSource()).Width(100).Shrink(0).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
-			ui.Text(c, locales.ColumnPath()).Grow(1).MinWidth(0).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+func (a *App) jsTable(filterSig *ui.Signal[string]) {
+	ui.Column().Style(islandChromeStyle).Children(func() {
+		ui.Row().Style(s.Gap(12), s.Padding(9, 16), s.Align(s.Center)).Children(func() {
+			ui.Text(locales.JsColumnManager()).Style(s.Width(172), s.NoShrink(true), s.FontSize(11.5), s.FontWeight(600), s.TextColor(pal.TextFaint), s.SingleLine(true))
+			ui.Text(locales.ColumnSource()).Style(s.Width(100), s.NoShrink(true), s.FontSize(11.5), s.FontWeight(600), s.TextColor(pal.TextFaint), s.SingleLine(true))
+			ui.Text(locales.ColumnPath()).Style(s.Grow(1), s.MinWidth(0), s.FontSize(11.5), s.FontWeight(600), s.TextColor(pal.TextFaint), s.SingleLine(true))
 		})
-		count := 0
-		total := 0
-		for _, id := range jsManagers {
-			st, checked := a.Snapshot.Tool(id)
-			if st.Err != "" {
-				cardNote(c, locales.ToolCheckFailed(id, st.Err))
-				continue
-			}
-			if !checked {
-				cardNote(c, id+" · "+locales.NotChecked())
-				continue
-			}
-			active := inventory.TerminalCopy(st.Installations)
-			for i, in := range st.Installations {
-				if in.Source.Shim && in.Source.Manager != "corepack" {
-					continue
-				}
-				total++
-				text := id + " " + versionText(in.Version)
-				if in.Source.Shim {
-					text = id
-				}
-				if q := strings.ToLower(strings.TrimSpace(a.jspmFilter)); q != "" && !strings.Contains(strings.ToLower(text+" "+in.Path+" "+in.Source.Manager), q) {
-					continue
-				}
-				count++
-				isActive := i == active || (active < 0 && in.OnPath == 1 && in.Source.Shim && in.Source.Manager == "corepack")
-				copyKey := id + "\x00" + in.Path
-				row := ui.Row(c.Key("js-row:"+copyKey+":"+strconv.Itoa(i))).Gap(12).Padding(12, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center)
-				if isActive {
-					row.Background(pal.ActiveRow)
-				}
-				row.Children(func() {
-					entityTile(c, "brand/"+id, 28)
-					ui.Column(c).Width(132).Shrink(0).Gap(3).Children(func() {
-						ui.Text(c, text).Font(FontMono).FontSize(12).SingleLine()
-						if in.Source.Shim {
-							ui.Text(c, locales.JsCorepackShim()).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+		ui.Dynamic(func() {
+			a.readSnap()
+			q := strings.ToLower(strings.TrimSpace(filterSig.Get()))
+			// The projects each copy runs in, as the terminal there picks it.
+			usedBy := map[string][]jsProjectRef{}
+			for _, p := range a.Projects {
+				for _, st := range projects.Resolve(p, a.Snapshot, a.nodeLines()) {
+					if st.Terminal != nil && slices.Contains(jsManagers, st.Tool) {
+						key := st.Tool + "\x00" + st.Terminal.Path
+						if !slices.ContainsFunc(usedBy[key], func(r jsProjectRef) bool { return r.dir == p.Dir }) {
+							usedBy[key] = append(usedBy[key], jsProjectRef{name: filepath.Base(p.Dir), dir: p.Dir})
 						}
-					})
-					ui.Row(c).Width(100).Shrink(0).Children(func() { sourceBadge(c, in.Source) })
-					ui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-						clipped(c, tilde(in.Path, a.Home)).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted)
-						ui.Row(c).Gap(5).Wrap().AlignItems(ui.Center).Children(func() {
-							if in.Default {
-								chip(c, pal.TextFaint, pal.Muted, pal.MonoText, locales.ChipDefault())
+					}
+				}
+			}
+			count := 0
+			total := 0
+			for _, id := range jsManagers {
+				st, checked := a.Snapshot.Tool(id)
+				if st.Err != "" {
+					cardNote(locales.ToolCheckFailed(id, st.Err))
+					continue
+				}
+				if !checked {
+					cardNote(id + " · " + locales.NotChecked())
+					continue
+				}
+				active := inventory.TerminalCopy(st.Installations)
+				for i, in := range st.Installations {
+					if in.Source.Shim && in.Source.Manager != "corepack" {
+						continue
+					}
+					total++
+					text := id + " " + versionText(in.Version)
+					if in.Source.Shim {
+						text = id
+					}
+					if q != "" && !strings.Contains(strings.ToLower(text+" "+in.Path+" "+in.Source.Manager), q) {
+						continue
+					}
+					count++
+					isActive := i == active || (active < 0 && in.OnPath == 1 && in.Source.Shim && in.Source.Manager == "corepack")
+					copyKey := id + "\x00" + in.Path
+					row := ui.Row().Key("js-row:"+copyKey+":"+strconv.Itoa(i)).Style(s.Gap(12), s.Padding(12, 16), s.BorderColor(pal.Line), s.Align(s.Center), s.BorderWidth(1, 0, 0, 0))
+					row.Children(func() {
+						entityTile("brand/"+id, 28)
+						ui.Column().Style(s.Width(132), s.NoShrink(true), s.Gap(3)).Children(func() {
+							ui.Text(text).Style(s.Font(FontMono), s.FontSize(12), s.SingleLine(true))
+							if in.Source.Shim {
+								ui.Text(locales.JsCorepackShim()).Style(s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
 							}
-							switch {
-							case isActive || (in.Source.Shim && in.OnPath == 1):
-								chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipInPath())
-							case in.OnPath > 0 && !in.Source.Shim && !inventory.NeededBySystem(in):
-								chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ChipDuplicate())
-							}
-							if inventory.NeededBySystem(in) {
-								chip(c, pal.TextFaint, pal.Muted, pal.MonoText, locales.ChipSystem())
-							}
-							refs := usedBy[copyKey]
-							visibleRefs := refs
-							if len(visibleRefs) > 2 {
-								visibleRefs = visibleRefs[:2]
-							}
-							for _, ref := range visibleRefs {
-								dir := ref.dir
-								pb := ui.ButtonBase(c.Key("js-used:"+dir)).Row().Gap(5).Padding(2, 8).Radius(10).AlignItems(ui.Center).
-									Background(pal.AccentSoft).Label(ref.name).Tooltip(tilde(dir, a.Home)).OnClick(func() {
-									a.router.Push(projectPath(dir))
-								})
-								if pb.Hovered() {
-									pb.Background(Accent.Alpha(0.22))
+						})
+						ui.Row().Style(s.Width(100), s.NoShrink(true)).Children(func() { sourceBadge(in.Source) })
+						ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(5)).Children(func() {
+							clipped(tilde(in.Path, a.Home)).Style(s.Font(FontMono), s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
+							ui.Row().Style(s.Gap(5), s.Wrap(true), s.Align(s.Center)).Children(func() {
+								if in.Default {
+									chip(pal.TextFaint, pal.Muted, pal.MonoText, locales.ChipDefault())
 								}
-								pb.Children(func() {
-									ui.Box(c).Size(6, 6).Radius(3).Background(t.Accent)
-									ui.Text(c, ref.name).FontSize(11).TextColor(pal.AccentInk).SingleLine()
-								})
-							}
-							if extra := len(refs) - len(visibleRefs); extra > 0 {
-								moreLabel := "+" + strconv.Itoa(extra)
-								open := a.jspmUsedByOpen == copyKey
-								more := ui.ButtonBase(c.Key("js-used-more:"+copyKey)).Row().Gap(4).Padding(2, 8).Radius(10).AlignItems(ui.Center).
-									Label(locales.ProjectsCountLabel(len(refs))).Tooltip(locales.ProjectsCountLabel(len(refs))).OnClick(func() {
-									if a.jspmUsedByOpen == copyKey {
-										a.jspmUsedByOpen = ""
-									} else {
-										a.jspmUsedByOpen = copyKey
-									}
-								})
-								bg, ink := pal.Muted, t.TextMuted
-								if open || more.Hovered() {
-									bg, ink = pal.AccentSoft, pal.AccentInk
+								switch {
+								case isActive || (in.Source.Shim && in.OnPath == 1):
+									chip(s.Palette.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipInPath())
+								case in.OnPath > 0 && !in.Source.Shim && !inventory.NeededBySystem(in):
+									chip(s.Palette.Warning, pal.WarningSoft, pal.WarningText, locales.ChipDuplicate())
 								}
-								more.Background(bg).Children(func() {
-									ui.Text(c, moreLabel).Font(FontMono).FontSize(11).FontWeight(500).TextColor(ink).SingleLine()
-								})
-								if open {
-									popOpen := true
-									styledPopover(c.Key("js-used-popover:"+copyKey), more, &popOpen, func() {
-										ui.Column(c).Gap(2).MinWidth(200).MaxWidth(320).Children(func() {
-											ui.Text(c, locales.ProjectsCountLabel(len(refs))).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Padding(4, 8)
+								if inventory.NeededBySystem(in) {
+									chip(pal.TextFaint, pal.Muted, pal.MonoText, locales.ChipSystem())
+								}
+								refs := usedBy[copyKey]
+								visibleRefs := refs
+								if len(visibleRefs) > 2 {
+									visibleRefs = visibleRefs[:2]
+								}
+								for _, ref := range visibleRefs {
+									dir := ref.dir
+									pb := ui.ButtonBase().Key("js-used:"+dir).Style(
+										s.Direction(s.Horizontal), s.Gap(5), s.Padding(2, 8), s.Radius(10), s.Align(s.Center),
+										s.Background(pal.AccentSoft),
+										s.Hover(s.Background(Accent.Alpha(0.22))),
+										colorFade,
+									).Label(ref.name).Tooltip(tilde(dir, a.Home)).OnClick(func() {
+										a.router.Push(projectPath(dir))
+									})
+									pb.Children(func() {
+										ui.Box().Style(s.Width(6), s.Height(6), s.Radius(3), s.Background(s.Palette.Accent))
+										ui.Text(ref.name).Style(s.FontSize(11), s.TextColor(pal.AccentInk), s.SingleLine(true))
+									})
+								}
+								if extra := len(refs) - len(visibleRefs); extra > 0 {
+									moreLabel := "+" + strconv.Itoa(extra)
+									ck := copyKey
+									popOpen := boundSignal(
+										func() bool { a.readGeneral(); return a.jspmUsedByOpen == ck },
+										func(v bool) {
+											if v {
+												a.jspmUsedByOpen = ck
+											} else if a.jspmUsedByOpen == ck {
+												a.jspmUsedByOpen = ""
+											}
+											a.Notify()
+										},
+									)
+									more := ui.ButtonBase().Key("js-used-more:"+ck).Style(
+										s.Direction(s.Horizontal), s.Gap(4), s.Padding(2, 8), s.Radius(10), s.Align(s.Center),
+										s.Background(pal.Muted),
+										s.TextColor(s.Palette.TextMuted),
+										s.Hover(s.Background(pal.AccentSoft), s.TextColor(pal.AccentInk)),
+										s.When(popOpen.Get, s.Background(pal.AccentSoft), s.TextColor(pal.AccentInk)),
+										colorFade,
+									).Label(locales.ProjectsCountLabel(len(refs))).Tooltip(locales.ProjectsCountLabel(len(refs))).OnClick(func() {
+										popOpen.Set(!popOpen.Peek())
+									})
+									more.Children(func() {
+										ui.Text(moreLabel).Style(s.Font(FontMono), s.FontSize(11), s.FontWeight(500), s.SingleLine(true))
+									})
+									styledPopover(more, popOpen, func() {
+										ui.Column().Style(s.Gap(2), s.MinWidth(200), s.MaxWidth(320)).Children(func() {
+											ui.Text(locales.ProjectsCountLabel(len(refs))).Style(s.FontSize(11), s.FontWeight(600), s.TextColor(pal.TextFaint), s.Padding(4, 8))
 											for _, ref := range refs {
 												dir := ref.dir
-												item := ui.ButtonBase(c.Key("js-used-item:"+dir)).FillWidth().Radius(6).Padding(6, 8).AlignItems(ui.Center).Gap(8).
-													Label(ref.name).Tooltip(tilde(dir, a.Home)).OnClick(func() {
-													a.jspmUsedByOpen = ""
+												item := ui.ButtonBase().Key("js-used-item:"+dir).Style(
+													s.Width(s.Fill), s.Radius(7), s.Padding(6, 10), s.Align(s.Center), s.Gap(8),
+													s.Hover(s.Background(colorMenuHoverBg)),
+													colorFade,
+												).Label(ref.name).Tooltip(tilde(dir, a.Home)).OnClick(func() {
+													popOpen.Set(false)
 													a.router.Push(projectPath(dir))
 												})
-												if item.Hovered() {
-													item.Background(pal.Muted)
-												}
 												item.Children(func() {
-													ui.Icon(c, Icon("folder-git-2")).Size(13, 13).TextColor(pal.TextFaint).Shrink(0)
-													ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-														clipped(c, ref.name).FontSize(12).FontWeight(500).TextColor(t.Text)
-														clipped(c, tilde(dir, a.Home)).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
+													ui.Icon(Icon("folder-git-2")).Style(s.Width(13), s.Height(13), s.TextColor(pal.TextFaint), s.NoShrink(true))
+													ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+														clipped(ref.name).Style(s.FontSize(12), s.FontWeight(500), s.TextColor(s.Palette.Text))
+														clipped(tilde(dir, a.Home)).Style(s.Font(FontMono), s.FontSize(10.5), s.TextColor(pal.TextFaint))
 													})
-													ui.Icon(c, Icon("chevron-right")).Size(12, 12).TextColor(pal.TextFaint).Shrink(0)
+													ui.Icon(Icon("chevron-right")).Style(s.Width(12), s.Height(12), s.TextColor(pal.TextFaint), s.NoShrink(true))
 												})
 											}
 										})
 									})
-									if !popOpen {
-										a.jspmUsedByOpen = ""
-									}
 								}
-							}
+							})
 						})
+						a.rowActions(in)
 					})
-					a.rowActions(c, in)
-				})
+				}
 			}
-		}
-		if count == 0 {
-			if total > 0 && strings.TrimSpace(a.jspmFilter) != "" {
-				cardNote(c, locales.JsNoMatches())
-			} else {
-				cardNote(c, locales.JsNoManagers())
-				ui.Row(c).Padding(0, 14, 12, 14).Children(func() { a.installPrimary(c, "node") })
+			if count == 0 {
+				if total > 0 && q != "" {
+					cardNote(locales.JsNoMatches())
+				} else {
+					cardNote(locales.JsNoManagers())
+					ui.Row().Style(s.Padding(0, 14, 12, 14)).Children(func() { a.installPrimary("node") })
+				}
 			}
-		}
-		for _, id := range []string{"pnpm", "yarn"} {
-			if a.canInstallTool(id) {
-				listRowWithTile(c.Key("missing:"+id), "brand/"+id, locales.ToolNotInstalled(setupTitle(id)), false, "", func() { a.installToolIconButton(c, id) })
+			for _, id := range []string{"pnpm", "yarn"} {
+				if a.canInstallTool(id) {
+					listRowWithTile("brand/"+id, locales.ToolNotInstalled(setupTitle(id)), false, "", func() { a.installToolIconButton(id) })
+				}
 			}
-		}
+		})
 	})
 }
 
-func (a *App) jsBunShortcut(c *ui.Context) {
+func (a *App) jsBunShortcut() {
 	st, ok := a.Snapshot.Tool("bun")
 	if !ok || len(st.Installations) == 0 {
 		return
 	}
-	pal := Colors(c.Theme())
 	label := locales.JsBunShortcut()
 	if i := inventory.TerminalCopy(st.Installations); i >= 0 && st.Installations[i].Version != "" {
 		label = "Bun " + versionText(st.Installations[i].Version)
 	}
-	ui.Row(c.Key("js-bun-shortcut")).Gap(12).Padding(10, 14).Radius(12).BorderWidth(1).BorderColor(pal.Divider).Background(c.Theme().Surface).AlignItems(ui.Center).Children(func() {
-		entityTile(c, "brand/bun", 28)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, label).FontSize(12.5).FontWeight(500).SingleLine()
-			ui.Text(c, locales.JsBunShortcutCaption()).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+	ui.Row().Key("js-bun-shortcut").Style(s.Gap(12), s.Padding(10, 14), s.Radius(12), s.BorderWidth(1), s.BorderColor(pal.Divider), s.Background(s.Palette.Surface), s.Align(s.Center)).Children(func() {
+		entityTile("brand/bun", 28)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			ui.Text(label).Style(s.FontSize(12.5), s.FontWeight(500), s.SingleLine(true))
+			ui.Text(locales.JsBunShortcutCaption()).Style(s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
 		})
-		ui.Button(c.Key("js-open-bun"), locales.JsBunOpen()+" →").Height(rowControlHeight).Shrink(0).OnClick(func() {
+		ui.Button(locales.JsBunOpen()+" →").Key("js-open-bun").Style(s.Height(rowControlHeight), s.NoShrink(true)).OnClick(func() {
 			a.router.Push("/tools/bun")
 		})
 	})
 }
 
-func (a *App) jsCorepack(c *ui.Context) {
+func (a *App) jsCorepack() {
 	st, _ := a.Snapshot.Tool("corepack")
 	aside := "—"
 	corepackBin := ""
@@ -359,9 +408,9 @@ func (a *App) jsCorepack(c *ui.Context) {
 		aside = versionText(st.Installations[0].Version)
 		corepackBin = st.Installations[0].Path
 	}
-	listCard(c, "Corepack", aside, func() {
+	listCard("Corepack", aside, func() {
 		if !a.corepackInstalled() {
-			cardNote(c, locales.JsCorepackNotInstalled())
+			cardNote(locales.JsCorepackNotInstalled())
 			return
 		}
 		enabled := a.corepackShims()
@@ -369,29 +418,35 @@ func (a *App) jsCorepack(c *ui.Context) {
 		if enabled {
 			text = locales.JsCorepackEnabled()
 		}
-		listRow(c, locales.JsCorepackToggle(), false, text, func() {
+		listRow(locales.JsCorepackToggle(), false, text, func() {
 			if corepackBin == "" {
 				return
 			}
-			on := enabled
 			label := locales.JsCorepackEnableTitle()
 			if enabled {
 				label = locales.JsCorepackDisableTitle()
 			}
-			toggle(c, "corepack-toggle", &on).Label(label).Tooltip(label).Disabled(a.op.running()).OnChange(func() {
-				if plan, err := ops.CorepackPlan(on, corepackBin, a.detect("pnpm")); err == nil {
+			toggleAction("corepack-toggle", func() bool {
+				a.readSnap()
+				return a.corepackShims()
+			}, func(next bool) {
+				if plan, err := ops.CorepackPlan(next, corepackBin, a.detect("pnpm")); err == nil {
 					a.Propose(plan)
 				} else {
 					a.planErr = err.Error()
+					a.NotifyOps()
+					a.Notify()
 				}
+			}).Label(label).Tooltip(label).Disabled(func() bool {
+				a.readOps()
+				return a.op.running()
 			})
 		})
-		cardNote(c, locales.JsCorepackReadOnly())
+		cardNote(locales.JsCorepackReadOnly())
 	})
 }
 
-func (a *App) jsRegistries(c *ui.Context) {
-	pal := Colors(c.Theme())
+func (a *App) jsRegistries() {
 	type entry struct {
 		source string
 		reg    inventory.NpmRegistry
@@ -407,8 +462,8 @@ func (a *App) jsRegistries(c *ui.Context) {
 			entries = append(entries, entry{source: filepath.Base(p.Dir), reg: r})
 		}
 	}
-	listCard(c, locales.JsRegistries(), locales.JsRegistriesAside(), func() {
-		for i, item := range entries {
+	listCard(locales.JsRegistries(), locales.JsRegistriesAside(), func() {
+		for _, item := range entries {
 			e := item
 			title := e.reg.Scope
 			mono := true
@@ -420,28 +475,27 @@ func (a *App) jsRegistries(c *ui.Context) {
 			if e.source != "" {
 				caption = e.source + " · " + caption
 			}
-			listRow(c.Key("npmrc:"+strconv.Itoa(i)+":"+e.source+":"+e.reg.Scope), title, mono, caption, func() {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+			listRow(title, mono, caption, func() {
+				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 					if e.reg.HasAuth {
-						aiTag(c, locales.JsRegistryAuth(), pal.InfoSoft, pal.InfoText).Shrink(0)
+						aiTag(locales.JsRegistryAuth(), pal.InfoSoft, pal.InfoText).Style(s.NoShrink(true))
 					}
 					if e.reg.File != "" && a.canOpenFile() {
-						iconButton(c.Key("open-npmrc:"+strconv.Itoa(i)), "external-link", locales.OpenFile(tilde(e.reg.File, a.Home))).
-							OnClick(func() { a.openFile(c, e.reg.File) })
+						iconButton("external-link", locales.OpenFile(tilde(e.reg.File, a.Home))).
+							OnClick(func() { a.openFile(e.reg.File) })
 					}
 				})
 			})
 		}
 		if len(entries) == 0 {
-			cardNote(c, locales.JsNoRegistries())
+			cardNote(locales.JsNoRegistries())
 		}
 	})
 }
 
-func (a *App) jsCaches(c *ui.Context) {
-	pal := Colors(c.Theme())
+func (a *App) jsCaches() {
 	candsByID := map[string]cleanup.Candidate{}
-	for _, cand := range a.candidates(c) {
+	for _, cand := range a.candidates() {
 		if cand.Kind == cleanup.Cache && slices.Contains(jsCacheIDs, cand.ID) {
 			candsByID[cand.ID] = cand
 		}
@@ -477,9 +531,9 @@ func (a *App) jsCaches(c *ui.Context) {
 			}
 		}
 	}
-	listCard(c, locales.JsCaches(), "", func() {
+	listCard(locales.JsCaches(), "", func() {
 		if a.Sizes == nil {
-			cardNote(c, locales.MobileCounting())
+			cardNote(locales.MobileCounting())
 			return
 		}
 		for _, r := range rows {
@@ -488,13 +542,13 @@ func (a *App) jsCaches(c *ui.Context) {
 			if row.known {
 				sizeText = formatBytes(row.bytes)
 			}
-			listRow(c.Key("js-cache:"+row.id), cacheName(row.id), false, tilde(row.path, a.Home), func() {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, sizeText).Font(FontMono).FontSize(12).TextColor(pal.MonoText).SingleLine()
+			listRow(cacheName(row.id), false, tilde(row.path, a.Home), func() {
+				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					ui.Text(sizeText).Style(s.Font(FontMono), s.FontSize(12), s.TextColor(pal.MonoText), s.SingleLine(true))
 					if row.cand != nil && a.BuildPlan != nil && ops.Cleans(*row.cand, a.Snapshot) {
 						cand := *row.cand
 						title := a.candidateTitle(cand)
-						iconButton(c.Key("clean-js-cache:"+row.id), "trash-2", locales.MobileCleanEllipsis()).OnClick(func() {
+						iconButton("trash-2", locales.MobileCleanEllipsis()).OnClick(func() {
 							snap, target := a.Snapshot, a.dockerTarget()
 							a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 								return ops.CleanupPlan([]cleanup.Candidate{cand}, []string{title}, snap, env, target, nil)
@@ -502,13 +556,13 @@ func (a *App) jsCaches(c *ui.Context) {
 						})
 					}
 					if row.path != "" {
-						a.pathActions(c, "js-cache:"+row.id, row.path)
+						a.pathActions("js-cache:"+row.id, row.path)
 					}
 				})
 			})
 		}
 		if len(rows) == 0 {
-			cardNote(c, locales.JsCachesEmpty())
+			cardNote(locales.JsCachesEmpty())
 		}
 	})
 }
@@ -533,7 +587,7 @@ func (a *App) corepackInstalled() bool {
 	return len(st.Installations) > 0 || a.corepackShims()
 }
 
-func (a *App) jsGlobals(c *ui.Context) {
+func (a *App) jsGlobals() {
 	st, _ := a.Snapshot.Tool("npm")
 	var pkgs []inventory.Package
 	empty := locales.JsNpmMissing()
@@ -545,7 +599,7 @@ func (a *App) jsGlobals(c *ui.Context) {
 		}
 		pkgs, empty = userPackages(st.Installations[i].Packages, version), locales.NoGlobalPackages()
 	}
-	a.managedGlobalsCard(c, "npm", locales.GlobalPackages(), empty, pkgs, "npm -g")
+	a.managedGlobalsCard("npm", locales.GlobalPackages(), empty, pkgs, "npm -g")
 
 	for _, mgr := range []struct{ id, aside string }{{"pnpm", "pnpm -g"}, {"yarn", "yarn global"}} {
 		mst, _ := a.Snapshot.Tool(mgr.id)
@@ -561,15 +615,13 @@ func (a *App) jsGlobals(c *ui.Context) {
 			}
 		}
 		if len(mst.Installations) > 0 || len(mpkgs) > 0 {
-			a.managedGlobalsCard(c, mgr.id, locales.GlobalPackages(), locales.NoGlobalPackages(), mpkgs, mgr.aside)
+			a.managedGlobalsCard(mgr.id, locales.GlobalPackages(), locales.NoGlobalPackages(), mpkgs, mgr.aside)
 		}
 	}
 }
 
-func (a *App) jsProjects(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
-	listCard(c, locales.JsProjectManagers(), "packageManager · lockfile", func() {
+func (a *App) jsProjects() {
+	listCard(locales.JsProjectManagers(), "packageManager · lockfile", func() {
 		count := 0
 		for _, p := range a.Projects {
 			labels, locks := jsProjectLabels(p)
@@ -588,7 +640,7 @@ func (a *App) jsProjects(c *ui.Context) {
 					}
 				}
 			}
-			projectRow(c, projectRowSpec{
+			projectRow(projectRowSpec{
 				key:         "js-proj:" + dir,
 				iconKey:     jsProjectIconKey(p),
 				name:        filepath.Base(dir),
@@ -600,11 +652,11 @@ func (a *App) jsProjects(c *ui.Context) {
 				},
 				end: func() {
 					if locks > 1 {
-						aiTag(c, locales.JsMultipleLocks(), pal.WarningSoft, pal.WarningText)
+						aiTag(locales.JsMultipleLocks(), pal.WarningSoft, pal.WarningText)
 					} else if hasUnmet {
-						chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.ChipNotReady())
+						chip(s.Palette.Warning, pal.WarningSoft, pal.WarningText, locales.ChipNotReady())
 					} else {
-						chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipReady())
+						chip(s.Palette.Success, pal.SuccessSoft, pal.SuccessText, locales.ChipReady())
 					}
 				},
 			})
@@ -613,30 +665,30 @@ func (a *App) jsProjects(c *ui.Context) {
 					continue
 				}
 				if ch, ok := st.Unmet(); ok {
-					ui.Box(c).Padding(0, 12, 10, 12).Children(func() {
-						warningRow(c, locales.JsManagerUnmet(st.Tool, ch.Want))
+					ui.Box().Style(s.Padding(0, 12, 10, 12)).Children(func() {
+						warningRow(locales.JsManagerUnmet(st.Tool, ch.Want))
 					})
 				} else if st.Downloads {
-					ui.Box(c).Padding(0, 12, 10, 12).Children(func() {
-						infoBanner(c, locales.JsCorepackDownloads(st.Tool, st.Terminal.Version), nil)
+					ui.Box().Style(s.Padding(0, 12, 10, 12)).Children(func() {
+						infoBanner(locales.JsCorepackDownloads(st.Tool, st.Terminal.Version), nil)
 					})
 				}
 			}
 		}
 		if count == 0 {
-			cardNote(c, locales.NoProjects())
+			cardNote(locales.NoProjects())
 		}
 	})
 }
 
-func (a *App) jsUpdates(c *ui.Context) {
-	listCard(c, locales.AvailableTitle(), "", func() {
+func (a *App) jsUpdates() {
+	listCard(locales.AvailableTitle(), "", func() {
 		if a.JSVersions == nil {
 			text := locales.VersionsLoading()
 			if a.JSVersionsErr != "" {
 				text = locales.VersionsFailed(a.JSVersionsErr)
 			}
-			cardNote(c, text)
+			cardNote(text)
 			return
 		}
 		for _, p := range []struct {
@@ -654,12 +706,12 @@ func (a *App) jsUpdates(c *ui.Context) {
 			} else if current != "" && semver.Compare("v"+current, "v"+p.latest.Version) < 0 {
 				caption = locales.NoteUpdateFor(versionText(current))
 			}
-			listRow(c, p.name+" "+p.latest.Version, true, caption, func() {
+			listRow(p.name+" "+p.latest.Version, true, caption, func() {
 				// npm comes with Node; pnpm and Yarn not there install from
 				// the managers' table.
 				if p.name != "npm" && current != "" {
 					st.Tool = p.name
-					a.installButton(c, st, p.latest.Version, p.name+" "+p.latest.Version)
+					a.installButton(st, p.latest.Version, p.name+" "+p.latest.Version)
 				}
 			})
 		}

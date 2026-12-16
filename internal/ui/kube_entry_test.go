@@ -22,12 +22,14 @@ func TestKubeSidebarResumesVerifiedCluster(t *testing.T) {
 		t.Fatalf("no previous cluster: %s", got)
 	}
 	a.openCluster("kind-dev")
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if got := a.entryPath(kubePage); got != kubePage {
 		t.Fatalf("unverified cluster: %s", got)
 	}
 	w.got[0](shopCluster(), nil)
 	a.cluster.kind = kindDeployments
+	a.NotifyKube()
 	tt.Advance(time.Second)
 	w.got[1](shopCluster(), nil)
 	if err := tt.Click(locales.BackToKubernetes()); err != nil {
@@ -38,6 +40,7 @@ func TestKubeSidebarResumesVerifiedCluster(t *testing.T) {
 		t.Fatalf("back did not open the environment: %s, watches %+v", a.router.Path(), w.running())
 	}
 	a.router.Push(overview.path)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if err := tt.Click("Kubernetes"); err != nil {
 		t.Fatal(err)
@@ -59,6 +62,7 @@ func TestKubeSidebarResumesVerifiedCluster(t *testing.T) {
 		t.Fatalf("successful recheck did not restore access: %s", got)
 	}
 	a.openCluster("production")
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if got := a.entryPath(kubePage); got != kubePage {
 		t.Fatalf("opened a previous cluster after visiting another one: %s", got)
@@ -72,6 +76,7 @@ func TestKubeSidebarRechecksChangedContext(t *testing.T) {
 	a.openCluster("kind-dev")
 	tt := ui.NewTester(a.View, 1280, 820)
 	a.cluster.kind = kindJobs
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	w.got[len(w.got)-1](kube.Cluster{Batch: &kube.Batch{}}, nil)
 	if a.kubeEntryPath() != kubeClusterPath("kind-dev") {
@@ -79,6 +84,7 @@ func TestKubeSidebarRechecksChangedContext(t *testing.T) {
 	}
 	old := len(w.got) - 1
 	a.kubeContext("kind-dev").File = "new-kubeconfig"
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if len(w.got) != old+2 || !w.stopped[old] {
 		t.Fatal("read survived a change of kubeconfig")
@@ -116,7 +122,7 @@ func TestKubePodRowActions(t *testing.T) {
 	logs := locales.KubeLogsOpen() + " · " + pod.Name
 	menu := locales.MoreActions() + " · " + pod.Name
 	for _, size := range [][2]int{{1280, 820}, {1000, 680}} {
-		tt.SetSize(size[0], size[1])
+		tt.Resize(float32(size[0]), float32(size[1]))
 		tt.Advance(time.Second)
 		l, lOK := tt.Find(logs)
 		m, mOK := tt.Find(menu)
@@ -128,7 +134,7 @@ func TestKubePodRowActions(t *testing.T) {
 	if err := tt.Click(menu); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem(locales.KubeCopyName()); err != nil {
+	if err := chooseDrawnMenuItem(tt, locales.KubeCopyName()); err != nil {
 		t.Fatal(err)
 	}
 	if err := tt.Click(logs); err != nil {

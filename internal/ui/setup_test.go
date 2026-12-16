@@ -23,7 +23,7 @@ func setupApp(t *testing.T) *App {
 	t.Cleanup(func() { goos = g })
 	goos = "darwin"
 	a := NewApp()
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{
 		{Tool: "node", Installations: []inventory.Installation{{Tool: "node", Version: "24.11.0", Path: "/usr/local/bin/node", OnPath: 1}}},
 		{Tool: "packages"},
 	}, Agents: []inventory.Agent{{ID: "claude", Installations: []inventory.Installation{{Tool: "claude", Version: "2.0.1", Path: home + "/.local/bin/claude"}}}}}
@@ -54,6 +54,7 @@ func TestSetupChoice(t *testing.T) {
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Chosen 5, with the base. The next step shows the order, the commands and where the administrator's password is needed.")
 	a.setup.engine = "orbstack"
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "OrbStack is paid for work at larger companies")
 	if in := a.setupInput(); in.Parts()[len(in.Parts())-1].Method.Package != "orbstack" {
@@ -206,7 +207,7 @@ func TestSetupInstallStep(t *testing.T) {
 	}
 	tt.Advance(time.Second)
 	// Away from the header's tooltip, which takes the first click.
-	tt.Move(600, 600)
+	tt.MoveTo(ui.Point{X: 600, Y: 600})
 	tt.Advance(time.Second)
 	// The toast counts the wizard's tools, as its page.
 	hasTexts(t, tt, "Step 2 of 4 · mise")
@@ -233,6 +234,7 @@ func TestSetupInstallFailed(t *testing.T) {
 		t.Error("no scan after the installation")
 	}
 	a.Scanning = false
+	a.NotifyAll()
 	tt.Frame()
 	screenshot(t, tt, "setup-failed")
 	hasTexts(t, tt, "Failed to install mise", "Reason: Error: No such keg: mise. Remaining tools were not installed.", "failed", "skipped", "Error: No such keg: mise", "Details",
@@ -262,11 +264,12 @@ func TestSetupCheckStep(t *testing.T) {
 	}
 	hasTexts(t, tt, "Step 4 of 4 · check", "Checking in a new terminal", "checking")
 	a.Scanning = false
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{
 		{Tool: "packages", PackageManagers: []inventory.PackageManager{{ID: "brew", Name: "Homebrew", Version: "4.4.22", Path: "/opt/homebrew/bin/brew"}}},
 		// The scan tells mise by the tools it keeps, not as a copy of its own.
 		{Tool: "node", Managers: []inventory.Manager{{Name: "mise", Version: "2025.11.0", Activated: true}}},
 	}, Agents: []inventory.Agent{{ID: "claude", Installations: []inventory.Installation{{Tool: "claude", Version: "2.0.1", Path: home + "/.local/bin/claude", OnPath: 1}}}}}
+	a.NotifyAll()
 	tt.Frame()
 	screenshot(t, tt, "setup-check")
 	hasTexts(t, tt, "Not everything works yet", "Check in a new terminal", "3 of 4 work",
@@ -364,7 +367,7 @@ func TestSetupResultAndInstallVerifyExtended(t *testing.T) {
 	// Verify ops.CommandFound, ops.ManagerFound, and ops.VarCommandFound pass through installTool:
 	// before install the tools are absent from a.Snapshot, and DetectTool returns the post-install snapshot.
 	after := a.Snapshot
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{
 		{Tool: "packages", PackageManagers: []inventory.PackageManager{{ID: "brew", Name: "Homebrew", Path: "/opt/homebrew/bin/brew", Version: "Homebrew 4.6.3"}}},
 		{Tool: "python", Installations: []inventory.Installation{{Tool: "python", Version: "3.13.0", Path: "/opt/homebrew/bin/python3", OnPath: 1}}},
 		{Tool: "ruby", Installations: []inventory.Installation{{Tool: "ruby", Version: "3.4.1", Path: "/opt/homebrew/bin/ruby", OnPath: 1}}},
@@ -422,6 +425,7 @@ func TestSetupBaseHomebrewChipAndEmptyMise(t *testing.T) {
 	i18n.SetLocaleFunc(func() string { return "ru" })
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Homebrew", "установлен · 7.0.16", "mise", "установлен · 2026.11.12")
 	brewText, ok := tt.Find("Homebrew")

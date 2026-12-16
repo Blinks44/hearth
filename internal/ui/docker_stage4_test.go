@@ -65,7 +65,7 @@ func TestDockerStage4EmbeddedTerminalMetricsAndComposePull(t *testing.T) {
 		Compose:       docker.ComposeProject{Name: "shop", Dir: projDir, Files: composeFile},
 	}
 	ct.State.Status = "running"
-	ct.State.StartedAt = time.Now().Add(-2 * time.Hour)
+	ct.State.StartedAt = time.Unix(1_000_000, 0).Add(-2 * time.Hour)
 
 	a := NewApp()
 	a.Home = home
@@ -81,7 +81,7 @@ func TestDockerStage4EmbeddedTerminalMetricsAndComposePull(t *testing.T) {
 	}
 	a.ReadDockerDetail = func(_ docker.Target, _ string, got func(docker.ContainerDetail, error)) func() {
 		got(docker.ContainerDetail{
-			Created: time.Now().Add(-2 * time.Hour),
+			Created: time.Unix(1_000_000, 0).Add(-2 * time.Hour),
 			Image:   "acme/shop-web:2.3",
 			Path:    "node",
 			Args:    []string{"dist/server.mjs"},
@@ -104,14 +104,16 @@ func TestDockerStage4EmbeddedTerminalMetricsAndComposePull(t *testing.T) {
 	a.engine.view = dockerContainers
 	a.router.Push(dockerEnginePath("colima"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	eng := colimaEngine()
 	a.engine.data = &eng
 	receive([]docker.Container{ct}, nil, nil)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Seed a few historical samples so CPU & Memory area charts render multiple points.
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	a.engine.containers.metricsHistory.RecordSample(cid, docker.ContainerMetricsSample{
 		At: now.Add(-10 * time.Minute), CPUPct: 2.1, MemUsedBytes: 120 << 20, MemLimitBytes: 512 << 20,
 	})
@@ -131,6 +133,7 @@ func TestDockerStage4EmbeddedTerminalMetricsAndComposePull(t *testing.T) {
 		t.Fatal("expected clicking Compose Pull to trigger BuildPlan")
 	}
 	a.op = nil
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Running Compose group should already be expanded by default so containers are visible immediately.
@@ -215,6 +218,7 @@ func TestDockerColimaHeroCardDismissible(t *testing.T) {
 	a.OnSettings = func() { saved = true }
 	a.router.Push(dockerPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	if err := tt.Click(locales.DockerHearthDismiss()); err != nil {
@@ -253,6 +257,7 @@ func TestDockerComposeSubdirMatchingAndUnstartedGroup(t *testing.T) {
 	a.engine.view = dockerContainers
 	a.router.Push(dockerEnginePath("colima"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	eng := colimaEngine()
 	a.engine.data = &eng

@@ -65,7 +65,7 @@ func sampleWSLSnapshot(status inventory.WSLStatus) *inventory.Snapshot {
 		}
 	}
 	return &inventory.Snapshot{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Tools: []inventory.ToolState{{
 			Tool: "docker",
 			Docker: &inventory.DockerState{
@@ -79,7 +79,7 @@ func TestDockerWSLReadyAndConfigDialog(t *testing.T) {
 	a := NewApp()
 	a.Home = `C:\Users\dev`
 	a.Snapshot = sampleWSLSnapshot(inventory.WSLReady)
-	a.Sizes = &inventory.Sizes{Taken: time.Now()}
+	a.Sizes = &inventory.Sizes{Taken: time.Unix(1_000_000, 0)}
 	a.RunPlan = func(ops.Plan, func(ops.State)) func() { return func() {} }
 	var ranArgv []string
 	a.RunScriptInTerminal = func(_ string, argv []string, _ func(error)) {
@@ -90,7 +90,8 @@ func TestDockerWSLReadyAndConfigDialog(t *testing.T) {
 	a.dockerTabsReady = true
 
 	for _, sz := range [][2]int{{1280, 820}, {1000, 680}} {
-		tt := ui.NewTester(a.View, sz[0], sz[1])
+		tt := ui.NewTester(a.View, float32(sz[0]), float32(sz[1]))
+		a.NotifyAll()
 		tt.Advance(time.Second)
 		hasTexts(t, tt,
 			locales.WslTab(),
@@ -133,6 +134,7 @@ func TestDockerWSLReadyAndConfigDialog(t *testing.T) {
 	}
 	hasTexts(t, tt, locales.WslConfigDialogTitle(), locales.WslConfigSaveAction())
 	a.wslConfig.open = false
+	a.NotifyAll()
 	tt.Frame()
 
 	// Navigate to Cleanup -> WSL2 tab via sidebar link.
@@ -153,7 +155,7 @@ func TestDockerWSLReadyAndConfigDialog(t *testing.T) {
 		t.Error("system distro docker-desktop-data must not appear in Cleanup")
 	}
 	// Verify WSL2 candidates remain unchecked by default.
-	for _, cand := range cleanup.Find(a.Snapshot, a.Sizes, nil, nil, time.Now()) {
+	for _, cand := range cleanup.Find(a.Snapshot, a.Sizes, nil, nil, time.Unix(1_000_000, 0)) {
 		if cand.Kind == cleanup.WSLDisk && a.chosen(cand) {
 			t.Errorf("WSL disk %s should be unchecked by default", cand.ID)
 		}
@@ -175,6 +177,7 @@ func TestDockerWSLOnboardingStates(t *testing.T) {
 			a.dockerTabsReady = true
 
 			tt := ui.NewTester(a.View, 1000, 680)
+			a.NotifyAll()
 			tt.Advance(time.Second)
 			hasTexts(t, tt, locales.WslSetupTitle(), locales.WslStep1Title(), locales.WslStep2Title(), locales.WslRequirementsTitle())
 			if status == inventory.WSLNeedsReboot && !tt.HasText(locales.WslRebootBannerTitle()) {
@@ -197,20 +200,22 @@ func TestDockerNonWindowsHidesWSLTab(t *testing.T) {
 	a := NewApp()
 	a.Home = home
 	a.Snapshot = &inventory.Snapshot{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Tools: []inventory.ToolState{{
 			Tool:   "docker",
 			Docker: &inventory.DockerState{WSL: nil},
 		}},
 	}
-	a.Sizes = &inventory.Sizes{Taken: time.Now()}
+	a.Sizes = &inventory.Sizes{Taken: time.Unix(1_000_000, 0)}
 	a.router.Push("/tools/docker")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if tt.HasText(locales.WslTab()) {
 		t.Errorf("WSL2 tab must not appear when Docker.WSL is nil")
 	}
 	a.router.Push(cleanupPage)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if tt.HasText(locales.CleanupGroupWSL()) {
 		t.Errorf("WSL2 cleanup tab must not appear when no WSL disks exist")

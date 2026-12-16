@@ -53,6 +53,7 @@ func TestPorts(t *testing.T) {
 
 	a.router.Push(portsPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "ports")
 	hasTexts(t, tt,
@@ -98,10 +99,10 @@ func TestPorts(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	tt.SetSize(1000, 680)
+	tt.Resize(1000, 680)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "ports-1000")
-	tt.SetSize(1280, 820)
+	tt.Resize(1280, 820)
 	tt.Advance(time.Second)
 	// Narrow to Dev servers tab so port 3000 is the sole row.
 	if err := tt.Click(locales.PortsTabDevServers()); err != nil {
@@ -114,10 +115,10 @@ func TestPorts(t *testing.T) {
 	if err := tt.Click(locales.MoreActions()); err != nil {
 		t.Fatal(err)
 	}
-	if menu := tt.Menu(); !slices.Equal(menu, []string{"Open in browser", "Open project", "Copy localhost:3000", "-", "Stop…"}) {
+	if menu := drawnMenuItems(tt); !slices.Equal(menu, []string{"Open in browser", "Open project", "Copy localhost:3000", "-", "Stop…"}) {
 		t.Fatalf("menu %q", menu)
 	}
-	if err := tt.ChooseMenuItem("Stop…"); err != nil {
+	if err := chooseDrawnMenuItem(tt, "Stop…"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -137,6 +138,7 @@ func TestPortsFilterByProcess(t *testing.T) {
 	a.router.Push(portsPage)
 	a.portsFilter = "myworker"
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "3000", "myworker")
 	if tt.HasText("5432") || tt.HasText("postgres") {
@@ -185,6 +187,7 @@ func TestPortsRefreshAndDockerJump(t *testing.T) {
 	}}
 	a.router.Push(portsPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "9000", "old-proc")
 
@@ -300,13 +303,14 @@ func TestPortsDockerStopAndQuickFilters(t *testing.T) {
 	}}
 	a.router.Push(portsPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	// Switch to Docker quick filter tab.
 	devTab, okDev := tt.Find(locales.PortsTabDevServers())
 	if !okDev {
 		t.Fatalf("missing Dev servers tab")
 	}
-	tt.ClickAt(devTab.X+devTab.W+48, devTab.Y+devTab.H/2)
+	tt.ClickAt(ui.Point{X: devTab.X + devTab.W + 48, Y: devTab.Y + devTab.H/2})
 	tt.Advance(time.Second)
 	if tt.HasText("5432") || !tt.HasText(":8080") {
 		t.Fatalf("Docker tab did not filter rows: %q", tt.Texts())
@@ -328,7 +332,7 @@ func TestPortsStage4AutoRefreshFiltersAndInspector(t *testing.T) {
 	apiProj := home + "/dev/api"
 	a.Projects = []projects.Project{{Dir: moduix}, {Dir: apiProj}}
 
-	started := time.Now().Add(-15 * time.Minute)
+	started := time.Unix(1_000_000, 0).Add(-15 * time.Minute)
 	run := &scriptRun{
 		key:       scriptRunKey(moduix, "package.json", "dev"),
 		dir:       moduix,
@@ -384,6 +388,7 @@ func TestPortsStage4AutoRefreshFiltersAndInspector(t *testing.T) {
 	a.router.Push(portsPage)
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Auto-refresh badge and pause/resume toggle control NeedsLivePoll.
@@ -409,12 +414,14 @@ func TestPortsStage4AutoRefreshFiltersAndInspector(t *testing.T) {
 
 	// Bind-scope filter: Network only hides localhost :3000 and k8s :9090, keeps :8080.
 	a.portsBindFilter = 2
+	a.NotifyAll()
 	tt.Frame()
 	if !tt.HasText(":8080") || tt.HasText(":3000") || tt.HasText(":9090") {
 		t.Fatalf("network bind filter mismatch: %q", tt.Texts())
 	}
 	// Localhost only keeps :3000 and :9090, hides :8080 api.
 	a.portsBindFilter = 1
+	a.NotifyAll()
 	tt.Frame()
 	if !tt.HasText(":3000") || !tt.HasText(":9090") || tt.HasText(":8080 api") {
 		t.Fatalf("localhost bind filter mismatch: %q", tt.Texts())
@@ -423,11 +430,13 @@ func TestPortsStage4AutoRefreshFiltersAndInspector(t *testing.T) {
 
 	// Project filter narrows to moduix.
 	a.portsProjectFilter = moduix
+	a.NotifyAll()
 	tt.Frame()
 	if !tt.HasText(":3000") || tt.HasText(":8080 api") || tt.HasText(":9090") {
 		t.Fatalf("project filter mismatch: %q", tt.Texts())
 	}
 	a.portsProjectFilter = ""
+	a.NotifyAll()
 	tt.Frame()
 
 	// Click :3000 row to open Process Inspector with redacted argv + inline script logs.
@@ -460,10 +469,10 @@ func TestPortsStage4AutoRefreshFiltersAndInspector(t *testing.T) {
 	hasTexts(t, tt, locales.PortsInspectorLogsEmpty())
 
 	// Narrow layout stacks inspector cleanly.
-	tt.SetSize(1000, 680)
+	tt.Resize(1000, 680)
 	tt.Advance(time.Second)
 	hasTexts(t, tt, strings.ToUpper(locales.PortsInspectorTitle()))
-	tt.SetSize(1280, 820)
+	tt.Resize(1280, 820)
 	tt.Advance(time.Second)
 
 	// Switch selection to k8s port-forward and verify inline forward logs + redaction.
@@ -558,10 +567,12 @@ func TestPortsRefreshCoalescesPendingAndDemotesStoppedLocalDB(t *testing.T) {
 	}
 
 	// Tray popover must no longer show the stopped local PostgreSQL database.
-	tt := ui.NewTester(func(c *ui.Context) {
-		a.TrayPopoverView(c, TrayPopoverActions{
-			OnOpenHearth: func() {},
-			OnOpenPorts:  func() {},
+	tt := ui.NewTester(func() {
+		a.TrayPopoverView(func() TrayPopoverActions {
+			return TrayPopoverActions{
+				OnOpenHearth: func() {},
+				OnOpenPorts:  func() {},
+			}
 		})
 	}, trayPopoverWidth, 560)
 	tt.Frame()

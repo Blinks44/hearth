@@ -42,9 +42,11 @@ func TestPathStartup(t *testing.T) {
 
 	a.router.Push(pathPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, locales.StartupLabel(), "1.42 s")
 	a.pathTab = startupTab
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "path-startup")
@@ -63,7 +65,7 @@ func TestPathStartup(t *testing.T) {
 		t.Fatalf("Move to mise built %d plans", len(built))
 	}
 
-	found := issues.Find(a.Snapshot, nil, nil, time.Now())
+	found := issues.Find(a.Snapshot, nil, nil, time.Unix(1_000_000, 0))
 	i := slices.IndexFunc(found, func(is issues.Issue) bool { return is.Kind == issues.SlowStartup })
 	if i < 0 {
 		t.Fatalf("no slow start issue in %+v", found)

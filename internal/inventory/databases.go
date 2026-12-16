@@ -103,10 +103,16 @@ func DatabaseKind(name string) string {
 	name, _, _ = strings.Cut(name, "@sha256:") // postgres@sha256:…
 	name, _, _ = strings.Cut(name, ":")
 	name = strings.TrimSuffix(name, ".service")
-	for _, spec := range []struct{ prefix, kind string }{{"postgresql", "PostgreSQL"}, {"postgres", "PostgreSQL"}, {"mariadb", "MariaDB"}, {"mysql", "MySQL"}, {"redis", "Redis"},
+	for _, spec := range []struct{ prefix, kind string }{
+		{"postgresql", "PostgreSQL"}, {"postgres", "PostgreSQL"}, {"timescaledb", "PostgreSQL"}, {"cockroachdb", "PostgreSQL"}, {"cockroach", "PostgreSQL"},
+		{"mariadb", "MariaDB"}, {"mysql", "MySQL"},
+		{"redis", "Redis"}, {"valkey", "Redis"}, {"dragonflydb", "Redis"}, {"dragonfly", "Redis"},
 		{"mongodb-community", "MongoDB"}, {"mongodb", "MongoDB"}, {"mongod", "MongoDB"}, {"mongo", "MongoDB"},
-		{"mssql", "SQL Server"}, {"mssqlserver", "SQL Server"}, {"azure-sql-edge", "SQL Server"}} {
-		if name == spec.prefix || name == spec.prefix+"-server" {
+		{"mssql", "SQL Server"}, {"mssqlserver", "SQL Server"}, {"azure-sql-edge", "SQL Server"},
+		{"clickhouse", "ClickHouse"},
+		{"elasticsearch", "Elasticsearch"}, {"opensearch", "OpenSearch"},
+	} {
+		if name == spec.prefix || name == spec.prefix+"-server" || name == spec.prefix+"-ha" || name == spec.prefix+"-oss" {
 			return spec.kind
 		}
 		rest, ok := strings.CutPrefix(name, spec.prefix)

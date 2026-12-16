@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/ops"
@@ -46,41 +47,76 @@ func (a *App) openProjectApply(p projects.Project, cli, target, namespace string
 		d.source.Path = d.detected[0]
 	}
 	a.kubeApply = d
+	a.NotifyKube()
 }
 
-func (a *App) kubeApplyView(c *ui.Context) {
-	d := a.kubeApply
-	if d == nil {
-		return
-	}
-	t, pal := c.Theme(), Colors(c.Theme())
-	dialogBase(c.Key("kube-apply-source"), &d.open, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, t, 640)
-		ui.Column(c).Children(func() {
-			dialogHeader(c, locales.KubeApplyTitle(d.title), locales.KubeLinkName(d.source.Context, d.source.Namespace), "kube-apply-x", func() { d.open = false })
-			ui.Column(c).Gap(10).Padding(16, dialogPadX).Children(func() {
-				sources := slices.Clone(d.detected)
-				if d.source.Path != "" && !slices.Contains(sources, d.source.Path) {
-					sources = append(sources, d.source.Path)
+func (a *App) kubeApplyView() {
+	openSig := boundSignal(func() bool {
+		a.readKube()
+		return a.kubeApply != nil && a.kubeApply.open
+	}, func(v bool) {
+		if a.kubeApply != nil {
+			a.kubeApply.open = v
+			a.NotifyKube()
+		}
+	})
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		d := a.kubeApply
+		if d == nil {
+			return
+		}
+		styleDialogPanel(backdrop, panel, 640)
+		pathSig := boundSignal(func() string {
+			a.readKube()
+			return d.source.Path
+		}, func(v string) {
+			d.source.Path = v
+			a.NotifyKube()
+		})
+		isBusy := func() bool {
+			a.readKube()
+			return d.busy
+		}
+		closeDialog := func() {
+			d.open = false
+			a.NotifyKube()
+		}
+		ui.Column().Children(func() {
+			dialogHeader(locales.KubeApplyTitle(d.title), locales.KubeLinkName(d.source.Context, d.source.Namespace), "kube-apply-x", closeDialog)
+			ui.Column().Style(s.Gap(10), s.Padding(16, dialogPadX)).Children(func() {
+				sourcesFn := func() []string {
+					a.readKube()
+					sources := slices.Clone(d.detected)
+					if d.source.Path != "" && !slices.Contains(sources, d.source.Path) {
+						sources = append(sources, d.source.Path)
+					}
+					return sources
 				}
-				if len(sources) > 0 {
-					styledSelect(c.Key("kube-apply-detected"), &d.source.Path, sources).Label(locales.KubeApplySource()).Height(controlHeight).Disabled(d.busy)
-				}
-				ui.Row(c).Gap(8).Children(func() {
-					if a.PickManifest != nil {
-						ui.Button(c.Key("kube-apply-file"), locales.KubeApplyChooseFile()).Height(controlHeight).Disabled(d.busy).OnClick(func() { a.pickManifest(d, false) })
-						ui.Button(c.Key("kube-apply-folder"), locales.KubeApplyChooseFolder()).Height(controlHeight).Disabled(d.busy).OnClick(func() { a.pickManifest(d, true) })
+				ui.Show(func() bool { return len(sourcesFn()) > 0 }, func() {
+					styledSelect(pathSig, sourcesFn).Label(locales.KubeApplySource()).Style(s.Height(controlHeight)).Disabled(isBusy)
+				})
+				ui.Show(func() bool { return a.PickManifest != nil }, func() {
+					ui.Row().Style(s.Gap(8)).Children(func() {
+						ui.Button(locales.KubeApplyChooseFile()).Key("kube-apply-file").Style(s.Height(controlHeight)).Disabled(isBusy).OnClick(func() { a.pickManifest(d, false) })
+						ui.Button(locales.KubeApplyChooseFolder()).Key("kube-apply-folder").Style(s.Height(controlHeight)).Disabled(isBusy).OnClick(func() { a.pickManifest(d, true) })
+					})
+				})
+				ui.Dynamic(func() {
+					a.readKube()
+					if d.busy {
+						ui.Text(locales.KubeApplyChecking()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+					} else if d.err != "" {
+						ui.Text(d.err).Style(s.FontSize(12), s.TextColor(pal.DangerText))
 					}
 				})
-				if d.busy {
-					ui.Text(c, locales.KubeApplyChecking()).FontSize(12).TextColor(t.TextMuted)
-				} else if d.err != "" {
-					ui.Text(c, d.err).FontSize(12).TextColor(pal.DangerText).Wrap()
-				}
 			})
-			dialogFooter(c, func() {
-				ui.Button(c, locales.Cancel()).Height(controlHeight).OnClick(func() { d.open = false })
-				ui.PrimaryButton(c.Key("kube-apply-review"), locales.KubeResourceCheck()).Height(controlHeight).Disabled(d.busy || d.source.Path == "").
+			dialogFooter(func() {
+				ui.Button(locales.Cancel()).Style(s.Height(controlHeight)).OnClick(closeDialog)
+				ui.PrimaryButton(locales.KubeResourceCheck()).Key("kube-apply-review").Style(s.Height(controlHeight)).
+					Disabled(func() bool {
+						a.readKube()
+						return d.busy || d.source.Path == ""
+					}).
 					OnClick(func() { a.reviewManifests(d) })
 			})
 		})
@@ -97,12 +133,14 @@ func (a *App) pickManifest(d *kubeApplyDialog, folder bool) {
 		} else if path != "" {
 			d.source.Path, d.err = path, ""
 		}
+		a.NotifyKube()
 	})
 }
 
 func (a *App) reviewManifests(d *kubeApplyDialog) {
 	source, cli, title := d.source, d.cli, d.title
 	d.busy = true
+	a.NotifyKube()
 	a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 		defer cancel()
@@ -110,58 +148,68 @@ func (a *App) reviewManifests(d *kubeApplyDialog) {
 	}, func(p ops.Plan, err error) {
 		d.busy = false
 		if a.kubeApply != d || !d.open {
+			a.NotifyKube()
 			return
 		}
 		if err != nil {
 			d.err = err.Error()
+			a.NotifyKube()
 			return
 		}
 		d.open = false
 		if a.op.running() {
 			a.op.open = true
+			a.NotifyKube()
+			a.NotifyOps()
 			return
 		}
 		a.Propose(p)
-		a.op.after = func() { a.cluster.refresh++ }
+		a.op.after = func() {
+			a.cluster.refresh++
+			a.NotifyKube()
+		}
 		a.op.chooseManifest = func() {
 			a.op.open = false
 			d.err, d.open = "", true
+			a.NotifyOps()
+			a.NotifyKube()
 		}
+		a.NotifyKube()
+		a.NotifyOps()
 	})
 }
 
-func (a *App) manifestPreview(c *ui.Context, op *operation, p *ops.KubeManifestPreview) {
-	pal := Colors(c.Theme())
+func (a *App) manifestPreview(op *operation, p *ops.KubeManifestPreview) {
 	flag := "-f"
 	if p.Kustomize {
 		flag = "-k"
 	}
 	path := tilde(p.Path, a.Home)
-	ui.Row(c).Gap(8).Padding(0, 20, 12, 20).AlignItems(ui.Center).Children(func() {
-		ui.Row(c).Grow(1).MinWidth(0).Gap(8).Padding(6, 8).AlignItems(ui.Center).Radius(6).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-			ui.Icon(c, Icon("folder-tree")).Size(14, 14)
-			clipped(c, flag+" "+path).FontSize(12).Grow(1).MinWidth(0).Tooltip(p.Path)
+	ui.Row().Style(s.Gap(8), s.Padding(0, 20, 12, 20), s.Align(s.Center)).Children(func() {
+		ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(8), s.Padding(6, 8), s.Align(s.Center), s.Radius(6), s.BorderWidth(1), s.BorderColor(pal.Line)).Children(func() {
+			ui.Icon(Icon("folder-tree")).Style(s.Width(14), s.Height(14))
+			clipped(flag+" "+path).Style(s.FontSize(12), s.Grow(1), s.MinWidth(0)).Tooltip(p.Path)
 		})
 		if op.chooseManifest != nil {
-			ui.Button(c.Key("kube-apply-other"), locales.KubeApplyOther()).OnClick(op.chooseManifest)
+			ui.Button(locales.KubeApplyOther()).Key("kube-apply-other").OnClick(op.chooseManifest)
 		}
 	})
-	dialogSection(c, strings.ToUpper(locales.KubeApplySummary(len(p.Changed), len(p.Created), len(p.Unchanged))))
+	dialogSection(strings.ToUpper(locales.KubeApplySummary(len(p.Changed), len(p.Created), len(p.Unchanged))))
 	for _, change := range p.Changed {
 		if len(change.Lines) > 0 {
-			operationDiffCard(c, change.Resource, change.Lines)
+			operationDiffCard(change.Resource, change.Lines)
 		} else {
-			listRow(c, change.Resource, true, locales.KubeApplySecretDiff(), func() {})
+			listRow(change.Resource, true, locales.KubeApplySecretDiff(), func() {})
 		}
 	}
 	if len(p.Created) > 0 {
-		dialogSection(c, strings.ToUpper(locales.KubeApplyCreates()))
+		dialogSection(strings.ToUpper(locales.KubeApplyCreates()))
 		for _, label := range p.Created {
-			ui.Text(c, label).Font(FontMono).FontSize(12).Wrap().Padding(2, 20)
+			ui.Text(label).Style(s.Font(FontMono), s.FontSize(12), s.Padding(2, 20))
 		}
 	}
-	ui.Column(c).Gap(4).Padding(12, 20, 14, 20).Children(func() {
-		ui.Text(c, locales.KubeApplyNoPrune()).FontSize(12).Wrap()
-		ui.Text(c, locales.KubeApplyVerification()).FontSize(11.5).TextColor(pal.TextFaint).Wrap()
+	ui.Column().Style(s.Gap(4), s.Padding(12, 20, 14, 20)).Children(func() {
+		ui.Text(locales.KubeApplyNoPrune()).Style(s.FontSize(12))
+		ui.Text(locales.KubeApplyVerification()).Style(s.FontSize(11.5), s.TextColor(pal.TextFaint))
 	})
 }

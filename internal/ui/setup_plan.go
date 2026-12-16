@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/ops"
@@ -14,39 +15,48 @@ import (
 
 // setupPlanView is step 2: the order the tools install in, with their
 // commands, the files that change and what is worth knowing.
-func (a *App) setupPlanView(c *ui.Context) {
+func (a *App) setupPlanView() {
+	c := ui.Current()
 	s := &a.setup
 	edits := setupEdits(s.plan, s.parts)
-	columns(c, 12, func() {
-		listCard(c, locales.SetupOrder(), locales.SetupSteps(len(s.parts)), func() {
+	columns(12, func() {
+		listCard(locales.SetupOrder(), locales.SetupSteps(len(s.parts)), func() {
 			for i, part := range s.parts {
-				a.setupPartRow(c, i, part)
+				a.setupPartRow(i, part)
 			}
 		})
 		// The diff asked for shows under the order, where its lines fit.
-		for _, e := range edits {
-			if e.edit.Path == s.diff {
-				pal := Colors(c.Theme())
-				ui.Column(c).Radius(12).Clip().Background(c.Theme().Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-					a.editDiff(c, e.edit, e.setting)
-				})
+		ui.DynamicOn(func() string {
+			a.readGeneral()
+			return a.setup.diff
+		}, func(diffPath string) {
+			if diffPath == "" {
+				return
 			}
-		}
-		toolNote(c, locales.SetupStopNote())
+			for _, e := range edits {
+				if e.edit.Path == diffPath {
+					ui.Column().Style(style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
+						a.editDiff(e.edit, e.setting)
+					})
+				}
+			}
+		})
+		toolNote(locales.SetupStopNote())
 	}, func() {
 		if len(edits) > 0 {
-			listCard(c, locales.SetupFiles(), "", func() {
+			listCard(locales.SetupFiles(), "", func() {
 				for _, e := range edits {
-					a.setupFileRow(c, e)
+					a.setupFileRow(e)
 				}
 			})
 		}
 		if len(s.plan.Notes) > 0 {
-			listCard(c, locales.OpWorthKnowing(), "", func() {
+			listCard(locales.OpWorthKnowing(), "", func() {
 				for _, n := range s.plan.Notes {
-					noteRow(c, n.Title, n.Text, func() {
-						if n.URL != "" {
-							ui.Button(c.Key("note:"+n.URL), locales.OpOpenLink()+" ↗").OnClick(func() { c.OpenURL(n.URL) })
+					note := n
+					noteRow(note.Title, note.Text, func() {
+						if note.URL != "" {
+							ui.Button(locales.OpOpenLink() + " ↗").Key("note:" + note.URL).OnClick(func() { c.OpenURL(note.URL) })
 						}
 					})
 				}
@@ -57,14 +67,12 @@ func (a *App) setupPlanView(c *ui.Context) {
 
 // noteRow is a row of "Worth knowing": a title and the text under it,
 // whole, which says more than a caption.
-func noteRow(c *ui.Context, title, text string, end func()) {
-	pal := Colors(c.Theme())
-	ui.Row(c).Gap(8).Padding(9, 12, 9, 14).AlignItems(ui.Center).
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			ui.Text(c, title).FontSize(13)
+func noteRow(title, text string, end func()) {
+	ui.Row().Style(style.Gap(8), style.Padding(9, 12, 9, 14), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+			ui.Text(title).Style(style.FontSize(13))
 			if text != "" {
-				ui.Text(c, text).FontSize(11.5).TextColor(pal.TextFaint)
+				ui.Text(text).Style(style.FontSize(11.5), style.TextColor(pal.TextFaint))
 			}
 		})
 		end()
@@ -74,45 +82,64 @@ func noteRow(c *ui.Context, title, text string, end func()) {
 // setupPartRow is a tool in the order of the plan: its number and name,
 // what runs, and tags for the password and a file changed; while it
 // installs, how its steps went.
-func (a *App) setupPartRow(c *ui.Context, i int, part ops.SetupPart) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) setupPartRow(i int, part ops.SetupPart) {
 	steps := a.setup.plan.Steps[part.From:part.To]
 	admin := slices.ContainsFunc(steps, func(s ops.Step) bool { return s.Admin })
 	file := slices.ContainsFunc(steps, func(s ops.Step) bool { _, setting, ok := stepEdit(s); return ok && !setting })
 	setting := slices.ContainsFunc(steps, func(s ops.Step) bool { _, setting, _ := stepEdit(s); return setting })
 	installing := a.setup.step == 2
-	status := ops.Waiting
+	status := func() ops.StepStatus {
+		if !installing {
+			return ops.Waiting
+		}
+		a.readOps()
+		return partStatus(a.setup.op.state, part)
+	}
+	row := ui.Row().Key("part:"+part.Tool).Style(
+		colorFade,
+		style.Gap(10), style.Padding(9, 14), style.MinHeight(48), style.Align(style.Center),
+		style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0),
+	)
 	if installing {
-		status = partStatus(a.setup.op.state, part)
-	}
-	color := t.Text
-	if installing && (status == ops.Waiting || status == ops.Skipped) {
-		color = t.TextMuted
-	}
-	row := ui.Row(c.Key("part:"+part.Tool)).Gap(10).Padding(9, 14).MinHeight(48).AlignItems(ui.Center).
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
-	if installing && status == ops.Busy {
-		row.Background(pal.AccentSoft)
+		row.Style(style.Background(func() style.Color {
+			if status() == ops.Busy {
+				return pal.AccentSoft
+			}
+			return style.Transparent
+		}))
 	}
 	row.Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			ui.Text(c, strconv.Itoa(i+1)+"  "+setupTitle(part.Tool)).FontSize(13).TextColor(color).SingleLine()
-			clipped(c, a.partCaption(part, steps)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+			ui.Text(strconv.Itoa(i+1)+"  "+setupTitle(part.Tool)).Style(
+				style.FontSize(13),
+				style.TextColor(func() style.Color {
+					if installing {
+						st := status()
+						if st == ops.Waiting || st == ops.Skipped {
+							return style.Palette.TextMuted
+						}
+					}
+					return style.Palette.Text
+				}),
+				style.SingleLine(true),
+			)
+			clipped(a.partCaption(part, steps)).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint))
 		})
 		if installing {
-			label, bg, fg := stepTag(c, status)
-			aiTag(c, label, bg, fg).Transition(colorFade)
+			ui.DynamicOn(status, func(st ops.StepStatus) {
+				label, bg, fg := stepTag(st)
+				aiTag(label, bg, fg).Style(colorFade)
+			})
 			return
 		}
 		if admin {
-			aiTag(c, locales.SetupTagPassword(), pal.WarningSoft, pal.WarningText)
+			aiTag(locales.SetupTagPassword(), pal.WarningSoft, pal.WarningText)
 		}
 		if file {
-			aiTag(c, locales.SetupTagFile(), pal.Muted, t.TextMuted)
+			aiTag(locales.SetupTagFile(), pal.Muted, style.Palette.TextMuted)
 		}
 		if setting {
-			aiTag(c, locales.SetupTagPath(), pal.Muted, t.TextMuted)
+			aiTag(locales.SetupTagPath(), pal.Muted, style.Palette.TextMuted)
 		}
 	})
 }
@@ -191,25 +218,29 @@ func setupEdits(p ops.Plan, parts []ops.SetupPart) []setupEdit {
 
 // setupFileRow is a file the plan changes, with a button that shows its
 // diff under the order.
-func (a *App) setupFileRow(c *ui.Context, e setupEdit) {
+func (a *App) setupFileRow(e setupEdit) {
 	names := make([]string, len(e.tools))
 	for i, id := range e.tools {
 		names[i] = setupTitle(id)
 	}
-	shown := a.setup.diff == e.edit.Path
-	listRow(c, tilde(e.edit.Path, a.Home), false, locales.SetupFileCaption(strings.Join(names, ", ")), func() {
-		label := locales.SetupShowDiff()
-		if shown {
-			label = locales.SetupHideDiff()
+	path := e.edit.Path
+	label := func() string {
+		a.readGeneral()
+		if a.setup.diff == path {
+			return locales.SetupHideDiff()
 		}
-		ui.ButtonBase(c.Key("diff:" + e.edit.Path)).Label(label).OnClick(func() {
-			if shown {
+		return locales.SetupShowDiff()
+	}
+	listRow(tilde(path, a.Home), false, locales.SetupFileCaption(strings.Join(names, ", ")), func() {
+		ui.ButtonBase().Key("diff:" + path).Label(label).OnClick(func() {
+			if a.setup.diff == path {
 				a.setup.diff = ""
 			} else {
-				a.setup.diff = e.edit.Path
+				a.setup.diff = path
 			}
+			a.Notify()
 		}).Children(func() {
-			ui.Text(c, label).FontSize(11.5).TextColor(Accent).SingleLine()
+			ui.Text(label).Style(style.FontSize(11.5), style.TextColor(Accent), style.SingleLine(true))
 		})
 	})
 }

@@ -11,15 +11,18 @@ import (
 	"sync"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 
 	"github.com/Blinks44/hearth/internal/ai"
 	"github.com/Blinks44/hearth/internal/aiquota"
+	"github.com/Blinks44/hearth/internal/apiclient"
 	"github.com/Blinks44/hearth/internal/containerlog"
 	"github.com/Blinks44/hearth/internal/dbview"
 	"github.com/Blinks44/hearth/internal/detect"
 	"github.com/Blinks44/hearth/internal/docker"
+	"github.com/Blinks44/hearth/internal/forge"
 	"github.com/Blinks44/hearth/internal/history"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/kube"
@@ -31,9 +34,11 @@ import (
 	"github.com/Blinks44/hearth/internal/proposals"
 	"github.com/Blinks44/hearth/internal/run"
 	"github.com/Blinks44/hearth/internal/skillcatalog"
+	"github.com/Blinks44/hearth/internal/sshhost"
 	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/internal/sysmon"
+	"github.com/Blinks44/hearth/internal/termbuf"
 	"github.com/Blinks44/hearth/internal/tunnel"
 	"github.com/Blinks44/hearth/internal/versions"
 	"github.com/Blinks44/hearth/locales"
@@ -51,6 +56,15 @@ type PendingMCPBanner struct {
 
 // App is the state of Hearth's main window.
 type App struct {
+	sig appSignals
+
+	searchOpen       *ui.Signal[bool]
+	searchQuery      *ui.Signal[string]
+	helpPopoverOpen  *ui.Signal[bool]
+	headerStatusOpen *ui.Signal[bool]
+	themeModeSig     *ui.Signal[string]
+	notFoundOpenSig  *ui.Signal[bool]
+
 	mcpPending bool // a requested MCP plan is being prepared, never confirmed
 	// Machine is the caption under the logo, as "studio · macOS 15.4".
 	Machine string
@@ -181,6 +195,83 @@ type App struct {
 	ProjectWorkspaces []store.ProjectWorkspace
 	// DatabaseProfiles holds saved database connection profiles (metadata only; secrets live in OS Keychain).
 	DatabaseProfiles []store.DatabaseProfile
+	// API client persisted settings (metadata and non-secret variables only; secrets live in OS Keychain).
+	APIEnvironments       []store.APIEnvironment
+	APICollections        []store.APICollection
+	APIActiveEnvID        string
+	APIProxySettings      store.APIProxySettings
+	APITrafficRecords     []localproxy.TrafficRecord
+	APIForwardProxyStatus localproxy.ForwardProxyStatus
+	// API client & Live HTTP Inspector host callbacks (all I/O runs off the UI thread).
+	RunAPIRequest             func(tabID string, req apiclient.Request, opts apiclient.RunOptions, done func(*apiclient.Response, []apiclient.HistoryEntry, error))
+	CancelAPIRequest          func(tabID string)
+	ConnectAPIWebSocket       func(tabID string, req apiclient.Request, opts apiclient.RunOptions, onMsg func(apiclient.StreamMessage), onClose func(error))
+	SendAPIWebSocket          func(tabID, payload string) error
+	CloseAPIWebSocket         func(tabID string)
+	StartAPISSE               func(tabID string, req apiclient.Request, opts apiclient.RunOptions, onMsg func(apiclient.StreamMessage), onDone func(error))
+	FetchAPIOAuth2Token       func(tokenURL, clientID, clientSecret, scope string, done func(accessToken string, err error))
+	ReadAPIFile               func(path string) ([]byte, error)
+	SaveAPIHTTPFile           func(title, path, after string, onDone func())
+	SaveAPIResponseToFile     func(data []byte, suggestedName string)
+	PickAPIImportFile         func(done func(content string, err error))
+	GetAPISecret              func(envID, varName string, remember bool) (string, bool)
+	SetAPISecret              func(envID, varName, value string, remember bool) error
+	DeleteAPISecret           func(envID, varName string) error
+	SetAPITrafficRecording    func(on bool)
+	ClearAPITraffic           func()
+	ToggleAPIForwardProxy     func(enable bool, port int, allowlist []string)
+	APIForwardProxyEnvSnippet func() string
+	ReplayAPITraffic          func(rec localproxy.TrafficRecord)
+	// GitHub & GitLab Hub persisted host profiles (metadata only; PATs live in secretstore or CLI).
+	ForgeHosts []store.ForgeHost
+	// GitHub & GitLab Hub host callbacks (strictly on-demand, off the UI thread).
+	ForgeTestHost          func(host store.ForgeHost, rawToken string, done func(forge.User, error))
+	ForgeSaveSecret        func(host store.ForgeHost, token string, done func(persistent bool, err error))
+	ForgeDeleteSecret      func(host store.ForgeHost)
+	ForgePickCAFile        func(done func(string))
+	ForgeLoadInbox         func(host store.ForgeHost, done func(forge.Inbox, error))
+	ForgeLoadGroups        func(host store.ForgeHost, done func([]forge.Group, error))
+	ForgeLoadRepos         func(host store.ForgeHost, groupPath, query string, done func([]forge.Repo, error))
+	ForgeLoadPRs           func(host store.ForgeHost, repo string, filter forge.PRFilter, done func([]forge.PullRequest, error))
+	ForgeLoadPRDetail      func(host store.ForgeHost, repo string, number int, done func(forge.PRDetail, error))
+	ForgeCreatePR          func(host store.ForgeHost, repo string, in forge.CreatePRInput, done func(forge.PullRequest, error))
+	ForgeUpdatePR          func(host store.ForgeHost, repo string, number int, in forge.UpdatePRInput, done func(forge.PullRequest, error))
+	ForgeApprovePR         func(host store.ForgeHost, repo string, number int, done func(error))
+	ForgeMergePR           func(host store.ForgeHost, repo string, number int, in forge.MergePRInput, done func(error))
+	ForgeClosePR           func(host store.ForgeHost, repo string, number int, done func(error))
+	ForgeLoadPipelines     func(host store.ForgeHost, repo, ref string, done func([]forge.Pipeline, error))
+	ForgeLoadPipelineJobs  func(host store.ForgeHost, repo string, pipelineID int64, done func([]forge.Job, error))
+	ForgeStreamJobLog      func(host store.ForgeHost, repo string, jobID int64, live bool, onLines func([]kube.LogLine), onDone func(error)) (stop func())
+	ForgeRetryJob          func(host store.ForgeHost, repo string, jobID int64, done func(error))
+	ForgeCancelPipeline    func(host store.ForgeHost, repo string, pipelineID int64, done func(error))
+	ForgeTriggerManualJob  func(host store.ForgeHost, repo string, jobID int64, done func(error))
+	ForgeStartPipelinePoll func(host store.ForgeHost, repo string, pipelineID int64, onTick func([]forge.Job, error)) (stop func())
+	ForgeFetchImage        func(host store.ForgeHost, repo, imgURL string, done func([]byte, error))
+	// Remote Servers (SSH) persisted profiles, locally parsed ~/.ssh/config entries, and active tunnels.
+	ServerProfiles          []store.ServerProfile
+	SSHConfigHosts          []sshhost.ConfigEntry
+	SSHTunnels              []sshhost.TunnelInfo
+	RefreshSSHConfig        func()
+	SaveServerProfile       func(p store.ServerProfile, password, passphrase string, clearSecrets bool)
+	DeleteServerProfile     func(id string)
+	HasServerSecret         func(id string) bool
+	CopyServerPassword      func(id string) (string, error)
+	TestServerConnection    func(p store.ServerProfile, password, passphrase string, done func(fingerprint string, err error))
+	TrustServerHostKey      func(knownHostsPath, authorizedLine string) error
+	ConnectServer           func(p store.ServerProfile, password, passphrase string, done func(ov sshhost.Overview, svcs sshhost.ServicesSnapshot, cmds []sshhost.CommandRecord, err error))
+	DisconnectServer        func(serverID string, force bool)
+	PollServerOverview      func(serverID string, done func(ov sshhost.Overview, cmds []sshhost.CommandRecord, err error))
+	RefreshServerServices   func(serverID string, done func(svcs sshhost.ServicesSnapshot, cmds []sshhost.CommandRecord, err error))
+	StartServerTerminal     func(spec sshhost.ExecSpec, onData func([]byte), onExit func(error)) (termbuf.ExecHandle, error)
+	OpenServerExternalTerm  func(p store.ServerProfile, done func(error))
+	StreamServerJournal     func(serverID, unit string, onLine func(string), onDone func(error)) func()
+	StartServerForward      func(p store.ServerProfile, localPort int, remoteHost string, remotePort int, hint string, done func(sshhost.TunnelInfo, error))
+	StartServerDockerBridge func(p store.ServerProfile, socketPath string, done func(sshhost.TunnelInfo, error))
+	StopServerTunnel        func(tunnelID string)
+	ReadServerFile          func(serverID, remotePath string, done func(sshhost.FilePreview, []sshhost.CommandRecord, error))
+	DownloadServerFile      func(serverID, remotePath string, done func(localPath string, bytes int64, cmds []sshhost.CommandRecord, err error))
+	UploadServerFile        func(serverID, remotePath string, done func(remoteDest string, bytes int64, cmds []sshhost.CommandRecord, err error))
+	RunServerSystemdAction  func(p store.ServerProfile, unit, action string, after func())
 	// DBPinnedTables maps a database scope key to pinned table keys shown in the Database Viewer tab strip.
 	DBPinnedTables map[string][]string
 	// DBSQLHistory maps a database scope key to recent executed SQL queries (newest first).
@@ -210,6 +301,18 @@ type App struct {
 	SetRedisTTL            func(sessionID uint64, key string, ttl time.Duration, done func(error))
 	DelRedisKey            func(sessionID uint64, key string, done func(error))
 	RunRedisCommand        func(sessionID uint64, args []string, done func(string, time.Duration, error))
+	LoadMongoCollections   func(sessionID uint64, done func([]dbview.MongoCollectionInfo, error))
+	FindMongoDocs          func(sessionID uint64, req dbview.MongoFindRequest, done func(dbview.MongoFindResult, error))
+	LoadMongoIndexes       func(sessionID uint64, collection string, done func([]dbview.MongoIndexInfo, error))
+	RunMongoAggregate      func(sessionID uint64, collection, pipelineJSON string, explain bool, done func(dbview.MongoFindResult, error))
+	InsertMongoDoc         func(sessionID uint64, collection, docJSON string, done func(string, error))
+	ReplaceMongoDoc        func(sessionID uint64, collection, idJSON, docJSON string, done func(error))
+	DeleteMongoDoc         func(sessionID uint64, collection, idJSON string, done func(error))
+	LoadSearchIndices      func(sessionID uint64, done func([]dbview.SearchIndexInfo, error))
+	LoadSearchMapping      func(sessionID uint64, index string, done func(string, error))
+	RunSearchQuery         func(sessionID uint64, req dbview.SearchQueryRequest, done func(dbview.SearchQueryResult, error))
+	UpsertSearchDoc        func(sessionID uint64, index, id, docJSON string, done func(string, error))
+	DeleteSearchDoc        func(sessionID uint64, index, id string, done func(error))
 	ListSSHConfigHosts     func() []string
 	SaveExportFile         func(defaultName, kind string, exts []string, data []byte, done func(path string, err error))
 	SaveBackupPath         func(defaultName string, exts []string, done func(path string, err error))
@@ -473,6 +576,8 @@ type App struct {
 	OpenDockerLogin       func([]string, func(error))
 	ListNamespaces        func(t kube.Target, done func([]string, error)) (stop func())
 	ListCustomDefinitions func(kube.Target, func(*kube.CustomDefinitions)) (stop func())
+	SearchKubeCleanup     func(t kube.Target, namespace, query string, extraCRDs []kube.CustomDefinition, done func(kube.CleanupScan, error)) (stop func())
+	LoadKubeRelated       func(t kube.Target, root kube.CleanupItem, done func(kube.CleanupScan, error)) (stop func())
 	ProbeCustomPresence   func(kube.Target, []kube.CustomDefinition, func(map[string]bool)) (stop func())
 	// ReadSecretValue reads one selected key and delivers its bytes through Window.Update.
 	ReadSecretValue func(kube.Target, kube.Secret, string, func([]byte, error)) (stop func())
@@ -517,9 +622,9 @@ type App struct {
 	RadarHooksInstalled    map[string]bool
 	RadarRefreshing        bool
 	radarRefreshPending    bool
-	popoverDockerCtxBtn    ui.Handle
-	popoverKubeCtxBtn      ui.Handle
-	popoverMCPProfileBtn   ui.Handle
+	popoverDockerCtxBtn    ui.Element
+	popoverKubeCtxBtn      ui.Element
+	popoverMCPProfileBtn   ui.Element
 	popoverComposeExpanded map[string]bool
 	// RefreshRadar scans live AI agent processes and merges them with hook
 	// events and recent usage sessions off the UI thread.
@@ -599,7 +704,7 @@ type App struct {
 	setup             setupState // where the new computer wizard is
 	blueprint         blueprintState
 	search            searchState
-	filterField       ui.Handle // the filter of the page shown, which / focuses
+	filterField       ui.Element // the filter of the page shown, which / focuses
 	router            *ui.Router
 	navHistory        []navEntry
 	navIndex          int
@@ -740,6 +845,9 @@ type App struct {
 	databaseTab           int                        // the tab of the databases page shown
 	databaseFilter        string                     // the databases table's filter
 	databaseErr           string                     // last terminal launch error on the Databases page
+	apiState              apiUIState                 // API client & HTTP/Webhook Inspector UI state
+	forge                 forgeUIState               // GitHub & GitLab Hub live state
+	servers               serversUIState             // Remote Servers (SSH) live state
 	databaseBusy          bool                       // a Docker database start/stop plan is being built
 	dbPings               map[string]dbPingState     // last on-demand ping result per server key
 	dockerTab             int                        // the tab of the Docker page shown
@@ -753,7 +861,6 @@ type App struct {
 	javaTab               int                        // the tab of the Java page shown
 	rustTab               int                        // the tab of the Rust page shown
 	rustToolchain         string                     // selected rustup toolchain for Targets/Components
-	rustToolchainLabel    string                     // ui.Select label binding for rustToolchain
 	rustToolchainInput    string                     // custom toolchain name or version to install via rustup
 	rustTargetInput       string                     // custom target triple to add via rustup target add
 	versionInput          map[string]*string         // custom version spec input per language page
@@ -892,7 +999,21 @@ func (a *App) resetTransientPopovers() {
 // NewApp returns the app showing the overview.
 func NewApp() *App {
 	a := &App{
-		router: ui.NewRouter(overview.path), ThemeMode: "system", VersionLists: true, ShowInDock: true, QuotaNotifyLow: true, UsageBudgetNotify: true, Locale: "en", usageTab: 1,
+		sig:                   newAppSignals(),
+		searchOpen:            ui.NewSignal(false),
+		searchQuery:           ui.NewSignal(""),
+		helpPopoverOpen:       ui.NewSignal(false),
+		headerStatusOpen:      ui.NewSignal(false),
+		themeModeSig:          ui.NewSignal("system"),
+		notFoundOpenSig:       ui.NewSignal(false),
+		router:                ui.NewRouter(overview.path),
+		ThemeMode:             "system",
+		VersionLists:          true,
+		ShowInDock:            true,
+		QuotaNotifyLow:        true,
+		UsageBudgetNotify:     true,
+		Locale:                "en",
+		usageTab:              1,
 		CommandTimeoutSec:     int(run.DefaultTimeout.Seconds()),
 		PackageTimeoutSec:     int(run.DefaultPackageTimeout.Seconds()),
 		resourcesProcSort:     tableSort{column: "cpu", desc: true},
@@ -905,307 +1026,611 @@ func NewApp() *App {
 	return a
 }
 
-// View builds the window: the sidebar and the page shown beside it.
-func (a *App) View(c *ui.Context) {
-	c.SetTheme(Theme(c.Theme()))
-	if a.welcomeStep != 0 {
-		a.welcome(c)
+// Go navigates to path in the router and notifies navigation listeners.
+func (a *App) Go(path string) {
+	if a.router == nil {
 		return
 	}
-	a.syncCluster()
-	a.syncDocker()
-	a.syncDatabaseSession()
-	a.syncProjectVolumes()
-	a.syncPackages()
-	a.syncDockerDetail(c)
-	a.syncDockerLogs()
-	a.syncHelmContent()
-	a.syncCustomDefinitions()
-	a.syncResourceYAML()
-	a.syncSecrets(c)
-	a.syncLogs()
-	a.syncTerminals()
-	a.syncForwardForm()
-	a.syncEnvVars()
-	a.syncStorageUsage()
-	if len(a.usageCache) > 0 && a.usageCache[0].key.snapshot != a.Snapshot {
-		a.usageCache = nil
+	a.router.Push(path)
+	a.NotifyNav()
+}
+
+// View builds the window once at mount: theme and vibrancy effects, welcome
+// tour or main shell with sidebar, router, shortcuts, and modal dialogs.
+func (a *App) View() {
+	c := ui.Current()
+	a.ensureSignals()
+	a.sig.winCtx = c
+	lastWinCtx = c
+	initSig(&a.searchOpen, false)
+	initSig(&a.searchQuery, "")
+	initSig(&a.helpPopoverOpen, false)
+	initSig(&a.headerStatusOpen, false)
+	initSig(&a.themeModeSig, a.ThemeMode)
+	initSig(&a.notFoundOpenSig, a.notFoundOpen)
+
+	c.SetMenuPresentation(ui.PopoverMenus)
+
+	type themeKey struct {
+		mode  string
+		prefs ui.Preferences
 	}
-	curRoute := a.router.Path()
-	if curRoute != a.lastRoute {
-		if a.lastRoute != "" {
-			a.resetTransientPopovers()
-			a.evictLeftRouteCaches(a.lastRoute, curRoute)
+	ui.Watch(func() themeKey {
+		a.readGeneral()
+		mode := a.ThemeMode
+		if mode == "" && a.themeModeSig != nil {
+			mode = a.themeModeSig.Get()
+		} else if a.themeModeSig != nil {
+			_ = a.themeModeSig.Get()
 		}
-		a.lastRoute = curRoute
-	}
-	if a.helpOpen && a.helpPage != curRoute {
-		a.helpOpen = false
-	}
-	if !a.anyTerminalFocused() {
-		c.OnShortcut(ui.Cmd, ui.KeyK, a.toggleSearch)
-		if curRoute != dbViewPage {
-			c.OnShortcut(ui.Cmd, ui.KeyR, a.Scan)
+		return themeKey{mode: mode, prefs: c.Preferences()}
+	}, func(k, _ themeKey) {
+		light := Theme(ui.LightTheme().WithPreferences(k.prefs))
+		dark := Theme(ui.DarkTheme().WithPreferences(k.prefs))
+		switch k.mode {
+		case "light":
+			c.SetTheme(light)
+		case "dark":
+			c.SetTheme(dark)
+		default:
+			c.SetThemes(light, dark)
 		}
+	})
+
+	c.Root().Style(style.Background(pal.Canvas))
+
+	inWelcome := ui.NewMemo(func() bool {
+		a.readGeneral()
+		return a.welcomeStep != 0
+	})
+	ui.Show(inWelcome, func() {
+		a.welcome()
+	}, func() {
+		a.shellView()
+	})
+}
+
+func (a *App) shellView() {
+	c := ui.Current()
+
+	type navKey struct {
+		loc   string
+		title string
+		rev   uint64
 	}
-	c.OnShortcut(ui.Cmd, ui.KeyComma, func() { a.router.Push(settings.path) })
-	if curRoute == kubeClusterPage {
-		c.OnShortcut(ui.Cmd, ui.KeyJ, a.toggleClusterKinds)
-		c.OnShortcut(ui.Cmd|ui.Shift, ui.KeyK, a.toggleContextSwitcher)
-	}
-	if curRoute == dbViewPage {
-		a.registerDBViewShortcuts(c)
-	}
-	if curRoute == dockerEnginePage {
-		switch {
-		case a.engine.containers.logs != nil && !a.engine.term.focused && (a.op == nil || !a.op.open):
-			c.OnShortcut(0, ui.KeyEscape, a.engine.containers.closeLogs)
-		case a.engine.containers.detail.id != "" && !a.engine.term.focused && (a.op == nil || !a.op.open):
-			c.OnShortcut(0, ui.KeyEscape, a.engine.containers.closeDetail)
+	ui.Watch(func() navKey {
+		return navKey{
+			loc:   a.router.Location(),
+			title: a.router.Title(),
+			rev:   a.readNav(),
 		}
-	}
-	if curRoute == packagesManagerPage {
-		switch {
-		case a.pkg.managerOpen:
-			c.OnShortcut(0, ui.KeyEscape, func() { a.pkg.managerOpen = false })
-		case a.pkg.detailKey != "" && (a.op == nil || !a.op.open):
-			c.OnShortcut(0, ui.KeyEscape, func() { a.pkg.detailKey = "" })
-		case len(a.packageChosen) > 0 && (a.op == nil || !a.op.open):
-			c.OnShortcut(0, ui.KeyEscape, func() { a.packageChosen = nil })
+	}, func(_, _ navKey) {
+		a.syncNavHistory()
+		curRoute := a.router.Path()
+		if curRoute != a.lastRoute {
+			if a.lastRoute != "" {
+				a.resetTransientPopovers()
+				a.evictLeftRouteCaches(a.lastRoute, curRoute)
+			}
+			a.lastRoute = curRoute
 		}
-	}
-	if curRoute == kubeClusterPage {
-		switch {
-		case a.cluster.kindsOpen:
-			c.OnShortcut(0, ui.KeyEscape, func() { a.cluster.kindsOpen = false })
-		case a.cluster.logs != nil && !a.cluster.term.focused && (a.op == nil || !a.op.open):
-			// Wherever the focus is, as the button that opened the log is gone.
-			c.OnShortcut(0, ui.KeyEscape, a.closeLogs)
-		case len(a.cluster.bulk.selected) > 0 && !a.cluster.term.focused && (a.op == nil || !a.op.open):
-			c.OnShortcut(0, ui.KeyEscape, a.cluster.bulk.clear)
+		a.syncAPITrafficRecording(curRoute)
+		if a.helpOpen && a.helpPage != curRoute {
+			a.helpOpen = false
+			if a.helpPopoverOpen != nil {
+				a.helpPopoverOpen.Set(false)
+			}
 		}
+	})
+
+	type syncKey struct {
+		loc     string
+		general uint64
+		snap    uint64
+		docker  uint64
+		kube    uint64
+		db      uint64
+		api     uint64
+		drawers uint64
 	}
-	if a.router.Path() == resourcesPage && a.resourcesSelectedPID != 0 && (a.op == nil || !a.op.open) {
-		c.OnShortcut(0, ui.KeyEscape, a.clearSelectedProcess)
-	}
-	if a.router.Path() == "/ai/agents" && a.agentSelected != "" && (a.op == nil || !a.op.open) {
-		c.OnShortcut(0, ui.KeyEscape, func() { a.agentSelected = "" })
-	}
-	if a.router.Path() == projectPage && !a.projectTerm.focused && (a.op == nil || !a.op.open) {
-		dir := a.router.Query("dir")
-		if a.activeProjectScriptLogs(dir) != nil {
-			c.OnShortcut(0, ui.KeyEscape, func() { a.scriptLogsKey = "" })
-		} else if a.projectLogs != nil && a.projectLogsDir == dir {
-			c.OnShortcut(0, ui.KeyEscape, a.closeProjectLogs)
+	ui.Watch(func() syncKey {
+		return syncKey{
+			loc:     a.router.Location(),
+			general: a.readGeneral(),
+			snap:    a.readSnap(),
+			docker:  a.readDocker(),
+			kube:    a.readKube(),
+			db:      a.readDB(),
+			api:     a.readAPI(),
+			drawers: a.readDrawers(),
 		}
+	}, func(_, _ syncKey) {
+		a.syncCluster()
+		a.syncDocker()
+		a.syncDatabaseSession()
+		a.syncProjectVolumes()
+		a.syncPackages()
+		a.syncDockerDetail()
+		a.syncDockerLogs()
+		a.syncHelmContent()
+		a.syncCustomDefinitions()
+		a.syncResourceYAML()
+		a.syncSecrets()
+		a.syncLogs()
+		a.syncTerminals()
+		a.syncForwardForm()
+		a.syncEnvVars()
+		a.syncStorageUsage()
+		if len(a.usageCache) > 0 && a.usageCache[0].key.snapshot != a.Snapshot {
+			a.usageCache = nil
+		}
+		a.syncAPITrafficRecording(a.router.Path())
+	})
+
+	type toastKey struct {
+		general uint64
+		ops     uint64
+		docker  uint64
+		kube    uint64
+		db      uint64
+		api     uint64
+		forge   uint64
+		ai      uint64
+		drawers uint64
 	}
-	if a.router.Path() == modelsPage && a.modelSelected != "" && !a.modelPullOpen && (a.op == nil || !a.op.open) {
-		c.OnShortcut(0, ui.KeyEscape, func() { a.modelSelected = "" })
-	}
+	ui.Watch(func() toastKey {
+		return toastKey{
+			general: a.readGeneral(),
+			ops:     a.readOps(),
+			docker:  a.readDocker(),
+			kube:    a.readKube(),
+			db:      a.readDB(),
+			api:     a.readAPI(),
+			forge:   a.readForge(),
+			ai:      a.readAI(),
+			drawers: a.readDrawers(),
+		}
+	}, func(_, _ toastKey) {
+		if a.planErr != "" {
+			// Long enough to read, and closed sooner by its button.
+			c.AddToast(ui.Toast{Title: a.planErr, Type: "error", Timeout: 10 * time.Second, Action: locales.OpClose(), OnAction: func() {}})
+			a.planErr = ""
+		}
+		if a.notice != "" {
+			c.Toast(a.notice)
+			a.notice = ""
+		}
+		if a.SettingsError == "" {
+			a.shownSettingsError = ""
+		} else if a.SettingsError != a.shownSettingsError {
+			c.AddToast(ui.Toast{Title: a.SettingsError, Type: "error", Timeout: 10 * time.Second, Action: locales.OpClose(), OnAction: func() {}})
+			a.shownSettingsError = a.SettingsError
+		}
+		if a.SettingsNotice == "" {
+			a.shownSettingsNotice = ""
+		} else if a.SettingsNotice != a.shownSettingsNotice {
+			c.Toast(a.SettingsNotice)
+			a.shownSettingsNotice = a.SettingsNotice
+		}
+	})
+
+	ui.Shortcut(ui.Cmd, ui.KeyK, func() {
+		if !a.anyTerminalFocused() {
+			a.toggleSearch()
+		}
+	})
+	ui.Show(func() bool { return a.router.Path() != dbViewPage }, func() {
+		ui.Shortcut(ui.Cmd, ui.KeyR, func() {
+			if !a.anyTerminalFocused() {
+				a.Scan()
+			}
+		})
+	})
+	ui.Shortcut(ui.Cmd, ui.KeyComma, func() { a.Go(settings.path) })
 	// A focused text field or interactive terminal types the slash; elsewhere
 	// it goes to the page's filter.
-	if !a.anyTerminalFocused() {
-		c.OnShortcut(0, ui.KeySlash, func() { a.filterField.Focus(c) })
-	}
-	if a.planErr != "" {
-		// Long enough to read, and closed sooner by its button.
-		c.AddToast(ui.Toast{Title: a.planErr, Type: "error", Timeout: 10 * time.Second, Action: locales.OpClose(), OnAction: func() {}})
-		a.planErr = ""
-	}
-	if a.notice != "" {
-		c.Toast(a.notice)
-		a.notice = ""
-	}
-	if a.SettingsError == "" {
-		a.shownSettingsError = ""
-	} else if a.SettingsError != a.shownSettingsError {
-		c.AddToast(ui.Toast{Title: a.SettingsError, Type: "error", Timeout: 10 * time.Second, Action: locales.OpClose(), OnAction: func() {}})
-		a.shownSettingsError = a.SettingsError
-	}
-	if a.SettingsNotice == "" {
-		a.shownSettingsNotice = ""
-	} else if a.SettingsNotice != a.shownSettingsNotice {
-		c.Toast(a.SettingsNotice)
-		a.shownSettingsNotice = a.SettingsNotice
-	}
-	c.SetMenuPresentation(ui.PopoverMenus)
-	t := c.Theme()
-	ui.Row(c).Fill().AlignItems(ui.Stretch).Background(Colors(t).Canvas).Children(func() {
-		a.sidebar(c)
-		a.router.View(c, func(r *ui.Route) {
-			if r.Match(agentPage) {
-				id := r.Query("id")
-				r.Title(agentTitle(id))
-				a.agentDetail(c, id)
-				return
-			}
-			if r.Match(kubeClusterPage) {
-				name := r.Query("context")
-				r.Title(name)
-				a.kubeClusterView(c, name)
-				return
-			}
-			if r.Match(dockerEnginePage) {
-				name := r.Query("context")
-				r.Title(name)
-				a.dockerEngineView(c, name)
-				return
-			}
-			if r.Match(dbViewPage) {
-				title := a.dbView.profile.Name
-				if title == "" {
-					title = locales.DatabasesTitle()
-				}
-				r.Title(title)
-				a.dbViewerView(c)
-				return
-			}
-			if r.Match(packagesManagerPage) {
-				path := r.Query("path")
-				title := locales.PackageManagersTitle()
-				if m, ok := a.packageManagerByPath(path); ok && m.Name != "" {
-					title = m.Name
-				}
-				r.Title(title)
-				a.packagesManagerView(c, path)
-				return
-			}
-			if r.Match(changesPage.path) {
-				r.Title(changesPage.title())
-				a.changesView(c, changesPage)
-				return
-			}
-			if r.Match(projectPage) {
-				dir := r.Query("dir")
-				r.Title(filepath.Base(dir))
-				a.project(c, dir)
-				return
-			}
-			for _, p := range pages() {
-				if r.Match(p.path) {
-					r.Title(p.title())
-					switch p.path {
-					case settings.path:
-						a.settingsPage(c)
-					case setupPage:
-						a.setupView(c)
-					case "/tools/node":
-						a.node(c, p)
-					case "/tools/jspm":
-						a.jspm(c, p)
-					case resourcesPage:
-						a.resourcesView(c, p)
-					case pathPage:
-						a.paths(c, p)
-					case "/system/packages":
-						a.packages(c, p)
-					case "/tools/databases":
-						a.databases(c, p)
-					case gitPage:
-						a.gitPageView(c, p)
-					case cliPage:
-						a.cliView(c, p)
-					case kubePage:
-						a.kubeView(c, p)
-					case portsPage:
-						if q := r.Query("filter"); q != a.portsFilterQuery {
-							a.portsFilterQuery = q
-							if q != "" {
-								a.portsTab = 0
-								a.portsFilter = q
-							}
-						}
-						a.portsView(c, p)
-					case instructionsPage:
-						a.instructionsView(c, p)
-					case usagePage:
-						a.usageView(c, p)
-					case quotasPage:
-						a.quotasView(c, p)
-					case mobilePage:
-						a.mobileView(c, p)
-					case editorsPage:
-						a.editorsView(c, p)
-					case cppPage:
-						a.cppView(c, p)
-					case modelsPage:
-						a.modelsView(c, p)
-					case "/tools/docker":
-						a.docker(c, p)
-					case "/tools/bun":
-						a.bun(c, p)
-					case "/tools/go":
-						a.goPage(c, p)
-					case "/tools/php":
-						a.php(c, p)
-					case "/tools/python":
-						a.python(c, p)
-					case "/tools/dotnet":
-						a.dotnet(c, p)
-					case "/tools/ruby":
-						a.ruby(c, p)
-					case "/tools/java":
-						a.javaPage(c, p)
-					case "/tools/rust":
-						a.rust(c, p)
-					case projectsPage.path:
-						a.projectList(c, p)
-					case cleanupPage:
-						a.cleanupView(c, p)
-					case updatesPage:
-						a.updatesView(c, p)
-					case problemsPage:
-						a.problemsView(c, p)
-					case overview.path:
-						a.overviewPage(c, p)
-					case "/ai/agents":
-						a.agentsPage(c, p)
-					case skillsPage:
-						a.skillsPage(c, p)
-					case mcpPage:
-						a.mcpPageView(c, p)
-					default:
-						a.stub(c, p)
-					}
-					return
-				}
-			}
-			r.Title(overview.title())
-			a.overviewPage(c, overview)
-		}).Grow(1).MinWidth(0).Background(Colors(t).Canvas)
+	ui.Shortcut(0, ui.KeySlash, func() {
+		if !a.anyTerminalFocused() {
+			a.filterField.Focus()
+		}
 	})
-	a.addDialog(c)
-	a.cloneDialog(c)
-	a.createProjectDialog(c)
-	a.workspaceDialogView(c)
-	a.newWorktreeDialogView(c)
-	a.onboardingDialogView(c)
-	a.searchDialog(c)
-	a.preparationView(c)
-	a.colimaResizeDialog(c)
-	a.wslConfigDialog(c)
-	a.wslDistroDialog(c)
-	a.dockerPullDialog(c)
-	a.gitCreateSSHKeyDialog(c)
-	a.operationView(c)
-	a.blueprintDialogs(c)
-	a.gitPublishSSHKeyDialog(c)
-	a.globalInstructionsDialog(c)
-	a.sharedInstructionsDialog(c)
-	a.projectInstructionsCreateDialog(c)
-	a.mcpFormDialog(c)
-	a.mcpProfileDialog(c)
-	a.skillDiffDialog(c)
-	a.skillCreateDialog(c)
-	a.usageBudgetDialog(c)
-	a.tunnelShareDialog(c)
-	a.dbConnectionDialog(c)
-	a.dbBackupDialogView(c)
-	a.dbCreateDBDialogView(c)
-	a.dbDropDBDialogView(c)
-	a.dbStagedSQLDialogView(c)
-	a.dbSQLConfirmDialogView(c)
-	a.dbExpandFieldDialogView(c)
+	ui.Show(func() bool { return a.router.Path() == kubeClusterPage }, func() {
+		ui.Shortcut(ui.Cmd, ui.KeyJ, a.toggleClusterKinds)
+		ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyK, a.toggleContextSwitcher)
+	})
+	ui.Show(func() bool { return a.router.Path() == dbViewPage }, func() {
+		a.registerDBViewShortcuts()
+	})
+	ui.Show(func() bool {
+		a.readDocker()
+		a.readKube()
+		a.readOps()
+		a.readGeneral()
+		a.readSnap()
+		a.readResources()
+		a.readAI()
+		a.readDrawers()
+		return a.hasEscapablePanel()
+	}, func() {
+		ui.Shortcut(0, ui.KeyEscape, a.handleEscapePanel)
+	})
+
+	shellTitleBar := c.TitleBar()
+	ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Stretch), style.Background(pal.Sidebar)).Children(func() {
+		a.sidebar()
+		ui.Box().Key("content-island").Style(
+			style.Grow(1), style.MinWidth(0), style.MinHeight(0),
+			style.Overflow(style.Clip),
+			style.Background(pal.Canvas),
+			style.Dynamic(func() style.Attr {
+				if shellTitleBar.Get().Right > 0 {
+					return style.Of(
+						style.BorderWidth(0, 0, 0, 1),
+						style.BorderColor(pal.Divider),
+					)
+				}
+				return style.Of(
+					style.Margin(8, 8, 8, 0),
+					style.Radius(14),
+					style.BorderWidth(1),
+					style.BorderColor(pal.Divider),
+					style.Shadow(style.BoxShadow{Y: 2, Blur: 10, Spread: -2, Color: pal.Shadow}),
+				)
+			}),
+		).Children(func() {
+			a.router.View(func(r *ui.Route) {
+				ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.MinWidth(0), style.MinHeight(0), style.Background(pal.Canvas)).Children(func() {
+					if r.Match(agentPage) {
+						r.Title(func() string {
+							a.readGeneral()
+							return agentTitle(r.Query("id"))
+						})
+						ui.DynamicOn(func() string { return r.Query("id") }, func(id string) {
+							a.agentDetail(id)
+						})
+						return
+					}
+					if r.Match(kubeClusterPage) {
+						r.Title(func() string { return r.Query("context") })
+						ui.DynamicOn(func() string { return r.Query("context") }, func(name string) {
+							a.kubeClusterView(name)
+						})
+						return
+					}
+					if r.Match(dockerEnginePage) {
+						r.Title(func() string { return r.Query("context") })
+						ui.DynamicOn(func() string { return r.Query("context") }, func(name string) {
+							a.dockerEngineView(name)
+						})
+						return
+					}
+					if r.Match(dbViewPage) {
+						r.Title(func() string {
+							a.readDB()
+							a.readGeneral()
+							if a.dbView.profile.Name != "" {
+								return a.dbView.profile.Name
+							}
+							return locales.DatabasesTitle()
+						})
+						a.dbViewerView()
+						return
+					}
+					if r.Match(apiWorkspacePage) {
+						r.Title(func() string {
+							a.readAPI()
+							a.readGeneral()
+							if a.apiState.activeSourceName != "" {
+								return a.apiState.activeSourceName
+							}
+							return locales.ApiWorkspaceTitle()
+						})
+						a.apiWorkspaceView()
+						return
+					}
+					if r.Match(apiInspectorPage) {
+						r.Title(func() string { a.readGeneral(); return locales.ApiInspectorTitle() })
+						a.apiInspectorView()
+						return
+					}
+					if r.Match(serverLivePage) {
+						r.Title(func() string {
+							a.readServers()
+							a.readGeneral()
+							if name := a.servers.activeProfile.DisplayName(); name != "" {
+								return name
+							}
+							return locales.ServersTitle()
+						})
+						a.serverLiveView()
+						return
+					}
+					if r.Match(forgeHostPage) {
+						type forgeRouteKey struct{ host, repo, tab, pr string }
+						r.Title(func() string {
+							a.readForge()
+							a.readGeneral()
+							hostID := r.Query("host")
+							repo := r.Query("repo")
+							title := locales.ForgeSectionTitle()
+							if h, ok := store.FindForgeHost(a.ForgeHosts, hostID); ok {
+								title = h.DisplayName()
+							}
+							if repo != "" {
+								title = repo
+							}
+							return title
+						})
+						ui.DynamicOn(func() forgeRouteKey {
+							return forgeRouteKey{r.Query("host"), r.Query("repo"), r.Query("tab"), r.Query("pr")}
+						}, func(k forgeRouteKey) {
+							a.forgeHostView(k.host, k.repo, k.tab, k.pr)
+						})
+						return
+					}
+					if r.Match(packagesManagerPage) {
+						r.Title(func() string {
+							a.readSnap()
+							a.readGeneral()
+							path := r.Query("path")
+							title := locales.PackageManagersTitle()
+							if m, ok := a.packageManagerByPath(path); ok && m.Name != "" {
+								title = m.Name
+							}
+							return title
+						})
+						ui.DynamicOn(func() string { return r.Query("path") }, func(path string) {
+							a.packagesManagerView(path)
+						})
+						return
+					}
+					if r.Match(changesPage.path) {
+						r.Title(func() string { a.readGeneral(); return changesPage.title() })
+						a.changesView(changesPage)
+						return
+					}
+					if r.Match(projectPage) {
+						r.Title(func() string { return filepath.Base(r.Query("dir")) })
+						ui.DynamicOn(func() string { return r.Query("dir") }, func(dir string) {
+							a.project(dir)
+						})
+						return
+					}
+					for _, p := range pages() {
+						if r.Match(p.path) {
+							r.Title(func() string { a.readGeneral(); return p.title() })
+							switch p.path {
+							case settings.path:
+								a.settingsPage()
+							case setupPage:
+								a.setupView()
+							case "/tools/node":
+								a.node(p)
+							case "/tools/jspm":
+								a.jspm(p)
+							case resourcesPage:
+								a.resourcesView(p)
+							case pathPage:
+								a.paths(p)
+							case "/system/packages":
+								a.packages(p)
+							case "/tools/databases":
+								a.databases(p)
+							case apiPage:
+								a.apiHubView(p)
+							case serversPage:
+								a.serversHubView(p)
+							case gitPage:
+								a.gitPageView(p)
+							case cliPage:
+								a.cliView(p)
+							case kubePage:
+								a.kubeView(p)
+							case portsPage:
+								ui.Watch(func() string { return r.Query("filter") }, func(q, _ string) {
+									if q != a.portsFilterQuery {
+										a.portsFilterQuery = q
+										if q != "" {
+											a.portsTab = 0
+											a.portsFilter = q
+											a.Notify()
+										}
+									}
+								})
+								a.portsView(p)
+							case instructionsPage:
+								a.instructionsView(p)
+							case usagePage:
+								a.usageView(p)
+							case quotasPage:
+								a.quotasView(p)
+							case mobilePage:
+								a.mobileView(p)
+							case editorsPage:
+								a.editorsView(p)
+							case cppPage:
+								a.cppView(p)
+							case modelsPage:
+								a.modelsView(p)
+							case "/tools/docker":
+								a.docker(p)
+							case "/tools/bun":
+								a.bun(p)
+							case "/tools/go":
+								a.goPage(p)
+							case "/tools/php":
+								a.php(p)
+							case "/tools/python":
+								a.python(p)
+							case "/tools/dotnet":
+								a.dotnet(p)
+							case "/tools/ruby":
+								a.ruby(p)
+							case "/tools/java":
+								a.javaPage(p)
+							case "/tools/rust":
+								a.rust(p)
+							case projectsPage.path:
+								a.projectList(p)
+							case cleanupPage:
+								a.cleanupView(p)
+							case updatesPage:
+								a.updatesView(p)
+							case problemsPage:
+								a.problemsView(p)
+							case overview.path:
+								a.overviewPage(p)
+							case "/ai/agents":
+								a.agentsPage(p)
+							case skillsPage:
+								a.skillsPage(p)
+							case mcpPage:
+								a.mcpPageView(p)
+							default:
+								a.stub(p)
+							}
+							return
+						}
+					}
+					r.Title(func() string { a.readGeneral(); return overview.title() })
+					a.overviewPage(overview)
+				})
+			}).Style(style.Width(style.Fill), style.Height(style.Fill), style.MinWidth(0), style.MinHeight(0), style.Background(pal.Canvas))
+		})
+	})
+	a.addDialog()
+	a.cloneDialog()
+	a.createProjectDialog()
+	a.workspaceDialogView()
+	a.newWorktreeDialogView()
+	a.onboardingDialogView()
+	a.searchDialog()
+	a.preparationView()
+	a.colimaResizeDialog()
+	a.wslConfigDialog()
+	a.wslDistroDialog()
+	a.dockerPullDialog()
+	a.gitCreateSSHKeyDialog()
+	a.operationView()
+	a.blueprintDialogs()
+	a.gitPublishSSHKeyDialog()
+	a.globalInstructionsDialog()
+	a.sharedInstructionsDialog()
+	a.projectInstructionsCreateDialog()
+	a.mcpFormDialog()
+	a.mcpProfileDialog()
+	a.skillDiffDialog()
+	a.skillCreateDialog()
+	a.usageBudgetDialog()
+	a.tunnelShareDialog()
+	a.dbConnectionDialog()
+	a.dbBackupDialogView()
+	a.dbCreateDBDialogView()
+	a.dbDropDBDialogView()
+	a.dbStagedSQLDialogView()
+	a.dbSQLConfirmDialogView()
+	a.dbExpandFieldDialogView()
+	a.apiDialogsView()
+	a.forgeDialogsView()
+	a.serversDialogsView()
+}
+
+func (a *App) hasEscapablePanel() bool {
+	if a.router == nil {
+		return false
+	}
+	opOpen := a.op != nil && a.op.open
+	switch a.router.Path() {
+	case dockerEnginePage:
+		return !a.engine.term.focused && !opOpen && (a.engine.containers.logs != nil || a.engine.containers.detail.id != "")
+	case packagesManagerPage:
+		return a.pkg.managerOpen || (!opOpen && (a.pkg.detailKey != "" || len(a.packageChosen) > 0))
+	case kubeClusterPage:
+		return a.cluster.kindsOpen || (!a.cluster.term.focused && !opOpen && (a.cluster.logs != nil || len(a.cluster.bulk.selected) > 0))
+	case resourcesPage:
+		return a.resourcesSelectedPID != 0 && !opOpen
+	case "/ai/agents":
+		return a.agentSelected != "" && !opOpen
+	case projectPage:
+		if a.projectTerm.focused || opOpen {
+			return false
+		}
+		dir := a.router.Query("dir")
+		return a.activeProjectScriptLogs(dir) != nil || (a.projectLogs != nil && a.projectLogsDir == dir)
+	case modelsPage:
+		return a.modelSelected != "" && !a.modelPullOpen && !opOpen
+	}
+	return false
+}
+
+func (a *App) handleEscapePanel() {
+	if a.router == nil {
+		return
+	}
+	opOpen := a.op != nil && a.op.open
+	switch a.router.Path() {
+	case dockerEnginePage:
+		switch {
+		case a.engine.containers.logs != nil && !a.engine.term.focused && !opOpen:
+			a.engine.containers.closeLogs()
+			a.NotifyDocker()
+			a.NotifyDrawers()
+		case a.engine.containers.detail.id != "" && !a.engine.term.focused && !opOpen:
+			a.engine.containers.closeDetail()
+			a.NotifyDocker()
+		}
+	case packagesManagerPage:
+		switch {
+		case a.pkg.managerOpen:
+			a.pkg.managerOpen = false
+			a.NotifyScan()
+		case a.pkg.detailKey != "" && !opOpen:
+			a.pkg.detailKey = ""
+			a.NotifyScan()
+		case len(a.packageChosen) > 0 && !opOpen:
+			a.packageChosen = nil
+			a.NotifyScan()
+		}
+	case kubeClusterPage:
+		switch {
+		case a.cluster.kindsOpen:
+			a.cluster.kindsOpen = false
+			a.NotifyKube()
+		case a.cluster.logs != nil && !a.cluster.term.focused && !opOpen:
+			a.closeLogs()
+			a.NotifyKube()
+			a.NotifyDrawers()
+		case len(a.cluster.bulk.selected) > 0 && !a.cluster.term.focused && !opOpen:
+			a.cluster.bulk.clear()
+			a.NotifyKube()
+		}
+	case resourcesPage:
+		if a.resourcesSelectedPID != 0 && !opOpen {
+			a.clearSelectedProcess()
+			a.NotifyResources()
+		}
+	case "/ai/agents":
+		if a.agentSelected != "" && !opOpen {
+			a.agentSelected = ""
+			a.NotifyAI()
+		}
+	case projectPage:
+		if !a.projectTerm.focused && !opOpen {
+			dir := a.router.Query("dir")
+			if a.activeProjectScriptLogs(dir) != nil {
+				a.scriptLogsKey = ""
+				a.NotifyDrawers()
+			} else if a.projectLogs != nil && a.projectLogsDir == dir {
+				a.closeProjectLogs()
+				a.NotifyDrawers()
+			}
+		}
+	case modelsPage:
+		if a.modelSelected != "" && !a.modelPullOpen && !opOpen {
+			a.modelSelected = ""
+			a.NotifyAI()
+		}
+	}
 }
 
 // evictLeftRouteCaches drops reloadable per-page caches when navigating away
@@ -1237,6 +1662,12 @@ func (a *App) evictLeftRouteCaches(prev, cur string) {
 		if cur != modelsPage {
 			a.modelDetails = nil
 		}
+	case forgeHostPage, projectPage:
+		if cur != forgeHostPage && cur != projectPage {
+			a.stopForgeLiveStreams()
+		}
+	case serverLivePage:
+		a.serverSyncOnRoute(cur)
 	}
 }
 
@@ -1284,6 +1715,8 @@ func (a *App) SetWindowHidden(hidden bool) {
 		a.updatesCache = updatesMemo{}
 		a.candidatesCache = candidatesMemo{}
 		a.pkg.tableCache = pkgTableMemo{}
+		a.Notify()
+		a.NotifyResources()
 		return
 	}
 	if a.router != nil {
@@ -1295,6 +1728,7 @@ func (a *App) SetWindowHidden(hidden bool) {
 		a.syncProjectLogs()
 		a.syncPackages()
 	}
+	a.Notify()
 }
 
 // Scan starts a scan, as the header and the sidebar do, unless one is
@@ -1302,6 +1736,7 @@ func (a *App) SetWindowHidden(hidden bool) {
 func (a *App) Scan() {
 	if a.OnScan != nil && !a.Scanning {
 		a.Scanning = true
+		a.Notify()
 		a.OnScan()
 	}
 }
@@ -1311,17 +1746,18 @@ func (a *App) Scan() {
 func (a *App) RestartScan() {
 	if a.OnScan != nil {
 		a.Scanning = true
+		a.Notify()
 		a.OnScan()
 	}
 }
 
 // stub is a page still to be built: its header and "Coming soon".
-func (a *App) stub(c *ui.Context, p page) {
-	ui.Column(c).Fill().Children(func() {
-		a.header(c, p.title(), p.subtitle())
-		ui.Column(c).Grow(1).Center().Gap(8).Children(func() {
-			ui.Icon(c, mustIcon(p.icon)).Size(28, 28).TextColor(Colors(c.Theme()).TextFaint)
-			ui.Text(c, locales.ComingSoon()).TextColor(c.Theme().TextMuted)
+func (a *App) stub(p page) {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		a.header(p.title(), p.subtitle())
+		ui.Column().Style(style.Grow(1), style.Align(style.Center), style.Justify(style.Center), style.Gap(8)).Children(func() {
+			ui.Icon(mustIcon(p.icon)).Style(style.Width(28), style.Height(28), style.TextColor(pal.TextFaint))
+			ui.Text(func() string { a.readGeneral(); return locales.ComingSoon() }).Style(style.TextColor(style.Palette.TextMuted))
 		})
 	})
 }
@@ -1329,8 +1765,8 @@ func (a *App) stub(c *ui.Context, p page) {
 // header is the top of a page: its title and subtitle, and on the right
 // its actions. It drags the window, and keeps clear of the window
 // controls on Windows and Linux.
-func (a *App) header(c *ui.Context, title, subtitle string) {
-	a.headerWith(c, title, subtitle, headerExtras{})
+func (a *App) header(title, subtitle string) {
+	a.headerWith(title, subtitle, headerExtras{})
 }
 
 // navEntry tracks a visited router location and its title for informative
@@ -1407,34 +1843,60 @@ type headerExtras struct {
 	help                   func()
 }
 
-// headerWith is header with the page's extras.
-func (a *App) headerWith(c *ui.Context, title, subtitle string, x headerExtras) {
-	t := c.Theme()
-	pal := Colors(t)
-	right := float32(28)
-	if bar := c.TitleBar(); bar.Right > 0 {
-		right = bar.Right + 12
+func stringReader[V ui.StringValue](v V) func() string {
+	switch x := any(v).(type) {
+	case string:
+		return func() string { return x }
+	case func() string:
+		return x
+	case *ui.Signal[string]:
+		return x.Get
+	case *ui.Memo[string]:
+		return x.Get
+	default:
+		return func() string { return "" }
 	}
-	ui.Row(c).Height(56).Shrink(0).AlignItems(ui.Center).Gap(8).Padding(0, right, 0, 20).
-		DragWindow().Children(func() {
-		a.historyNav(c)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+}
+
+// headerWith is header with the page's extras.
+func (a *App) headerWith(title, subtitle string, x headerExtras) {
+	bar := ui.Current().TitleBar()
+	ui.Row().Style(
+		style.Height(56), style.NoShrink(true), style.Align(style.Center), style.Gap(8),
+		style.Padding(func() style.Edges {
+			right := float32(28)
+			if r := bar.Get().Right; r > 0 {
+				right = r + 12
+			}
+			return style.Pad(0, right, 0, 20)
+		}),
+	).DragWindow().Children(func() {
+		a.historyNav()
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
 			if x.rootClick != nil && x.rootLabel != "" {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					breadcrumbRoot(c, "header-root", x.rootIcon, x.rootLabel, x.rootTooltip, x.rootClick)
-					pathSlash(c)
-					ui.Text(c, title).FontSize(15).FontWeight(600).SingleLine()
+				ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+					breadcrumbRoot("header-root", x.rootIcon, x.rootLabel, x.rootTooltip, x.rootClick)
+					pathSlash()
+					ui.Text(title).Style(style.FontSize(15), style.FontWeight(600), style.SingleLine(true))
 				})
 			} else {
-				ui.Text(c, title).FontSize(15).FontWeight(600).SingleLine()
+				ui.Text(title).Style(style.FontSize(15), style.FontWeight(600), style.SingleLine(true))
 			}
-			clippedTip(c, subtitle, "", 11.5, 0).TextColor(pal.TextFaint)
+			sub := ui.Text(subtitle).Style(style.FontSize(11.5), style.SingleLine(true), style.TextColor(pal.TextFaint))
+			if subtitle != "" {
+				sub.Tooltip(func() string {
+					if sub.Truncated().Get() {
+						return subtitle
+					}
+					return ""
+				})
+			}
 		})
 		if x.before != nil {
 			x.before()
 		}
 		if x.help != nil {
-			a.helpInfoButton(c, a.router.Path(), x.help)
+			a.helpInfoButton(ui.Untrack(a.router.Path), x.help)
 		}
 		if x.after != nil {
 			x.after()
@@ -1444,247 +1906,350 @@ func (a *App) headerWith(c *ui.Context, title, subtitle string, x headerExtras) 
 
 // historyNav renders browser-like Back / Forward buttons wired to ui.Router,
 // separated from the page title or breadcrumbs by a subtle vertical divider.
-func (a *App) historyNav(c *ui.Context) {
-	a.syncNavHistory()
-	t := c.Theme()
-	pal := Colors(t)
-	canBack := a.router.CanGoBack()
-	canFwd := a.router.CanGoForward()
-	backTip := locales.NavBack()
-	if canBack {
-		backTip = a.navHistoryTooltip(backTip, -1)
+func (a *App) historyNav() {
+	canBack := ui.NewMemo(func() bool { return a.router.CanGoBack() })
+	canFwd := ui.NewMemo(func() bool { return a.router.CanGoForward() })
+	backTip := func() string {
+		a.readGeneral()
+		a.readNav()
+		_ = a.router.Location()
+		_ = a.router.Title()
+		a.syncNavHistory()
+		base := locales.NavBack()
+		if a.router.CanGoBack() {
+			return a.navHistoryTooltip(base, -1)
+		}
+		return base
 	}
-	fwdTip := locales.NavForward()
-	if canFwd {
-		fwdTip = a.navHistoryTooltip(fwdTip, +1)
+	fwdTip := func() string {
+		a.readGeneral()
+		a.readNav()
+		_ = a.router.Location()
+		_ = a.router.Title()
+		a.syncNavHistory()
+		base := locales.NavForward()
+		if a.router.CanGoForward() {
+			return a.navHistoryTooltip(base, +1)
+		}
+		return base
 	}
-	ui.Row(c.Key("history-nav")).Gap(2).Padding(0, 2, 0, 0).Shrink(0).AlignItems(ui.Center).Children(func() {
-		navBtn := func(key, icon, label, tooltip string, enabled bool, onClick func()) {
-			b := ui.ButtonBase(c.Key(key)).Size(24, 24).Shrink(0).Radius(6).Center().
-				Label(label).Tooltip(tooltip).Disabled(!enabled).OnClick(onClick)
-			col := pal.TextFaint.Alpha(0.45)
-			if enabled {
-				col = t.TextMuted
-				if b.Hovered() {
-					b.Background(pal.Muted)
-					col = t.Text
-				}
-			}
+	ui.Row().Key("history-nav").Style(style.Gap(2), style.Padding(0, 2, 0, 0), style.NoShrink(true), style.Align(style.Center)).Children(func() {
+		navBtn := func(key, icon string, label, tooltip func() string, enabled *ui.Memo[bool], onClick func()) {
+			b := ui.ButtonBase().Key(key).Group().Style(
+				style.Width(24), style.Height(24), style.NoShrink(true), style.Radius(6),
+				style.Align(style.Center), style.Justify(style.Center),
+				style.When(enabled, style.Hover(style.Background(pal.Muted))),
+				colorFade,
+			).Label(label).Tooltip(tooltip).Disabled(func() bool { return !enabled.Get() }).OnClick(onClick)
 			b.Children(func() {
-				ui.Icon(c, Icon(icon)).Size(16, 16).TextColor(col)
+				ui.Icon(Icon(icon)).Style(
+					style.Width(16), style.Height(16),
+					style.TextColor(func() style.Color {
+						if enabled.Get() {
+							return style.Palette.TextMuted
+						}
+						return pal.TextFaint.Alpha(0.45)
+					}),
+					style.When(enabled, style.GroupHover(style.TextColor(style.Palette.Text))),
+				)
 			})
 		}
-		navBtn("nav-back", "chevron-left", locales.NavBack(), backTip, canBack, a.router.Back)
-		navBtn("nav-forward", "chevron-right", locales.NavForward(), fwdTip, canFwd, a.router.Forward)
-		ui.Box(c.Key("history-divider")).Width(1).Height(16).Shrink(0).Margin(0, 2, 0, 6).Background(pal.Divider)
+		navBtn("nav-back", "chevron-left", func() string { a.readGeneral(); return locales.NavBack() }, backTip, canBack, a.router.Back)
+		navBtn("nav-forward", "chevron-right", func() string { a.readGeneral(); return locales.NavForward() }, fwdTip, canFwd, a.router.Forward)
+		ui.Box().Key("history-divider").Style(style.Width(1), style.Height(16), style.NoShrink(true), style.Margin(0, 2, 0, 6), style.Background(pal.Divider))
 	})
 }
 
 // breadcrumbRoot renders a clickable section root pill at the start of a
 // breadcrumb trail (e.g. "[icon] Docker › colima" or "[icon] Projects › hearth").
-func breadcrumbRoot(c *ui.Context, key, icon, label, tooltip string, onClick func()) {
-	t := c.Theme()
-	pal := Colors(t)
+func breadcrumbRoot(key, icon, label, tooltip string, onClick func()) {
 	accLabel := tooltip
 	if accLabel == "" {
 		accLabel = label
 	}
-	b := ui.ButtonBase(c.Key(key)).Height(controlHeight).Padding(0, 8).Radius(8).
-		AlignItems(ui.Center).Gap(6).Shrink(0).Label(accLabel).OnClick(onClick)
+	b := ui.ButtonBase().Key(key).Group().Style(
+		style.Height(controlHeight), style.Padding(0, 8), style.Radius(8),
+		style.Align(style.Center), style.Gap(6), style.NoShrink(true),
+		style.Background(style.Transparent),
+		style.Hover(style.Background(pal.Muted)),
+		colorFade,
+	).Label(accLabel).OnClick(onClick)
 	if tooltip != "" && tooltip != label {
 		b.Tooltip(tooltip)
 	}
-	bg := ui.Transparent
-	col := t.Text.Alpha(0.82)
-	if b.Hovered() {
-		bg = pal.Muted
-		col = t.Text
-	}
-	b.Background(bg)
 	b.Children(func() {
 		if icon != "" {
-			iconOrLogo(c, icon, 16, col)
+			iconOrLogo(icon, 16, style.Palette.Text.Alpha(0.82))
 		}
-		ui.Text(c, label).FontSize(13.5).FontWeight(500).TextColor(col).SingleLine()
+		ui.Text(label).Style(
+			style.FontSize(13.5), style.FontWeight(500), style.SingleLine(true),
+			style.TextColor(style.Palette.Text.Alpha(0.82)),
+			style.GroupHover(style.TextColor(style.Palette.Text)),
+		)
 	})
 }
 
 // helpInfoButton renders a toolbar-matched (i) button that toggles a floating
 // help popover anchored below its trailing edge.
-func (a *App) helpInfoButton(c *ui.Context, key string, content func()) {
-	t := c.Theme()
-	pal := Colors(t)
-	open := a.helpOpen && a.helpPage == key
-	btn := ui.Button(c.Key("help-info:"+key), "").Label(locales.HelpInfoLabel()).Tooltip(locales.HelpInfoLabel()).
-		Size(controlHeight, controlHeight).Shrink(0).Padding(0).OnClick(func() {
-		if a.helpOpen && a.helpPage == key {
-			a.helpOpen = false
-			return
+func (a *App) helpInfoButton(key string, content func()) {
+	open := ui.NewSignal(false)
+	ui.Watch(a.router.Path, func(path, prev string) {
+		if prev != "" && path != prev && open.Peek() {
+			open.Set(false)
 		}
-		a.helpPage = key
-		a.helpOpen = true
 	})
-	iconCol := t.TextMuted
-	if open {
-		btn.Background(t.SurfacePressed).NoShadow()
-		iconCol = t.Text
-	}
+	ui.Watch(open.Get, func(on, prev bool) {
+		if !on && prev && a.helpPage == key {
+			a.helpOpen = false
+			if a.helpPopoverOpen != nil {
+				a.helpPopoverOpen.Set(false)
+			}
+		}
+	})
+	btn := ui.Button("").Key("help-info:"+key).Group().
+		Label(func() string { a.readGeneral(); return locales.HelpInfoLabel() }).
+		Tooltip(func() string { a.readGeneral(); return locales.HelpInfoLabel() }).
+		Style(
+			style.Width(controlHeight), style.Height(controlHeight), style.NoShrink(true), style.Padding(0),
+			style.When(open, style.Background(style.Palette.SurfacePressed), style.Shadow(style.BoxShadow{})),
+		).OnClick(func() {
+		next := !open.Peek()
+		open.Set(next)
+		a.helpOpen = next
+		if next {
+			a.helpPage = key
+		}
+		if a.helpPopoverOpen != nil {
+			a.helpPopoverOpen.Set(next)
+		}
+	})
 	btn.Children(func() {
-		ui.Icon(c, Icon("info")).Size(15, 15).TextColor(iconCol)
+		ui.Icon(Icon("info")).Style(
+			style.Width(15), style.Height(15),
+			style.TextColor(style.Palette.TextMuted),
+			style.GroupHover(style.TextColor(style.Palette.Text)),
+			style.When(open, style.TextColor(style.Palette.Text)),
+		)
 	})
-	if a.helpPage == key {
-		ui.PopoverBase(c.Key("help-popover:"+key), btn, &a.helpOpen, func(panel ui.Element) {
-			panel.AttachTo(btn, ui.AnchorBottomEnd, ui.AnchorTopEnd).Margin(6, 0, 0, 0).
-				Width(344).MaxHeight(520).Radius(12).Clip().
-				Background(t.Surface).BorderWidth(1).BorderColor(pal.ControlBorder).
-				Shadow(0, 10, 28, 0, ui.RGBA(0, 0, 0, 0.14)).Transition(menuMotion).
-				Children(func() {
-					ui.Scroll(c).Grow(1).Children(func() {
-						ui.Column(c).Children(content)
-					})
-				})
+	ui.PopoverBase(btn, open, func(panel ui.Element) {
+		panel.Key("help-popover:"+key).Style(
+			style.Margin(6, 0, 0, 0),
+			style.Width(344), style.MaxHeight(520), style.Radius(12), style.Overflow(style.Clip),
+			style.Background(colorMenuBg),
+			style.BorderWidth(1), style.BorderColor(colorMenuBorder),
+			style.Shadow(
+				style.BoxShadow{Y: 12, Blur: 32, Spread: -4, Color: colorMenuShadowFar},
+				style.BoxShadow{Y: 2, Blur: 8, Color: colorMenuShadowNear},
+			),
+			menuMotion,
+		).Children(func() {
+			ui.ScrollView().Style(style.Grow(1)).Children(func() {
+				ui.Column().Children(content)
+			})
 		})
+	}, ui.Placement{Side: ui.SideBottom, Align: style.End})
+}
+
+// liveHeader renders the unified 56px draggable header bar for nested live
+// workspace views (Docker Engine, Kubernetes, Databases, Servers, Forge, API,
+// Package Managers) with OS TitleBar clearance and Back/Forward history nav.
+func (a *App) liveHeader(body func()) {
+	titleBar := ui.Current().TitleBar()
+	ui.Row().Style(
+		style.Height(56),
+		style.NoShrink(true),
+		style.Align(style.Center),
+		style.Gap(6),
+		style.Dynamic(func() style.Attr {
+			right := pagePadX
+			if bar := titleBar.Get(); bar.Right > 0 {
+				right = bar.Right + 12
+			}
+			return style.Padding(0, right, 0, 20)
+		}),
+	).DragWindow().Children(func() {
+		a.historyNav()
+		body()
+	})
+}
+
+// headerIconButton renders a unified 28x28 (controlHeight) bordered toolbar
+// icon button for page headers (matching headerRefreshButton and helpInfoButton).
+func headerIconButton(key, iconName, tooltip string, danger bool, onClick func()) ui.Element {
+	hoverCol := style.Palette.Text
+	if danger {
+		hoverCol = pal.DangerText
 	}
+	return ui.Button("").Key(key).Label(tooltip).Tooltip(tooltip).
+		Group().
+		Style(style.Width(controlHeight), style.Height(controlHeight), style.NoShrink(true), style.Padding(0)).
+		OnClick(onClick).
+		Children(func() {
+			ui.Icon(Icon(iconName)).Style(
+				style.Width(14), style.Height(14),
+				style.TextColor(style.Palette.TextMuted),
+				style.GroupHover(style.TextColor(hoverCol)),
+			)
+		})
 }
 
 // headerRefreshButton renders a compact toolbar-matched refresh icon button
 // matching helpInfoButton, keeping page headers spacious in narrow windows
 // and long translations while preserving tooltip and accessible label.
-func headerRefreshButton(c *ui.Context, key, label string, busy, disabled bool, onClick func()) {
-	t := c.Theme()
-	btn := ui.Button(c.Key(key), "").Label(label).Tooltip(label).
-		Size(controlHeight, controlHeight).Shrink(0).Padding(0).
-		Disabled(disabled || busy).OnClick(onClick)
-	iconCol := t.TextMuted
-	if btn.Hovered() && !disabled && !busy {
-		iconCol = t.Text
-	}
+func headerRefreshButton[L ui.StringValue, B ui.BoolValue, D ui.BoolValue](key string, label L, busy B, disabled D, onClick func()) {
+	isBusy := boolReader(busy)
+	isDisabled := boolReader(disabled)
+	isInactive := ui.NewMemo(func() bool { return isDisabled() || isBusy() })
+	btn := ui.Button("").Key(key).Group().Label(label).Tooltip(label).
+		Style(style.Width(controlHeight), style.Height(controlHeight), style.NoShrink(true), style.Padding(0)).
+		Disabled(isInactive).OnClick(onClick)
 	btn.Children(func() {
-		spinIcon(c, "refresh-cw", 14, iconCol, busy)
+		ui.Box().Style(
+			style.TextColor(style.Palette.TextMuted),
+			style.When(func() bool { return !isInactive.Get() }, style.GroupHover(style.TextColor(style.Palette.Text))),
+		).Children(func() {
+			spinIcon("refresh-cw", 14, style.Color{}, isBusy)
+		})
 	})
 }
 
 // headerPollingToggle renders the shared live/paused auto-refresh pill in page
 // headers (Resources, Services & Ports), keeping a constant 1px border so hover
 // never shifts adjacent controls.
-func headerPollingToggle(c *ui.Context, key string, paused bool, text, a11yLabel, tooltip string, onClick func()) {
-	t := c.Theme()
-	pal := Colors(t)
-	bg, fg, dot := pal.SuccessSoft, pal.SuccessText, t.Success
-	if paused {
-		bg, fg, dot = pal.Muted, t.TextMuted, pal.TextFaint
-	}
-	btn := ui.ButtonBase(c.Key(key)).Row().Height(controlHeight).Shrink(0).
-		Padding(0, 10).Gap(6).Radius(8).AlignItems(ui.Center).
-		Background(bg).BorderWidth(1).BorderColor(ui.Transparent).
-		Label(a11yLabel).Tooltip(tooltip).
-		OnClick(onClick)
-	if btn.Hovered() {
-		btn.BorderColor(pal.ControlBorder)
-	}
+func headerPollingToggle[P ui.BoolValue, T ui.StringValue, A ui.StringValue, Tip ui.StringValue](key string, paused P, text T, a11yLabel A, tooltip Tip, onClick func()) {
+	isPaused := boolReader(paused)
+	btn := ui.ButtonBase().Key(key).Style(
+		style.Direction(style.Horizontal), style.Height(controlHeight), style.NoShrink(true),
+		style.Padding(0, 10), style.Gap(6), style.Radius(8), style.Align(style.Center),
+		style.Background(func() style.Color {
+			if isPaused() {
+				return pal.Muted
+			}
+			return pal.SuccessSoft
+		}),
+		style.BorderWidth(1), style.BorderColor(style.Transparent),
+		style.Hover(style.BorderColor(pal.ControlBorder)),
+		colorFade,
+	).Label(a11yLabel).Tooltip(tooltip).OnClick(onClick)
 	btn.Children(func() {
-		ui.Box(c).Size(6, 6).Radius(3).Background(dot).Shrink(0)
-		ui.Text(c, text).FontWeight(500).TextColor(fg).SingleLine()
+		ui.Box().Style(
+			style.Width(6), style.Height(6), style.Radius(3), style.NoShrink(true),
+			style.Background(func() style.Color {
+				if isPaused() {
+					return pal.TextFaint
+				}
+				return style.Palette.Success
+			}),
+		)
+		ui.Text(text).Style(
+			style.FontWeight(500), style.SingleLine(true),
+			style.TextColor(func() style.Color {
+				if isPaused() {
+					return style.Palette.TextMuted
+				}
+				return pal.SuccessText
+			}),
+		)
 	})
 }
 
 // headerStatusPill renders a unified 28px right-aligned status pill in page
 // headers (matching headerPollingToggle). When clickable is true, it shows a
 // hover/open border and a trailing chevron to signal an expandable details popover.
-func headerStatusPill(c *ui.Context, key string, dot, bg, fg ui.Color, text, extra, tooltip string, open, clickable bool) ui.Element {
-	pal := Colors(c.Theme())
+func headerStatusPill[O ui.BoolValue](key string, dot, bg, fg style.Color, text, extra, tooltip string, open O, clickable bool) ui.Element {
 	if !clickable {
-		row := ui.Row(c.Key(key)).Height(controlHeight).Shrink(0).
-			Padding(0, 10).Gap(6).Radius(8).AlignItems(ui.Center).
-			Background(bg).BorderWidth(1).BorderColor(ui.Transparent)
+		row := ui.Row().Key(key).Style(
+			style.Height(controlHeight), style.NoShrink(true), style.Padding(0, 10),
+			style.Gap(6), style.Radius(8), style.Align(style.Center),
+			style.Background(bg), style.BorderWidth(1), style.BorderColor(style.Transparent),
+		)
 		if tooltip != "" && tooltip != text {
 			row.Tooltip(tooltip)
 		}
 		return row.Children(func() {
-			if dot != ui.Transparent {
-				ui.Box(c).Size(6, 6).Radius(3).Background(dot).Shrink(0)
+			if dot != style.Transparent {
+				ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(dot), style.NoShrink(true))
 			}
-			ui.Text(c, text).FontSize(12).FontWeight(500).TextColor(fg).SingleLine()
+			ui.Text(text).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(fg), style.SingleLine(true))
 		})
 	}
-	btn := ui.ButtonBase(c.Key(key)).Row().Height(controlHeight).Shrink(0).
-		Padding(0, 9, 0, 10).Gap(6).Radius(8).AlignItems(ui.Center).
-		Background(bg).BorderWidth(1).BorderColor(ui.Transparent).
-		Label(text)
+	isOpen := boolReader(open)
+	btn := ui.ButtonBase().Key(key).Style(
+		style.Direction(style.Horizontal), style.Height(controlHeight), style.NoShrink(true),
+		style.Padding(0, 9, 0, 10), style.Gap(6), style.Radius(8), style.Align(style.Center),
+		style.Background(bg), style.BorderWidth(1), style.BorderColor(style.Transparent),
+		style.Hover(style.BorderColor(pal.ControlBorder)),
+		style.When(isOpen, style.BorderColor(pal.ControlBorder)),
+		colorFade,
+	).Label(text)
 	if tooltip != "" && tooltip != text {
 		btn.Tooltip(tooltip)
 	}
-	if open || btn.Hovered() {
-		btn.BorderColor(pal.ControlBorder)
-	}
 	return btn.Children(func() {
-		if dot != ui.Transparent {
-			ui.Box(c).Size(6, 6).Radius(3).Background(dot).Shrink(0)
+		if dot != style.Transparent {
+			ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(dot), style.NoShrink(true))
 		}
-		ui.Text(c, text).FontSize(12).FontWeight(500).TextColor(fg).SingleLine()
+		ui.Text(text).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(fg), style.SingleLine(true))
 		if extra != "" {
-			ui.Text(c, extra).FontSize(11).FontWeight(500).TextColor(fg).SingleLine()
+			ui.Text(extra).Style(style.FontSize(11), style.FontWeight(500), style.TextColor(fg), style.SingleLine(true))
 		}
-		ui.Icon(c, Icon("chevron-down")).Size(11, 11).TextColor(fg).Shrink(0)
+		ui.Icon(Icon("chevron-down")).Style(style.Width(11), style.Height(11), style.TextColor(fg), style.NoShrink(true))
 	})
 }
 
 // headerFreshness renders a quiet toolbar status label (dot or spinner + text)
 // beside headerRefreshButton on pages whose freshness previously occupied a KPI
 // cell (Updates, Cleanup).
-func headerFreshness(c *ui.Context, busy bool, text string) {
-	if text == "" && !busy {
-		return
-	}
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Padding(0, 4).Children(func() {
-		if busy {
-			ui.Spinner(c).Size(11, 11).TextColor(pal.Info)
-			ui.Text(c, text).FontSize(11.5).TextColor(pal.InfoText).SingleLine()
-			return
-		}
-		ui.Box(c).Size(6, 6).Radius(3).Background(t.Success)
-		ui.Text(c, text).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+func headerFreshness[B ui.BoolValue, T ui.StringValue](busy B, text T) {
+	isBusy := boolReader(busy)
+	getText := stringReader(text)
+	ui.Show(func() bool { return isBusy() || getText() != "" }, func() {
+		ui.Row().Style(style.Gap(6), style.Align(style.Center), style.NoShrink(true), style.Padding(0, 4)).Children(func() {
+			ui.Show(isBusy, func() {
+				ui.Spinner().Style(style.Width(11), style.Height(11), style.TextColor(pal.Info))
+				ui.Text(text).Style(style.FontSize(11.5), style.TextColor(pal.InfoText), style.SingleLine(true))
+			}, func() {
+				ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(style.Palette.Success))
+				ui.Text(text).Style(style.FontSize(11.5), style.TextColor(pal.TextFaint), style.SingleLine(true))
+			})
+		})
 	})
 }
 
 // helpSection renders one titled group inside a help popover.
-func helpSection(c *ui.Context, title, aside string, first bool, rows func()) {
-	t := c.Theme()
-	pal := Colors(t)
-	hdr := ui.Row(c).Gap(8).Padding(8, 14).AlignItems(ui.Center).Background(t.Background)
-	if !first {
-		hdr.BorderWidth(1, 0, 1, 0).BorderColor(pal.Line)
-	} else {
-		hdr.BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+func helpSection(title, aside string, first bool, rows func()) {
+	bw := style.BorderWidth(1, 0, 1, 0)
+	if first {
+		bw = style.BorderWidth(0, 0, 1, 0)
 	}
-	hdr.Children(func() {
-		ui.Text(c, strings.ToUpper(title)).Grow(1).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+	ui.Row().Style(
+		style.Gap(8), style.Padding(8, 14), style.Align(style.Center),
+		style.Background(style.Palette.Background),
+		bw, style.BorderColor(pal.Line),
+	).Children(func() {
+		ui.Text(strings.ToUpper(title)).Style(style.Grow(1), style.FontSize(10.5), style.FontWeight(600), style.TextColor(pal.TextFaint), style.SingleLine(true))
 		if aside != "" {
-			ui.Text(c, aside).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(aside).Style(style.Font(FontMono), style.FontSize(10.5), style.TextColor(pal.TextFaint), style.SingleLine(true))
 		}
 	})
-	ui.Column(c).Children(rows)
+	ui.Column().Children(rows)
 }
 
 // helpRow renders one explanatory item inside a helpSection.
-func helpRow(c *ui.Context, title, caption string, first bool) {
-	pal := Colors(c.Theme())
-	row := ui.Column(c).Gap(2).Padding(9, 14)
+func helpRow(title, caption string, first bool) {
+	row := ui.Column().Style(style.Gap(2), style.Padding(9, 14))
 	if !first {
-		row.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+		row.Style(style.BorderWidth(1, 0, 0, 0), style.BorderColor(pal.Line))
 	}
 	row.Children(func() {
 		if title != "" {
-			ui.Text(c, title).FontSize(13).FontWeight(500).Wrap()
+			ui.Text(title).Style(style.FontSize(13), style.FontWeight(500))
 		}
 		if caption != "" {
-			txt := ui.Text(c, caption).Wrap()
 			if title == "" {
-				txt.FontSize(12).TextColor(c.Theme().TextMuted)
+				ui.Text(caption).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 			} else {
-				txt.FontSize(11.5).TextColor(pal.TextFaint)
+				ui.Text(caption).Style(style.FontSize(11.5), style.TextColor(pal.TextFaint))
 			}
 		}
 	})
@@ -1696,204 +2261,531 @@ var (
 	logo ui.ImageSource
 )
 
-// sidebar is the navigation: the logo, the pages by section, and settings
-// with the scan status at the bottom, rendered as a floating rounded island.
-func (a *App) sidebar(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
-	side := ui.Column(c.Key("sidebar-island")).Width(240).Shrink(0).
-		Margin(8, 0, 8, 8).Padding(0, 12, 12, 10).
-		Radius(12).Clip().Background(pal.Sidebar).
-		BorderWidth(1).BorderColor(pal.Divider)
-	side.Children(func() {
-		// macOS puts the traffic lights inside the sidebar island's top
-		// corner; Windows and Linux put their window buttons over the header.
-		if bar := c.TitleBar(); bar.Left > 0 {
-			ui.Box(c).Height(44).Shrink(0).DragWindow()
-		} else {
-			ui.Box(c).Height(12).Shrink(0).DragWindow()
+// applyScrollEdgeFade masks the top and/or bottom edges of a scroll container
+// with an alpha gradient so scrolled items dissolve cleanly into the backdrop
+// (including OS vibrancy) without painting an opaque overlay.
+func applyScrollEdgeFade(scroll ui.Element, st *ui.ScrollState, fadePx float32) {
+	size := scroll.Size()
+	ui.Effect(func() {
+		y := st.Y()
+		maxY := st.MaxY()
+		h := size.Get().Height
+		topK := min(max(y, 0)/16, 1)
+		botK := min(max(maxY-y, 0)/16, 1)
+		if topK <= 0 && botK <= 0 {
+			scroll.Mask()
+			return
 		}
-		brand(c, a.Machine)
-		a.searchButton(c)
-		ui.Scroll(c).Grow(1).Margin(0, -12, 0, 0).Children(func() {
-			navCol := ui.Column(c.Key("sidebar-nav")).Gap(1).Padding(0, 12, 0, 0)
-			navCol.Children(func() {
-				var activeEl ui.Element
-				var hasActive bool
-				trackActive := func(e ui.Element) bool {
-					activeEl = e
-					hasActive = true
-					return canSlideIndicator(navCol, e)
-				}
-				a.item(c, overview, nil, trackActive)
-				a.item(c, projectsPage, func() {
-					if len(a.Projects) > 0 {
-						ui.Text(c, strconv.Itoa(len(a.Projects))).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-					}
-				}, trackActive)
-				a.item(c, problemsNav, a.pageEnd(c, problemsNav), trackActive)
-				a.item(c, updatesNav, a.pageEnd(c, updatesNav), trackActive)
-				for _, s := range sections {
-					collapsed := a.isSidebarSectionCollapsed(s.id)
-					var alertColor ui.Color
-					if collapsed {
-						alertColor = a.sidebarSectionAlert(c, s.id)
-					}
-					a.collapsibleSectionHeader(c, s.id, s.title(), collapsed, alertColor)
-					if collapsed {
-						continue
-					}
-					for _, p := range s.pages {
-						end := a.pageEnd(c, p)
-						if a.missing(p) {
-							end = notInstalled(c)
-						}
-						a.item(c, p, end, trackActive)
-					}
-				}
-				missing := a.languages(c, trackActive)
-				a.notFound(c, missing, trackActive)
-				if hasActive {
-					slidingIndicator(c, "sidebar-nav", navCol, activeEl, 0, func(pill ui.Element) {
-						pill.Radius(8).Background(pal.AccentSoft)
-					})
-				}
-			})
-		})
-		ui.Box(c).Height(1).Shrink(0).Margin(10, 0, 4, 0).Background(pal.Line)
-		a.item(c, settings, nil, nil)
-		a.status(c)
+		if h <= 0 {
+			h = 400
+		}
+		topFrac := min(fadePx/h, 0.14) * topK
+		botFrac := min(fadePx/h, 0.14) * botK
+		opaque := style.RGB(0, 0, 0)
+		stops := make([]ui.GradientStop, 0, 4)
+		if topFrac > 0 {
+			stops = append(stops,
+				ui.GradientStop{Color: style.Transparent, At: 0},
+				ui.GradientStop{Color: opaque, At: topFrac},
+			)
+		} else {
+			stops = append(stops, ui.GradientStop{Color: opaque, At: 0})
+		}
+		if botFrac > 0 {
+			stops = append(stops,
+				ui.GradientStop{Color: opaque, At: 1 - botFrac},
+				ui.GradientStop{Color: style.Transparent, At: 1},
+			)
+		} else {
+			stops = append(stops, ui.GradientStop{Color: opaque, At: 1})
+		}
+		scroll.Mask(ui.Mask{Image: ui.LinearGradient{Angle: 180, Stops: stops}})
 	})
 }
 
-// pageEnd is what an item shows on its right: how many agents, skills or
-// MCP servers were found on the AI pages', and the PATH's issues on its.
-func (a *App) pageEnd(c *ui.Context, p page) func() {
-	n := 0
-	switch p.path {
-	case problemsPage:
-		return a.problemsEnd(c)
-	case updatesPage:
-		return a.updatesEnd(c)
-	case cleanupPage:
-		return a.cleanupEnd(c)
-	case "/ai/agents":
-		n = len(a.foundAgents())
-	case cliPage:
-		n = a.cliCount()
-	case mobilePage:
-		n = a.mobileCount()
-	case editorsPage:
-		n = len(a.editorsState().Editors)
-	case modelsPage:
-		n = a.modelCount()
-	case skillsPage:
-		n = len(a.allSkills())
-	case instructionsPage:
-		n = a.projectsWithInstructions()
-	case mcpPage:
-		n = len(a.configuredMCPItems())
-	case quotasPage:
-		if a.Quotas != nil {
-			if low := a.Quotas.LowCount(c.Now()); low > 0 {
-				return func() {
-					ui.Text(c, strconv.Itoa(low)).FontSize(11).FontWeight(500).TextColor(Colors(c.Theme()).DangerText).SingleLine()
+// sidebar is the navigation: the logo, the pages by section, and settings
+// with the scan status at the bottom, sitting flush on the window's warm stone
+// chrome beside the rounded content island.
+func (a *App) sidebar() {
+	c := ui.Current()
+	bar := c.TitleBar()
+	side := ui.Column().Key("sidebar-island").Style(
+		style.Width(244), style.NoShrink(true),
+		style.Padding(0, 12, 12, 12),
+		style.Overflow(style.Clip),
+		style.Background(pal.Sidebar),
+	)
+	side.Children(func() {
+		// macOS puts the traffic lights inside the sidebar's top-left corner;
+		// Windows and Linux put their window buttons over the content header.
+		ui.Box().Style(
+			style.Height(func() style.Length {
+				if bar.Get().Left > 0 {
+					return style.Px(46)
 				}
-			}
-			n = a.Quotas.ConnectedCount()
-		}
-	case "/tools/docker", "/tools/databases":
-		for _, is := range a.visibleRawIssues(a.issues(c)) {
-			if issuePage(is) == p.path {
-				return func() { ui.Box(c).Size(6, 6).Radius(3).Background(c.Theme().Warning) }
-			}
-		}
-		if p.path == "/tools/databases" {
-			n = len(inventory.DatabaseServers(a.Snapshot))
-		} else if a.dockerAnswers() {
-			// The engine Docker goes to answers.
-			return func() { ui.Box(c).Size(6, 6).Radius(3).Background(c.Theme().Success) }
-		}
-	case resourcesPage:
-		if a.Resources != nil {
-			pct := fmt.Sprintf("%.0f%%", math.Round(a.Resources.CPU.Total))
-			return func() {
-				ui.Text(c, pct).Font(FontMono).FontSize(11).TextColor(Colors(c.Theme()).TextFaint).SingleLine()
-			}
-		}
-	case pathPage:
-		return a.issueCount(c)
-	case kubePage:
-		// kubectl's context, as the design has it.
-		if cur := kubeCurrent(a.cliState()); cur != nil {
-			return func() {
-				ui.Text(c, cur.Name).FontSize(11).TextColor(Colors(c.Theme()).TextFaint).SingleLine().MaxWidth(110)
-			}
-		}
-	case gitPage:
-		// The version the terminal runs, as the languages show theirs.
-		if v := a.version("git"); v != "" {
-			return func() {
-				ui.Text(c, v).Font(FontMono).FontSize(11).TextColor(Colors(c.Theme()).TextFaint).SingleLine()
-			}
-		}
-	}
-	if n == 0 {
-		return nil
-	}
+				return style.Px(14)
+			}),
+			style.NoShrink(true),
+		).DragWindow()
+		a.brand()
+		a.searchButton()
+		scrollState := a.pageScrollState("sidebar-nav-scroll")
+		scroll := ui.ScrollView().Key("sidebar-nav-scroll").TrackScroll(scrollState).Style(style.Grow(1), style.MinHeight(0), style.Margin(0, -12, 0, 0))
+		applyScrollEdgeFade(scroll, scrollState, 24)
+		scroll.Children(func() {
+			navCol := ui.Column().Key("sidebar-nav").Style(style.Gap(1), style.Padding(0, 12, 0, 0))
+			navCol.Children(func() {
+				a.item(overview, nil, "sidebar")
+				a.item(projectsPage, func() {
+					projCount := ui.NewMemo(func() int {
+						a.readSnap()
+						a.readGeneral()
+						return len(a.Projects)
+					})
+					ui.Show(func() bool { return projCount.Get() > 0 }, func() {
+						ui.Text(func() string { return strconv.Itoa(projCount.Get()) }).
+							Style(style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
+					})
+				}, "sidebar")
+				a.item(problemsNav, a.pageEnd(problemsNav), "sidebar")
+				a.item(updatesNav, a.pageEnd(updatesNav), "sidebar")
+				for _, sec := range sections {
+					collapsed := ui.NewMemo(func() bool {
+						a.readNav()
+						return a.isSidebarSectionCollapsed(sec.id)
+					})
+					a.collapsibleSectionHeader(sec.id, sec.title, collapsed, func() style.Color {
+						if !collapsed.Get() {
+							return style.Color{}
+						}
+						return a.sidebarSectionAlert(sec.id)
+					})
+					ui.Show(func() bool { return !collapsed.Get() }, func() {
+						for _, p := range sec.pages {
+							a.item(p, a.pageEnd(p), "sidebar")
+						}
+					})
+				}
+				a.languagesAndNotFound()
+			})
+		})
+		ui.Box().Style(style.Height(1), style.NoShrink(true), style.Margin(10, 0, 4, 0), style.Background(pal.Line))
+		a.item(settings, nil, "")
+		a.status()
+	})
+}
+
+type sidebarBadgeKind uint8
+
+const (
+	badgeNone sidebarBadgeKind = iota
+	badgeCount
+	badgeMono
+	badgeLabel
+	badgeWarning
+	badgeDanger
+	badgeDotWarning
+	badgeDotSuccess
+	badgeNotInstalled
+)
+
+type sidebarBadge struct {
+	kind sidebarBadgeKind
+	text string
+}
+
+// pageEnd renders a sidebar item's reactive right-side badge, counter, or
+// status dot without reading theme colors or rebuilding the item row.
+func (a *App) pageEnd(p page) func() {
 	return func() {
-		ui.Text(c, strconv.Itoa(n)).FontSize(11).TextColor(Colors(c.Theme()).TextFaint).SingleLine()
+		badge := ui.NewMemo(func() sidebarBadge {
+			return a.computeSidebarBadge(p)
+		})
+		ui.DynamicOn(func() sidebarBadgeKind { return badge.Get().kind }, func(kind sidebarBadgeKind) {
+			switch kind {
+			case badgeCount:
+				ui.Text(func() string { return badge.Get().text }).
+					Style(style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
+			case badgeMono:
+				ui.Text(func() string { return badge.Get().text }).
+					Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
+			case badgeLabel:
+				ui.Text(func() string { return badge.Get().text }).
+					Style(style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true), style.MaxWidth(110))
+			case badgeWarning:
+				ui.Text(func() string { return badge.Get().text }).
+					Style(style.FontSize(11), style.FontWeight(500), style.TextColor(pal.WarningText), style.SingleLine(true))
+			case badgeDanger:
+				ui.Text(func() string { return badge.Get().text }).
+					Style(style.FontSize(11), style.FontWeight(500), style.TextColor(pal.DangerText), style.SingleLine(true))
+			case badgeDotWarning:
+				ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(style.Palette.Warning))
+			case badgeDotSuccess:
+				ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(style.Palette.Success))
+			case badgeNotInstalled:
+				a.notInstalledIcon()
+			}
+		})
 	}
 }
 
-// issueCount shows how many problematic entries the PATH has; nil for none.
-func (a *App) issueCount(c *ui.Context) func() {
-	if a.Snapshot == nil {
-		return nil
+func (a *App) computeSidebarBadge(p page) sidebarBadge {
+	switch p.path {
+	case problemsPage:
+		a.readSnap()
+		a.readOps()
+		a.readDocker()
+		a.readKube()
+		a.readAI()
+		a.readGeneral()
+		visible, _ := a.visibleIssues(a.issues())
+		if n := len(needAttention(visible)); n > 0 {
+			return sidebarBadge{kind: badgeWarning, text: strconv.Itoa(n)}
+		}
+		return sidebarBadge{}
+	case updatesPage:
+		a.readSnap()
+		a.readAI()
+		a.readGeneral()
+		nv, np := updateCounts(a.updateGroups())
+		total := nv + np
+		if a.AppUpdateAvailable != "" {
+			total++
+		}
+		if total > 0 {
+			return sidebarBadge{kind: badgeCount, text: strconv.Itoa(total)}
+		}
+		return sidebarBadge{}
+	case cleanupPage:
+		a.readSnap()
+		a.readGeneral()
+		if a.Sizes == nil {
+			return sidebarBadge{}
+		}
+		cands := a.candidates()
+		if freeable(cands) > 0 {
+			return sidebarBadge{kind: badgeMono, text: cleanupAmount(cands)}
+		}
+		return sidebarBadge{}
+	case "/ai/agents":
+		a.readSnap()
+		a.readAI()
+		if n := len(a.foundAgents()); n > 0 {
+			return sidebarBadge{kind: badgeCount, text: strconv.Itoa(n)}
+		}
+		return sidebarBadge{}
+	case cliPage:
+		a.readSnap()
+		a.readGeneral()
+		if a.missing(p) {
+			return sidebarBadge{kind: badgeNotInstalled}
+		}
+		if n := a.cliCount(); n > 0 {
+			return sidebarBadge{kind: badgeCount, text: strconv.Itoa(n)}
+		}
+		return sidebarBadge{}
+	case mobilePage:
+		a.readSnap()
+		if a.missing(p) {
+			return sidebarBadge{kind: badgeNotInstalled}
+		}
+		if n := a.mobileCount(); n > 0 {
+			return sidebarBadge{kind: badgeCount, text: strconv.Itoa(n)}
+		}
+		return sidebarBadge{}
+	case editorsPage:
+		a.readSnap()
+		if a.missing(p) {
+			return sidebarBadge{kind: badgeNotInstalled}
+		}
+		if n := len(a.editorsState().Editors); n > 0 {
+			return sidebarBadge{kind: badgeCount, text: strconv.Itoa(n)}
+		}
+		return sidebarBadge{}
+	case modelsPage:
+		a.readSnap()
+		a.readAI()
+		if a.missing(p) {
+			return sidebarBadge{kind: badgeNotInstalled}
+		}
+		if n := a.modelCount(); n > 0 {
+			return sidebarBadge{kind: badgeCount, text: strconv.Itoa(n)}
+		}
+		return sidebarBadge{}
+	case skillsPage:
+		a.readSnap()
+		a.readAI()
+		if n := len(a.allSkills()); n > 0 {
+			return sidebarBadge{kind: badgeCount, text: strconv.Itoa(n)}
+		}
+		return sidebarBadge{}
+	case instructionsPage:
+		a.readSnap()
+		a.readAI()
+		if n := a.projectsWithInstructions(); n > 0 {
+			return sidebarBadge{kind: badgeCount, text: strconv.Itoa(n)}
+		}
+		return sidebarBadge{}
+	case mcpPage:
+		a.readSnap()
+		a.readAI()
+		a.readOps()
+		if n := len(a.configuredMCPItems()); n > 0 {
+			return sidebarBadge{kind: badgeCount, text: strconv.Itoa(n)}
+		}
+		return sidebarBadge{}
+	case apiPage:
+		a.readSnap()
+		a.readAPI()
+		a.readGeneral()
+		if n := len(a.apiSources()); n > 0 {
+			return sidebarBadge{kind: badgeCount, text: strconv.Itoa(n)}
+		}
+		return sidebarBadge{}
+	case serversPage:
+		a.readServers()
+		a.readGeneral()
+		if n := a.serversCatalogCount(); n > 0 {
+			return sidebarBadge{kind: badgeCount, text: strconv.Itoa(n)}
+		}
+		return sidebarBadge{}
+	case quotasPage:
+		a.readAI()
+		a.readGeneral()
+		if a.Quotas != nil {
+			if low := a.Quotas.LowCount(a.now()); low > 0 {
+				return sidebarBadge{kind: badgeDanger, text: strconv.Itoa(low)}
+			}
+			if n := a.Quotas.ConnectedCount(); n > 0 {
+				return sidebarBadge{kind: badgeCount, text: strconv.Itoa(n)}
+			}
+		}
+		return sidebarBadge{}
+	case "/tools/docker":
+		a.readSnap()
+		a.readDocker()
+		a.readGeneral()
+		if a.missing(p) {
+			return sidebarBadge{kind: badgeNotInstalled}
+		}
+		for _, is := range a.visibleRawIssues(a.issues()) {
+			if issuePage(is) == p.path {
+				return sidebarBadge{kind: badgeDotWarning}
+			}
+		}
+		if a.dockerAnswers() {
+			return sidebarBadge{kind: badgeDotSuccess}
+		}
+		return sidebarBadge{}
+	case "/tools/databases":
+		a.readSnap()
+		a.readDB()
+		a.readDocker()
+		a.readGeneral()
+		if a.missing(p) {
+			return sidebarBadge{kind: badgeNotInstalled}
+		}
+		for _, is := range a.visibleRawIssues(a.issues()) {
+			if issuePage(is) == p.path {
+				return sidebarBadge{kind: badgeDotWarning}
+			}
+		}
+		if n := len(inventory.DatabaseServers(a.Snapshot)); n > 0 {
+			return sidebarBadge{kind: badgeCount, text: strconv.Itoa(n)}
+		}
+		return sidebarBadge{}
+	case resourcesPage:
+		a.readResources()
+		if a.Resources != nil {
+			return sidebarBadge{kind: badgeMono, text: fmt.Sprintf("%.0f%%", math.Round(a.Resources.CPU.Total))}
+		}
+		return sidebarBadge{}
+	case pathPage:
+		a.readSnap()
+		if a.Snapshot != nil {
+			if n := pathProblemCount(a.Snapshot.TerminalPath, a.Snapshot.GUIPath); n > 0 {
+				return sidebarBadge{kind: badgeWarning, text: strconv.Itoa(n)}
+			}
+		}
+		return sidebarBadge{}
+	case kubePage:
+		a.readSnap()
+		a.readKube()
+		if a.missing(p) {
+			return sidebarBadge{kind: badgeNotInstalled}
+		}
+		if cur := kubeCurrent(a.cliState()); cur != nil {
+			return sidebarBadge{kind: badgeLabel, text: cur.Name}
+		}
+		return sidebarBadge{}
+	case gitPage:
+		a.readSnap()
+		a.readForge()
+		if a.missing(p) {
+			return sidebarBadge{kind: badgeNotInstalled}
+		}
+		if v := a.version("git"); v != "" {
+			return sidebarBadge{kind: badgeMono, text: v}
+		}
+		return sidebarBadge{}
+	case "/tools/jspm":
+		a.readSnap()
+		if a.missing(p) {
+			return sidebarBadge{kind: badgeNotInstalled}
+		}
+		return sidebarBadge{}
 	}
-	return warningCount(c, pathProblemCount(a.Snapshot.TerminalPath, a.Snapshot.GUIPath))
+	return sidebarBadge{}
 }
 
 // status tells when the computer was last checked, with a button that
 // checks it again.
-func (a *App) status(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
-	dot, text := pal.TextFaint, locales.NotChecked()
-	switch {
-	case a.Scanning:
-		dot, text = pal.Info, locales.Checking()
-	case a.Snapshot != nil:
-		dot, text = t.Success, checked(c, a.Snapshot.Taken, a.WindowHidden)
+func (a *App) status() {
+	c := ui.Current()
+	vibrant := c.Vibrancy()
+	winHidden := c.WindowHidden()
+	tick := ui.NewSignal[uint64](0)
+
+	type tickKey struct {
+		taken  time.Time
+		hidden bool
+		scan   bool
+		tick   uint64
 	}
-	ui.Row(c).Gap(3).AlignItems(ui.Center).Padding(2, 0, 0, 4).Children(func() {
+	ui.Watch(func() tickKey {
+		a.readSnap()
+		a.readGeneral()
+		var taken time.Time
+		if a.Snapshot != nil {
+			taken = a.Snapshot.Taken
+		}
+		return tickKey{
+			taken:  taken,
+			hidden: a.WindowHidden || winHidden.Get(),
+			scan:   a.Scanning,
+			tick:   tick.Get(),
+		}
+	}, func(k, _ tickKey) {
+		if k.scan || k.hidden || k.taken.IsZero() {
+			return
+		}
+		_, nextIn := formatChecked(c.Now(), k.taken)
+		if nextIn <= 0 {
+			return
+		}
+		cancel := c.After(nextIn, func() {
+			tick.Update(func(v uint64) uint64 { return v + 1 })
+		})
+		ui.OnCleanup(cancel)
+	})
+
+	statusText := ui.NewMemo(func() string {
+		a.readSnap()
+		a.readGeneral()
+		tick.Get()
+		switch {
+		case a.Scanning:
+			return locales.Checking()
+		case a.Snapshot != nil:
+			text, _ := formatChecked(c.Now(), a.Snapshot.Taken)
+			return text
+		default:
+			return locales.NotChecked()
+		}
+	})
+	dotColor := func() style.Color {
+		a.readSnap()
+		a.readGeneral()
+		switch {
+		case a.Scanning:
+			return pal.Info
+		case a.Snapshot != nil:
+			return style.Palette.Success
+		default:
+			return pal.TextFaint
+		}
+	}
+	hoverStyle := style.Dynamic(func() style.Attr {
+		if vibrant.Get() {
+			return style.Hover(style.Background(pal.SidebarGlassHover))
+		}
+		return style.Hover(style.Background(pal.SidebarHover))
+	})
+	themeMode := ui.NewMemo(func() string {
+		a.readGeneral()
+		if a.themeModeSig != nil {
+			_ = a.themeModeSig.Get()
+		}
+		return a.ThemeMode
+	})
+	isScanning := ui.NewMemo(func() bool {
+		a.readGeneral()
+		return a.Scanning
+	})
+
+	ui.Row().Style(style.Gap(3), style.Align(style.Center), style.Padding(2, 0, 0, 4)).Children(func() {
 		// The status opens what the checks changed.
-		status := ui.ButtonBase(c.Key("changes")).Row().Grow(1).MinWidth(0).Gap(5).AlignItems(ui.Center).Radius(6).
-			Label(locales.ChangesTitle()).Tooltip(locales.ChangesTitle() + " · " + text).OnClick(func() { a.router.Push(changesPage.path) })
-		textColor := pal.TextFaint
-		if status.Hovered() {
-			textColor = t.TextMuted
-		}
+		status := ui.ButtonBase().Key("changes").Group().Style(
+			style.Direction(style.Horizontal), style.Grow(1), style.MinWidth(0),
+			style.Gap(5), style.Align(style.Center), style.Radius(6),
+		).Label(func() string {
+			a.readGeneral()
+			return locales.ChangesTitle()
+		}).Tooltip(func() string {
+			a.readGeneral()
+			return locales.ChangesTitle() + " · " + statusText.Get()
+		}).OnClick(func() { a.Go(changesPage.path) })
 		status.Children(func() {
-			ui.Box(c).Size(6, 6).Radius(3).Shrink(0).Background(dot)
-			ui.Text(c, text).FontSize(11).TextColor(textColor).Grow(1).MinWidth(0).SingleLine()
+			ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.NoShrink(true), style.Background(dotColor))
+			ui.Text(statusText).Style(
+				style.FontSize(11), style.Grow(1), style.MinWidth(0), style.SingleLine(true),
+				style.TextColor(pal.TextFaint),
+				style.GroupHover(style.TextColor(style.Palette.TextMuted)),
+			)
 		})
-		icon, mode := themeLook(a.ThemeMode)
-		theme := ui.ButtonBase(c.Key("theme")).Size(22, 24).Radius(6).Center().Shrink(0).
-			Label(locales.ThemeButton(mode)).Tooltip(locales.ThemeButton(mode)).
-			OnClick(func() { a.ThemeMode = nextTheme(a.ThemeMode); a.savePreferences() })
-		if theme.Hovered() {
-			theme.Background(pal.SidebarHover)
-		}
+
+		theme := ui.ButtonBase().Key("theme").Style(
+			style.Width(22), style.Height(24), style.Radius(6),
+			style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
+			hoverStyle, colorFade,
+		).Label(func() string {
+			a.readGeneral()
+			_, mode := themeLook(themeMode.Get())
+			return locales.ThemeButton(mode)
+		}).Tooltip(func() string {
+			a.readGeneral()
+			_, mode := themeLook(themeMode.Get())
+			return locales.ThemeButton(mode)
+		}).OnClick(func() {
+			a.ThemeMode = nextTheme(a.ThemeMode)
+			if a.themeModeSig != nil {
+				a.themeModeSig.Set(a.ThemeMode)
+			}
+			a.Notify()
+			a.savePreferences()
+		})
 		theme.Children(func() {
-			ui.Icon(c, Icon(icon)).Size(12.5, 12.5).TextColor(pal.TextFaint)
+			ui.Icon(func() *ui.SVG {
+				icon, _ := themeLook(themeMode.Get())
+				return Icon(icon)
+			}).Style(style.Width(12.5), style.Height(12.5), style.TextColor(pal.TextFaint))
 		})
-		again := ui.ButtonBase(c.Key("scan-again")).Size(22, 24).Radius(6).Center().Shrink(0).
-			Label(locales.Scan()).Tooltip(locales.Scan() + " · " + ui.ShortcutText(ui.Cmd, ui.KeyR)).Disabled(a.OnScan == nil || a.Scanning).OnClick(a.Scan)
-		if again.Hovered() {
-			again.Background(pal.SidebarHover)
-		}
-		again.Children(func() { spinIcon(c, "refresh-cw", 12, pal.TextFaint, a.Scanning) })
+
+		again := ui.ButtonBase().Key("scan-again").Style(
+			style.Width(22), style.Height(24), style.Radius(6),
+			style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
+			hoverStyle, colorFade,
+		).Label(func() string {
+			a.readGeneral()
+			return locales.Scan()
+		}).Tooltip(func() string {
+			a.readGeneral()
+			return locales.Scan() + " · " + ui.ShortcutText(ui.Cmd, ui.KeyR)
+		}).Disabled(func() bool {
+			a.readGeneral()
+			return a.OnScan == nil || a.Scanning
+		}).OnClick(a.Scan)
+		again.Children(func() { spinIcon("refresh-cw", 12, pal.TextFaint, isScanning) })
 	})
 }
 
@@ -1920,91 +2812,114 @@ func nextTheme(mode string) string {
 	return "system"
 }
 
-// checked says how long ago taken was, and asks for a frame when the text
-// would change while the window is visible.
-func checked(c *ui.Context, taken time.Time, hidden bool) string {
-	ago := max(c.Now().Sub(taken), 0)
+// formatChecked says how long ago taken was relative to now and returns how
+// long until the formatted label will next change (0 when static).
+func formatChecked(now, taken time.Time) (string, time.Duration) {
+	ago := max(now.Sub(taken), 0)
 	switch {
 	case ago < time.Minute:
-		if !hidden {
-			c.After(time.Minute - ago)
-		}
-		return locales.CheckedJustNow()
+		return locales.CheckedJustNow(), time.Minute - ago
 	case ago < time.Hour:
-		if !hidden {
-			c.After(time.Minute - ago%time.Minute)
-		}
-		return locales.CheckedMinutesAgo(int(ago / time.Minute))
+		return locales.CheckedMinutesAgo(int(ago / time.Minute)), time.Minute - ago%time.Minute
 	case ago < 24*time.Hour:
-		if !hidden {
-			c.After(time.Hour - ago%time.Hour)
-		}
-		return locales.CheckedHoursAgo(int(ago / time.Hour))
+		return locales.CheckedHoursAgo(int(ago / time.Hour)), time.Hour - ago%time.Hour
 	}
-	return locales.CheckedOn(taken)
+	return locales.CheckedOn(taken), 0
+}
+
+// formatLiveFreshness formats freshness timestamps for live views on coarse
+// 10s / 1m intervals and returns how long until the next update.
+func formatLiveFreshness(now, taken time.Time) (string, time.Duration) {
+	const step = 10 * time.Second
+	since := max(now.Sub(taken), 0)
+	switch {
+	case since < step:
+		return locales.CheckedJustNow(), step - since
+	case since < time.Minute:
+		return locales.KubeClusterFresh(int(since/step) * 10), step - since%step
+	default:
+		return formatChecked(now, taken)
+	}
 }
 
 // liveFreshness formats freshness timestamps for live views (Docker/Kubernetes)
-// on coarse 10s / 1m intervals instead of scheduling 1 Hz full-window redraws.
-func liveFreshness(c *ui.Context, taken time.Time, hidden bool) string {
-	const step = 10 * time.Second
-	since := max(c.Now().Sub(taken), 0)
-	switch {
-	case since < step:
-		if !hidden {
-			c.After(step - since)
-		}
-		return locales.CheckedJustNow()
-	case since < time.Minute:
-		if !hidden {
-			c.After(step - since%step)
-		}
-		return locales.KubeClusterFresh(int(since/step) * 10)
-	default:
-		return checked(c, taken, hidden)
-	}
+// on coarse 10s / 1m intervals.
+func liveFreshness(taken time.Time, _ bool) string {
+	text, _ := formatLiveFreshness(windowNow(), taken)
+	return text
 }
 
-// languages is the "Languages & runtimes" section: the languages found
-// and the page shown if it is another one. It returns the rest, which
-// notFound lists.
-func (a *App) languages(c *ui.Context, trackActive func(ui.Element) bool) []page {
-	var shown []language
-	var rest []page
-	for _, l := range slices.SortedFunc(slices.Values(languages), func(x, y language) int { return a.byTitle(x.title(), y.title()) }) {
-		if a.version(l.id) != "" || within(a.router.Path(), l.path) {
-			shown = append(shown, l)
-		} else {
-			rest = append(rest, l.page)
+func languageByID(id string) (language, bool) {
+	for _, l := range languages {
+		if l.id == id {
+			return l, true
 		}
 	}
-	if len(shown) == 0 {
-		return rest
-	}
-	collapsed := a.isSidebarSectionCollapsed("languages")
-	a.collapsibleSectionHeader(c, "languages", locales.SectionLanguages(), collapsed, ui.Color{})
-	if collapsed {
-		return rest
-	}
-	pal := Colors(c.Theme())
-	for _, l := range shown {
-		v := a.version(l.id)
-		if v == "" {
-			a.item(c, l.page, notInstalled(c), trackActive)
-			continue
-		}
-		a.item(c, l.page, func() {
-			ui.Text(c, v).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-		}, trackActive)
-	}
-	return rest
+	return language{}, false
 }
 
-// notInstalled is the end of an item whose tool the scan did not find.
-func notInstalled(c *ui.Context) func() {
-	return func() {
-		ui.Icon(c, Icon("plus")).Size(14, 14).TextColor(Colors(c.Theme()).TextFaint).Tooltip(locales.NotInstalledHint())
+// languagesAndNotFound renders the "Languages & runtimes" section (detected
+// languages plus any currently open missing language) and the collapsible
+// "Not found" section for the remaining languages.
+func (a *App) languagesAndNotFound() {
+	type langSplit struct {
+		shown []string
+		rest  []string
 	}
+	split := ui.NewMemoFunc(func() langSplit {
+		a.readSnap()
+		a.readGeneral()
+		curPath := a.router.Path()
+		var out langSplit
+		for _, l := range slices.SortedFunc(slices.Values(languages), func(x, y language) int { return a.byTitle(x.title(), y.title()) }) {
+			if a.version(l.id) != "" || within(curPath, l.path) {
+				out.shown = append(out.shown, l.id)
+			} else {
+				out.rest = append(out.rest, l.id)
+			}
+		}
+		return out
+	}, func(x, y langSplit) bool {
+		return slices.Equal(x.shown, y.shown) && slices.Equal(x.rest, y.rest)
+	})
+
+	langCollapsed := ui.NewMemo(func() bool {
+		a.readNav()
+		return a.isSidebarSectionCollapsed("languages")
+	})
+
+	ui.Show(func() bool { return len(split.Get().shown) > 0 }, func() {
+		a.collapsibleSectionHeader("languages", locales.SectionLanguages, langCollapsed, nil)
+		ui.Show(func() bool { return !langCollapsed.Get() }, func() {
+			ui.For(func() []string { return split.Get().shown }, func(id string) string { return id }, func(id string) {
+				l, ok := languageByID(id)
+				if !ok {
+					return
+				}
+				ver := ui.NewMemo(func() string {
+					a.readSnap()
+					return a.version(l.id)
+				})
+				a.item(l.page, func() {
+					ui.Show(func() bool { return ver.Get() != "" }, func() {
+						ui.Text(ver).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
+					}, func() {
+						a.notInstalledIcon()
+					})
+				}, "sidebar")
+			})
+		})
+	})
+
+	ui.Show(func() bool { return len(split.Get().rest) > 0 }, func() {
+		a.notFound(func() []string { return split.Get().rest })
+	})
+}
+
+// notInstalledIcon is the end of a sidebar item whose tool the scan did not find.
+func (a *App) notInstalledIcon() {
+	ui.Icon(Icon("plus")).Style(style.Width(14), style.Height(14), style.TextColor(pal.TextFaint)).
+		Tooltip(func() string { a.readGeneral(); return locales.NotInstalledHint() })
 }
 
 // missing reports that the last scan found nothing a tool page p shows,
@@ -2029,7 +2944,7 @@ func (a *App) missing(p page) bool {
 	case cliPage:
 		return a.cliCount() == 0
 	case gitPage:
-		return a.version("git") == ""
+		return a.version("git") == "" && len(a.ForgeHosts) == 0
 	case "/tools/jspm":
 		return a.jsCount() == 0
 	case editorsPage:
@@ -2053,36 +2968,49 @@ func (a *App) dockerAnswers() bool {
 
 // notFound is the "Not found" item at the end of the sections: it opens
 // the languages the scan did not find.
-func (a *App) notFound(c *ui.Context, rest []page, trackActive func(ui.Element) bool) {
-	if len(rest) == 0 {
-		return
-	}
-	pal := Colors(c.Theme())
-	ui.Box(c).Height(8).Shrink(0)
-	more := ui.ButtonBase(c.Key("not-found")).Expanded(a.notFoundOpen).Height(30).Shrink(0).Gap(9).Padding(0, 8).Radius(8).AlignItems(ui.Center)
-	if more.Hovered() {
-		more.Background(pal.SidebarHover)
-	}
-	more.Children(func() {
-		ui.Icon(c, Icon("layers")).Size(16, 16).TextColor(pal.TextFaint)
-		ui.Text(c, locales.NotFoundSection()).FontSize(13).TextColor(pal.TextFaint).Grow(1).SingleLine()
-		ui.Text(c, strconv.Itoa(len(rest))).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-		chevron := "chevron-right"
-		if a.notFoundOpen {
-			chevron = "chevron-down"
+func (a *App) notFound(rest func() []string) {
+	vibrant := ui.Current().Vibrancy()
+	isOpen := ui.NewMemo(func() bool {
+		a.readNav()
+		if a.notFoundOpenSig != nil {
+			_ = a.notFoundOpenSig.Get()
 		}
-		ui.Icon(c, Icon(chevron)).Size(14, 14).TextColor(pal.TextFaint)
+		return a.notFoundOpen
 	})
-	if more.Clicked() {
-		a.notFoundOpen = !a.notFoundOpen
-	}
-	if a.notFoundOpen {
-		ui.Column(c.Key("not-found-pages")).Gap(1).Shrink(0).Transition(rowMotion).Children(func() {
-			for _, p := range rest {
-				a.item(c, p, notInstalled(c), trackActive)
+	ui.Box().Style(style.Height(8), style.NoShrink(true))
+	more := ui.ButtonBase().Key("not-found").Expanded(isOpen).Style(
+		style.Height(30), style.NoShrink(true), style.Gap(9), style.Padding(0, 8), style.Radius(8), style.Align(style.Center),
+		style.Dynamic(func() style.Attr {
+			if vibrant.Get() {
+				return style.Hover(style.Background(pal.SidebarGlassHover))
 			}
+			return style.Hover(style.Background(pal.SidebarHover))
+		}),
+		colorFade,
+	).OnClick(func() {
+		a.notFoundOpen = !a.notFoundOpen
+		if a.notFoundOpenSig != nil {
+			a.notFoundOpenSig.Set(a.notFoundOpen)
+		}
+		a.NotifyNav()
+	})
+	more.Children(func() {
+		ui.Icon(Icon("layers")).Style(style.Width(16), style.Height(16), style.TextColor(pal.TextFaint))
+		ui.Text(func() string { a.readGeneral(); return locales.NotFoundSection() }).
+			Style(style.FontSize(13), style.TextColor(pal.TextFaint), style.Grow(1), style.SingleLine(true))
+		ui.Text(func() string { return strconv.Itoa(len(rest())) }).
+			Style(style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
+		disclosureChevron(isOpen, 14)
+	})
+	ui.Show(isOpen, func() {
+		ui.Column().Key("not-found-pages").Style(style.Gap(1), style.NoShrink(true), disclosureMotion).Children(func() {
+			ui.For(rest, func(id string) string { return id }, func(id string) {
+				if l, ok := languageByID(id); ok {
+					a.item(l.page, a.notInstalledIcon, "sidebar")
+				}
+			})
 		})
-	}
+	})
 }
 
 // version is the sidebar's version of a tool the last scan found, as
@@ -2115,36 +3043,28 @@ func (a *App) version(tool string) string {
 	return v
 }
 
-// item is a sidebar entry going to page p; it stands out while p is
-// shown. end, if not nil, builds what shows on its right.
-func (a *App) item(c *ui.Context, p page, end func(), trackActive func(ui.Element) bool) {
-	t := c.Theme()
-	pal := Colors(t)
-	chosen := within(a.router.Path(), p.path)
-	e := ui.ButtonBase(c.Key(p.path)).Transition(sidebarMotion).Height(30).Shrink(0).Gap(9).Padding(0, 8).Radius(8).AlignItems(ui.Center)
-	iconColor := t.TextMuted
-	textColor := t.Text.Alpha(0.78)
-	switch {
-	case chosen:
-		if trackActive == nil || !trackActive(e) {
-			e.Background(pal.AccentSoft)
-		}
-		iconColor = t.Accent
-		textColor = t.Text
-	case e.Hovered():
-		e.Background(pal.SidebarHover)
-		textColor = t.Text
-	}
-	e.Children(func() {
-		ui.Icon(c, mustIcon(p.icon)).Size(16, 16).TextColor(iconColor)
-		ui.Text(c, p.title()).FontSize(13).FontWeight(500).TextColor(textColor).Grow(1).SingleLine()
-		if end != nil {
-			end()
-		}
+// item is a sidebar entry going to page p; it stands out as a raised card
+// while p is shown. end, if not nil, builds what shows on its right.
+func (a *App) item(p page, end func(), _ string) {
+	isActive := ui.NewMemo(func() bool {
+		return within(a.router.Path(), p.path)
 	})
-	if e.Clicked() {
-		if !chosen {
-			a.router.Push(a.entryPath(p.path))
+	e := ui.ButtonBase().Key(p.path).Group().Style(
+		style.Height(30), style.NoShrink(true), style.Gap(9), style.Padding(0, 8),
+		style.Radius(8), style.Align(style.Center),
+		style.BorderWidth(1), style.BorderColor(style.Transparent),
+		style.Background(style.Transparent),
+		style.Hover(style.Background(pal.SidebarHover)),
+		style.When(isActive,
+			style.Background(pal.SidebarChosen),
+			style.BorderColor(pal.ControlBorder),
+			style.Shadow(style.BoxShadow{Y: 1, Blur: 3, Color: pal.Shadow}),
+			style.Hover(style.Background(pal.SidebarChosen)),
+		),
+		colorFade,
+	).OnClick(func() {
+		if !within(a.router.Path(), p.path) {
+			a.Go(a.entryPath(p.path))
 			switch p.path {
 			case quotasPage:
 				a.maybeRefreshQuotasOnOpen()
@@ -2152,9 +3072,31 @@ func (a *App) item(c *ui.Context, p page, end func(), trackActive func(ui.Elemen
 				a.maybeRefreshResourcesOnOpen()
 			}
 		} else if a.router.Path() != p.path {
-			a.router.Push(p.path)
+			a.Go(p.path)
 		}
-	}
+	})
+	e.Children(func() {
+		ui.Icon(mustIcon(p.icon)).Style(
+			style.Width(16), style.Height(16),
+			style.TextColor(style.Palette.TextMuted),
+			style.GroupHover(style.TextColor(style.Palette.Text)),
+			style.When(isActive,
+				style.TextColor(style.Palette.Accent),
+				style.GroupHover(style.TextColor(style.Palette.Accent)),
+			),
+			colorFade,
+		)
+		ui.Text(func() string { a.readGeneral(); return p.title() }).Style(
+			style.FontSize(13), style.FontWeight(500), style.Grow(1), style.SingleLine(true),
+			style.TextColor(style.Palette.Text.Alpha(0.78)),
+			style.GroupHover(style.TextColor(style.Palette.Text)),
+			style.When(isActive, style.TextColor(style.Palette.Text), style.FontWeight(600)),
+			colorFade,
+		)
+		if end != nil {
+			end()
+		}
+	})
 }
 
 func (a *App) isSidebarSectionCollapsed(id string) bool {
@@ -2167,88 +3109,109 @@ func (a *App) toggleSidebarSection(id string) {
 	} else {
 		a.SidebarCollapsed = append(slices.Clone(a.SidebarCollapsed), id)
 	}
+	a.NotifyNav()
 	a.savePreferences()
 }
 
 // sidebarSectionAlert returns a status dot color when a collapsed sidebar
 // section contains an active warning or danger signal.
-func (a *App) sidebarSectionAlert(c *ui.Context, id string) ui.Color {
-	t := c.Theme()
+func (a *App) sidebarSectionAlert(id string) style.Color {
 	switch id {
 	case "infra":
-		for _, is := range a.visibleRawIssues(a.issues(c)) {
+		a.readSnap()
+		a.readDocker()
+		a.readGeneral()
+		for _, is := range a.visibleRawIssues(a.issues()) {
 			if p := issuePage(is); p == "/tools/docker" || p == "/tools/databases" {
-				return t.Warning
+				return style.Palette.Warning
 			}
 		}
 	case "ai":
-		if a.Quotas != nil && a.Quotas.LowCount(c.Now()) > 0 {
-			return t.Danger
+		a.readAI()
+		a.readGeneral()
+		if a.Quotas != nil && a.Quotas.LowCount(a.now()) > 0 {
+			return style.Palette.Danger
 		}
 	case "system":
+		a.readSnap()
 		if a.Snapshot != nil && pathProblemCount(a.Snapshot.TerminalPath, a.Snapshot.GUIPath) > 0 {
-			return t.Warning
+			return style.Palette.Warning
 		}
 	}
-	return ui.Color{}
+	return style.Color{}
 }
 
-func (a *App) collapsibleSectionHeader(c *ui.Context, id, title string, collapsed bool, alertColor ui.Color) {
-	t := c.Theme()
-	pal := Colors(t)
-	hdr := ui.ButtonBase(c.Key("section:"+id)).Row().Expanded(!collapsed).AlignItems(ui.Center).
-		Gap(6).Margin(10, 0, 2, 0).Padding(3, 8).Radius(6).Label(title).
-		OnClick(func() { a.toggleSidebarSection(id) })
-	textColor := pal.TextFaint
-	if hdr.Hovered() {
-		textColor = t.TextMuted
-	}
+func (a *App) collapsibleSectionHeader(id string, title func() string, collapsed *ui.Memo[bool], alertColor func() style.Color) {
+	hdr := ui.ButtonBase().Key("section:"+id).Group().Style(
+		style.Direction(style.Horizontal), style.Align(style.Center), style.Gap(6),
+		style.Margin(10, 0, 2, 0), style.Padding(3, 8), style.Radius(6),
+	).Expanded(func() bool { return !collapsed.Get() }).Label(func() string {
+		a.readGeneral()
+		return title()
+	}).OnClick(func() { a.toggleSidebarSection(id) })
 	hdr.Children(func() {
-		ui.Text(c, title).Transition(sidebarMotion).FontSize(11).FontWeight(500).TextColor(textColor).Grow(1).MinWidth(0).SingleLine()
-		if collapsed && alertColor.A > 0 {
-			ui.Box(c).Size(6, 6).Radius(3).Shrink(0).Background(alertColor)
+		ui.Text(func() string { a.readGeneral(); return title() }).Style(
+			sidebarMotion,
+			style.FontSize(11), style.FontWeight(500),
+			style.TextColor(pal.TextFaint),
+			style.GroupHover(style.TextColor(style.Palette.TextMuted)),
+			style.Grow(1), style.MinWidth(0), style.SingleLine(true),
+		)
+		if alertColor != nil {
+			ui.Show(func() bool { return collapsed.Get() && alertColor().IsSet() }, func() {
+				ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.NoShrink(true), style.Background(alertColor))
+			})
 		}
-		if collapsed {
-			ui.Icon(c, Icon("chevron-right")).Size(12, 12).Shrink(0).TextColor(textColor)
-		} else if hdr.Hovered() {
-			ui.Icon(c, Icon("chevron-down")).Size(12, 12).Shrink(0).TextColor(textColor)
-		}
+		disclosureChevron(func() bool { return !collapsed.Get() }, 12).Style(
+			style.When(func() bool { return !collapsed.Get() }, style.Opacity(0), style.GroupHover(style.Opacity(1))),
+		)
 	})
 }
 
 // brand is the logo, the app's name and the machine it looks at.
-func brand(c *ui.Context, machine string) {
+func (a *App) brand() {
 	logoOnce.Do(func() { logo, _ = ui.DecodeImage(resources.Logo) })
-	pal := Colors(c.Theme())
-	ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(2, 8, 14, 8).Shrink(0).Children(func() {
-		ui.Box(c).Size(28, 28).Radius(7).Clip().Shadow(0, 2, 6, 0, ui.Hex("#C2410C").Alpha(0.25)).Children(func() {
-			ui.Image(c, logo).Size(28, 28)
-		})
-		ui.Column(c).Grow(1).MinWidth(0).Children(func() {
-			ui.Text(c, "Hearth").FontSize(14).FontWeight(600).SingleLine()
-			if machine != "" {
-				ui.Text(c, machine).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+	machine := ui.NewMemo(func() string {
+		a.readGeneral()
+		return a.Machine
+	})
+	ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Padding(2, 8, 14, 8), style.NoShrink(true)).Children(func() {
+		ui.Box().Style(
+			style.Width(28), style.Height(28), style.Radius(7), style.Overflow(style.Clip),
+			style.Shadow(style.BoxShadow{X: 0, Y: 2, Blur: 6, Spread: 0, Color: colorBrandGlow}),
+		).Children(func() {
+			if bmp, ok := logo.(*ui.Bitmap); ok {
+				ui.Image(bmp).Style(style.Width(28), style.Height(28))
+			} else if svg, ok := logo.(*ui.SVG); ok {
+				ui.Image(svg).Style(style.Width(28), style.Height(28))
 			}
+		})
+		ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
+			ui.Text("Hearth").Style(style.FontSize(14), style.FontWeight(600), style.SingleLine(true))
+			ui.Show(func() bool { return machine.Get() != "" }, func() {
+				ui.Text(machine).Style(style.FontSize(11.5), style.TextColor(pal.TextFaint), style.SingleLine(true))
+			})
 		})
 	})
 }
 
 // OpenSettings navigates the main window to Settings.
-func (a *App) OpenSettings() { a.router.Push(settings.path) }
+func (a *App) OpenSettings() { a.Go(settings.path) }
 
 // OpenSettingsTab navigates the main window to Settings on a specific tab.
 func (a *App) OpenSettingsTab(tab int) {
 	if tab >= settingsTabGeneral && tab <= settingsTabData {
 		a.settingsTab = tab
+		a.Notify()
 	}
-	a.router.Push(settings.path)
+	a.Go(settings.path)
 }
 
 // OpenUpdates navigates the main window to Updates.
-func (a *App) OpenUpdates() { a.router.Push(updatesPage) }
+func (a *App) OpenUpdates() { a.Go(updatesPage) }
 
 // OpenDocker navigates the main window to Docker.
-func (a *App) OpenDocker() { a.router.Push(dockerPage) }
+func (a *App) OpenDocker() { a.Go(dockerPage) }
 
 // OpenDockerContainers opens the selected Docker engine directly on the
 // Containers tab, or falls back to the Docker overview when unreachable.
@@ -2256,11 +3219,12 @@ func (a *App) OpenDockerContainers() {
 	if a.Snapshot != nil {
 		if st, ok := a.Snapshot.Tool("docker"); ok && st.Docker != nil && a.dockerAnswers() && a.dockerOpenable(st.Docker.Selected) {
 			a.engine.view = 1
-			a.router.Push(dockerEnginePath(st.Docker.Selected))
+			a.NotifyDocker()
+			a.Go(dockerEnginePath(st.Docker.Selected))
 			return
 		}
 	}
-	a.router.Push(dockerPage)
+	a.Go(dockerPage)
 }
 
 // TriggerColimaFromTray starts or stops the default Colima profile directly
@@ -2272,6 +3236,7 @@ func (a *App) TriggerColimaFromTray(start bool, after func(), onNeedsWindow func
 	}
 	if a.op.running() {
 		a.op.open = true
+		a.NotifyOps()
 		if onNeedsWindow != nil {
 			onNeedsWindow()
 		}
@@ -2307,14 +3272,15 @@ func (a *App) TriggerColimaFromTray(start bool, after func(), onNeedsWindow func
 	}, func(p ops.Plan, err error) {
 		if err != nil {
 			a.planErr = err.Error()
-			a.router.Push(dockerPage)
+			a.NotifyOps()
+			a.Go(dockerPage)
 			if onNeedsWindow != nil {
 				onNeedsWindow()
 			}
 			return
 		}
 		if !a.RunDirect(p, after) {
-			a.router.Push(dockerPage)
+			a.Go(dockerPage)
 			if onNeedsWindow != nil {
 				onNeedsWindow()
 			}
@@ -2323,34 +3289,37 @@ func (a *App) TriggerColimaFromTray(start bool, after func(), onNeedsWindow func
 }
 
 // OpenAgents navigates the main window to the AI Agents page.
-func (a *App) OpenAgents() { a.router.Push("/ai/agents") }
+func (a *App) OpenAgents() { a.Go("/ai/agents") }
 
 // OpenMCP navigates the main window to the MCP Servers page.
-func (a *App) OpenMCP() { a.router.Push("/ai/mcp") }
+func (a *App) OpenMCP() { a.Go("/ai/mcp") }
 
 // OpenPorts navigates the main window to the Ports page.
-func (a *App) OpenPorts() { a.router.Push(portsPage) }
+func (a *App) OpenPorts() { a.Go(portsPage) }
 
 // OpenProject navigates the main window to a project's page.
 func (a *App) OpenProject(dir string) {
 	a.scriptLogsKey = ""
+	a.NotifyDrawers()
 	if dir == "" {
-		a.router.Push("/projects")
+		a.Go("/projects")
 		return
 	}
-	a.router.Push(projectPath(dir))
+	a.Go(projectPath(dir))
 }
 
 // OpenProjectServices navigates directly to a project's Run tab.
 func (a *App) OpenProjectServices(dir string) {
 	a.scriptLogsKey = ""
+	a.NotifyDrawers()
 	if dir == "" {
-		a.router.Push("/projects")
+		a.Go("/projects")
 		return
 	}
 	a.projectTabDir = dir
 	a.projectTab = 0
-	a.router.Push(projectPath(dir))
+	a.Notify()
+	a.Go(projectPath(dir))
 }
 
 // OpenProjectScriptLogs navigates to a project's Services tab with the given
@@ -2361,17 +3330,17 @@ func (a *App) OpenProjectScriptLogs(dir, source, name string) {
 }
 
 // OpenKube navigates the main window to the Kubernetes page.
-func (a *App) OpenKube() { a.router.Push(kubePage) }
+func (a *App) OpenKube() { a.Go(kubePage) }
 
 // OpenQuotas navigates the main window to the AI Quotas & limits page.
 func (a *App) OpenQuotas() {
-	a.router.Push(quotasPage)
+	a.Go(quotasPage)
 	a.maybeRefreshQuotasOnOpen()
 }
 
 // OpenUsage navigates the main window to the AI Usage page.
 func (a *App) OpenUsage() {
-	a.router.Push(usagePage)
+	a.Go(usagePage)
 }
 
 // IsQuotaHidden reports whether the user hid provider id on the Quotas page.
@@ -2393,7 +3362,7 @@ func (a *App) ViewingQuotas() bool { return a.router != nil && a.router.Path() =
 
 // OpenResources navigates the main window to the System Resources page.
 func (a *App) OpenResources() {
-	a.router.Push(resourcesPage)
+	a.Go(resourcesPage)
 	a.maybeRefreshResourcesOnOpen()
 }
 
@@ -2429,6 +3398,8 @@ func (a *App) NeedsLivePoll() bool {
 		return true
 	case projectPage:
 		return a.projectTab == 0 || a.projectTab == 1
+	case serverLivePage:
+		return a.servers.connected && !a.servers.connecting && !a.servers.pollPaused
 	default:
 		return false
 	}
@@ -2492,12 +3463,14 @@ func (a *App) PortsRefreshing() bool { return a.portsRefreshing }
 func (a *App) ClearPortsRefreshing() {
 	a.portsRefreshing = false
 	a.portsRefreshPending = false
+	a.Notify()
 }
 
 // ClearRadarRefreshing clears the radar refresh spinner when a background
 // refresh is canceled or times out, and drains any coalesced pending refresh.
 func (a *App) ClearRadarRefreshing() {
 	a.RadarRefreshing = false
+	a.NotifyAI()
 	if a.radarRefreshPending {
 		a.radarRefreshPending = false
 		a.RefreshRadarNow()
@@ -2514,9 +3487,11 @@ func (a *App) RefreshRadarNow() {
 		return
 	}
 	a.RadarRefreshing = true
+	a.NotifyAI()
 	a.RefreshRadar(func(sessions []inventory.ActiveAgentSession) {
 		a.RadarRefreshing = false
 		a.RadarSessions = sessions
+		a.NotifyAI()
 		if a.radarRefreshPending {
 			a.radarRefreshPending = false
 			a.RefreshRadarNow()
@@ -2538,6 +3513,7 @@ func (a *App) patchSnapshot(mutate func(next *inventory.Snapshot)) {
 	if a.op != nil && a.op.beforeSnapshot == prev {
 		a.op.beforeSnapshot = a.Snapshot
 	}
+	a.NotifyScan()
 }
 
 // ApplyToolState replaces or appends one tool's verified state in a.Snapshot.
@@ -2603,6 +3579,7 @@ func (a *App) ApplyPackageManager(m inventory.PackageManager) {
 				overlay.UpdatesFetched = time.Now()
 			}
 			a.PackageUpdates[m.Path] = overlay
+			a.NotifyScan()
 		}
 		return
 	}
@@ -2626,6 +3603,7 @@ func (a *App) ApplyPackageManager(m inventory.PackageManager) {
 		}
 	}
 	a.PackageUpdates[m.Path] = overlay
+	a.NotifyScan()
 }
 
 // ApplyKubeConfig updates only Kubernetes context/file state in a.Snapshot
@@ -2660,6 +3638,7 @@ func (a *App) ApplyKubeConfig(ks detect.KubeSnapshot) {
 			next.Tools = append(next.Tools, inventory.ToolState{Tool: "cli", Cli: &cli})
 		}
 	})
+	a.NotifyKube()
 }
 
 // ApplyCloudContexts replaces non-kubectl cloud contexts (aws, gcloud, az) in
@@ -2703,6 +3682,7 @@ func (a *App) ApplyDockerSelected(selected string) {
 		d.Selected = selected
 		next.Tools[idx].Docker = &d
 	})
+	a.NotifyDocker()
 }
 
 // ApplyAIState updates local AI skills and MCP servers in a.Snapshot.
@@ -2715,6 +3695,7 @@ func (a *App) ApplyAIState(skills []inventory.Skill, mcp []inventory.MCPServer, 
 		next.MCP = slices.Clone(mcp)
 		next.MCPErrs = slices.Clone(mcpErrs)
 	})
+	a.NotifyAI()
 }
 
 func (a *App) refreshKubeConfigAfter() {

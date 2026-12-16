@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/docker"
@@ -99,6 +100,7 @@ func (a *App) syncDockerResources(target docker.Target, key string) {
 				}
 			}
 		}
+		a.NotifyDocker()
 	})
 }
 
@@ -125,7 +127,7 @@ func matchesDockerResource(item docker.Resource, query string) bool {
 		})
 }
 
-func (a *App) dockerResourcesView(c *ui.Context) {
+func (a *App) dockerResourcesView() {
 	s := &a.engine.resources
 	index := a.engine.view - dockerVolumes
 	slot := &s.slots[index]
@@ -141,131 +143,300 @@ func (a *App) dockerResourcesView(c *ui.Context) {
 		search, name, unused = locales.DockerNetworkSearch(), locales.DockerViewNetworks(), locales.DockerNetworksUnused()
 		column, hint = locales.DockerNetworkDriver(), locales.DockerNetworksHint()
 	}
-	if !slot.loaded {
-		if slot.err != nil {
-			warningRow(c, slot.err.Error())
-		} else {
-			tableSkeleton(c, reading)
-		}
-		return
-	}
-	if slot.err != nil {
-		warningRow(c, locales.KubeClusterStale(slot.err.Error()))
-	}
-	if slot.sizeErr != nil {
-		infoBanner(c, locales.DockerVolumeSizeUnavailable(slot.sizeErr.Error()), nil)
-	}
-	var counts [3]int
-	var items []docker.Resource
-	var selectableIDs []string
-	var total int64
-	allSizes := true
-	query := strings.ToLower(strings.TrimSpace(slot.query))
-	for _, item := range slot.items {
-		status := dockerResourceStatus(kind, item)
-		if status != dockerResourceAll {
-			counts[status]++
-		}
-		if (slot.filter == dockerResourceAll || status == slot.filter) && matchesDockerResource(item, query) {
-			items = append(items, item)
-			if kind != docker.NetworkResource || !item.SystemNetwork() {
-				selectableIDs = append(selectableIDs, item.ID)
-			}
-			if item.Size >= 0 {
-				total += item.Size
-			} else {
-				allSizes = false
-			}
-		}
-	}
-	sortDockerResources(slot.sort, items, kind)
-	counts[dockerResourceAll] = len(slot.items)
-	ui.Row(c).Gap(10).AlignItems(ui.Center).Wrap().Shrink(0).Children(func() {
-		segments(c, "docker-resource-filter", &slot.filter, []segment{
-			{locales.TabAll(), strconv.Itoa(counts[dockerResourceAll])},
-			{locales.DockerImagesUsed(), strconv.Itoa(counts[dockerResourceUsed])},
-			{unused, strconv.Itoa(counts[dockerResourceUnused])},
-		})
-		ui.Box(c).Grow(1)
-		width := float32(270)
-		if narrow(c) {
-			width = 220
-		}
-		ui.SearchField(c.Key("docker-resource-search"), &slot.query).Label(search).Placeholder(search).
-			Height(controlHeight).Width(width).MinWidth(110).Shrink(1)
+
+	filterSig := boundSignal(func() int {
+		a.readDocker()
+		return slot.filter
+	}, func(v int) {
+		slot.filter = v
+		a.NotifyDocker()
 	})
-	tracks := []ui.Track{ui.Fixed(18), ui.Fr(1), ui.Fixed(152), ui.Fixed(200), ui.Fixed(70), ui.Fixed(86), ui.Fixed(54)}
-	if narrow(c) {
-		tracks = []ui.Track{ui.Fixed(18), ui.Fr(1), ui.Fixed(132), ui.Fixed(94), ui.Fixed(64), ui.Fixed(54), ui.Fixed(54)}
-	}
-	summary := strconv.Itoa(len(items))
-	if kind == docker.VolumeResource && allSizes && len(items) > 0 {
-		summary += " · " + formatBytes(total)
-	}
-	pal := Colors(c.Theme())
-	hasBulk := len(slot.bulk.selected) > 0
-	workloadPanes(c.Key("docker-resource-panes-"+string(kind)), func() {
-		metricCol := sortCol(column, "metric")
-		if kind == docker.VolumeResource {
-			metricCol.right = true
-		}
-		sortHead(c, tracks, func() {
-			slot.bulk.checkbox(c, "resource-select-all", locales.KubeBulkSelectAll(), selectableIDs)
-		}, &slot.sort,
-			sortCol(locales.KubeClusterName(), "name"),
-			sortCol(locales.KubeClusterStatus(), "status"),
-			sortCol(locales.DockerImageUsers(), "users"),
-			metricCol,
-			sortColRight(locales.DockerContainerCreated(), "created"),
-			sortColumn{},
-		)
-	}, func() {
-		if len(items) == 0 {
-			ui.Text(c, empty).FontSize(13).TextColor(c.Theme().TextMuted).Padding(12, 16).Wrap()
+	querySig := boundSignal(func() string {
+		a.readDocker()
+		return slot.query
+	}, func(v string) {
+		slot.query = v
+		a.NotifyDocker()
+	})
+
+	loadedMemo := ui.NewMemo(func() bool {
+		a.readDocker()
+		return slot.loaded
+	})
+
+	ui.DynamicOn(loadedMemo.Get, func(loaded bool) {
+		if !loaded {
+			ui.DynamicOn(func() string {
+				a.readDocker()
+				if slot.err != nil {
+					return slot.err.Error()
+				}
+				return ""
+			}, func(errMsg string) {
+				if errMsg != "" {
+					warningRow(errMsg)
+				} else {
+					tableSkeleton(reading)
+				}
+			})
 			return
 		}
-		open := !slot.collapsed || query != ""
-		line := workloadSelectionRow(c.Key("docker-resource-group-row"), pal.Line).AlignItems(ui.Center)
-		line.Children(func() {
-			ui.Column(c).Width(18).Shrink(0).Children(func() {
-				slot.bulk.checkbox(c, "resource-select-group", locales.KubeBulkSelect(name), selectableIDs)
-			})
-			btn := ui.ButtonBase(c.Key("docker-resource-group")).MinHeight(40).Grow(1).MinWidth(0).Gap(8).
-				AlignItems(ui.Center).Justify(ui.Start).Label(name).Disabled(query != "").
-				OnClick(func() { slot.collapsed = open })
-			bg := c.Theme().Background
-			if btn.Hovered() && query == "" {
-				bg = pal.RowHover
+
+		type errBannerKey struct {
+			errMsg     string
+			sizeErrMsg string
+		}
+		ui.DynamicOn(func() errBannerKey {
+			a.readDocker()
+			var k errBannerKey
+			if slot.err != nil {
+				k.errMsg = slot.err.Error()
 			}
-			line.Background(line.AnimateColor("bg", bg, ui.Animation{Duration: 120 * time.Millisecond}))
-			btn.Children(func() {
-				turn := float32(0)
-				if open {
-					turn = 90
-				}
-				chevron := ui.Box(c).Size(14, 14).Shrink(0).Center()
-				chevron.Rotate(chevron.AnimateTo("turn", turn, ui.Animation{Duration: 160 * time.Millisecond})).Children(func() {
-					ui.Icon(c, Icon("chevron-right")).Size(14, 14).TextColor(pal.TextFaint)
-				})
-				clipped(c, name).FontSize(13).FontWeight(600).MinWidth(0)
-				aiTag(c, summary, pal.Muted, c.Theme().TextMuted).Shrink(0)
-			})
-			if !narrow(c) {
-				clippedTip(c, hint, "", 11, 0).TextColor(pal.TextFaint)
+			if slot.sizeErr != nil {
+				k.sizeErrMsg = slot.sizeErr.Error()
+			}
+			return k
+		}, func(k errBannerKey) {
+			if k.errMsg != "" {
+				warningRow(locales.KubeClusterStale(k.errMsg))
+			}
+			if k.sizeErrMsg != "" {
+				infoBanner(locales.DockerVolumeSizeUnavailable(k.sizeErrMsg), nil)
 			}
 		})
-		if open {
-			ui.Column(c.Key("docker-resource-items")).Transition(rowMotion).Children(func() {
-				for _, item := range items {
-					a.dockerResourceRow(c.Key(item.ID), kind, slot, item, tracks)
+
+		ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Wrap(true), style.NoShrink(true)).Children(func() {
+			ui.DynamicOn(func() [3]int {
+				a.readDocker()
+				var counts [3]int
+				for _, item := range slot.items {
+					status := dockerResourceStatus(kind, item)
+					if status != dockerResourceAll {
+						counts[status]++
+					}
 				}
+				counts[dockerResourceAll] = len(slot.items)
+				return counts
+			}, func(counts [3]int) {
+				segments("docker-resource-filter", filterSig, []segment{
+					{locales.TabAll(), strconv.Itoa(counts[dockerResourceAll])},
+					{locales.DockerImagesUsed(), strconv.Itoa(counts[dockerResourceUsed])},
+					{unused, strconv.Itoa(counts[dockerResourceUnused])},
+				})
 			})
+			ui.Box().Style(style.Grow(1))
+			ui.SearchField(querySig).Placeholder(search).Key("docker-resource-search").Label(search).
+				Style(
+					style.Height(controlHeight),
+					style.MinWidth(110),
+					style.Shrink(1),
+					style.Dynamic(func() style.Attr {
+						if narrow() {
+							return style.Width(220)
+						}
+						return style.Width(270)
+					}),
+				)
+		})
+
+		computeFiltered := func() (items []docker.Resource, selectableIDs []string, total int64, allSizes bool, query string) {
+			allSizes = true
+			query = strings.ToLower(strings.TrimSpace(slot.query))
+			for _, item := range slot.items {
+				status := dockerResourceStatus(kind, item)
+				if (slot.filter == dockerResourceAll || status == slot.filter) && matchesDockerResource(item, query) {
+					items = append(items, item)
+					if kind != docker.NetworkResource || !item.SystemNetwork() {
+						selectableIDs = append(selectableIDs, item.ID)
+					}
+					if item.Size >= 0 {
+						total += item.Size
+					} else {
+						allSizes = false
+					}
+				}
+			}
+			sortDockerResources(slot.sort, items, kind)
+			return
 		}
-		if hasBulk {
-			ui.Box(c).Height(56).Shrink(0)
+
+		tracksFor := func(isNarrow bool) []style.Track {
+			if isNarrow {
+				return []style.Track{style.Fixed(18), style.Fr(1), style.Fixed(132), style.Fixed(94), style.Fixed(64), style.Fixed(54), style.Fixed(54)}
+			}
+			return []style.Track{style.Fixed(18), style.Fr(1), style.Fixed(152), style.Fixed(200), style.Fixed(70), style.Fixed(86), style.Fixed(54)}
 		}
-	}, "", nil)
-	a.dockerResourceBulkBar(c, slot)
+
+		type headKey struct {
+			narrow bool
+			sort   tableSort
+			idsKey string
+		}
+
+		workloadPanes(func() {
+			ui.DynamicOn(func() headKey {
+				a.readDocker()
+				_, selectableIDs, _, _, _ := computeFiltered()
+				return headKey{
+					narrow: narrow(),
+					sort:   slot.sort,
+					idsKey: strings.Join(selectableIDs, "\x00"),
+				}
+			}, func(k headKey) {
+				var selectableIDs []string
+				if k.idsKey != "" {
+					selectableIDs = strings.Split(k.idsKey, "\x00")
+				}
+				tracks := tracksFor(k.narrow)
+				metricCol := sortCol(column, "metric")
+				if kind == docker.VolumeResource {
+					metricCol.right = true
+				}
+				sortHead(tracks, func() {
+					slot.bulk.checkbox("resource-select-all", locales.KubeBulkSelectAll(), selectableIDs)
+				}, &slot.sort, a.NotifyDocker,
+					sortCol(locales.KubeClusterName(), "name"),
+					sortCol(locales.KubeClusterStatus(), "status"),
+					sortCol(locales.DockerImageUsers(), "users"),
+					metricCol,
+					sortColRight(locales.DockerContainerCreated(), "created"),
+					sortColumn{},
+				)
+			})
+		}, func() {
+			ui.Show(func() bool {
+				a.readDocker()
+				items, _, _, _, _ := computeFiltered()
+				return len(items) == 0
+			}, func() {
+				ui.Text(empty).Style(style.FontSize(13), style.TextColor(style.Palette.TextMuted), style.Padding(12, 16))
+			}, func() {
+				line := workloadSelectionRow(pal.Line).Key("docker-resource-group-row").Style(
+					style.Align(style.Center),
+					style.Background(style.Palette.Background),
+					style.Dynamic(func() style.Attr {
+						a.readDocker()
+						if strings.TrimSpace(slot.query) == "" {
+							return style.Hover(style.Background(pal.RowHover))
+						}
+						return style.Of()
+					}),
+					colorFade,
+				)
+				line.Children(func() {
+					ui.Column().Style(style.Width(18), style.NoShrink(true)).Children(func() {
+						ui.DynamicOn(func() string {
+							a.readDocker()
+							_, selectableIDs, _, _, _ := computeFiltered()
+							return strings.Join(selectableIDs, "\x00")
+						}, func(idsKey string) {
+							var selectableIDs []string
+							if idsKey != "" {
+								selectableIDs = strings.Split(idsKey, "\x00")
+							}
+							slot.bulk.checkbox("resource-select-group", locales.KubeBulkSelect(name), selectableIDs)
+						})
+					})
+					btn := ui.ButtonBase().Key("docker-resource-group").Style(style.MinHeight(40), style.Grow(1), style.MinWidth(0), style.Gap(8), style.Align(style.Center), style.Justify(style.Start)).Label(name).
+						Disabled(func() bool {
+							a.readDocker()
+							return strings.TrimSpace(slot.query) != ""
+						}).
+						OnClick(func() {
+							open := !slot.collapsed || strings.TrimSpace(slot.query) != ""
+							slot.collapsed = open
+							a.NotifyDocker()
+						})
+					btn.Children(func() {
+						ui.Box().Style(
+							style.Width(14), style.Height(14), style.NoShrink(true),
+							style.Align(style.Center), style.Justify(style.Center),
+							style.Dynamic(func() style.Attr {
+								a.readDocker()
+								if !slot.collapsed || strings.TrimSpace(slot.query) != "" {
+									return style.Rotate(90)
+								}
+								return style.Rotate(0)
+							}),
+							ui.Animate(&ui.Transition{Pose: true, Animation: ui.Animation{Duration: 160 * time.Millisecond}}),
+						).Children(func() {
+							ui.Icon(Icon("chevron-right")).Style(style.Width(14), style.Height(14), style.TextColor(pal.TextFaint))
+						})
+						clipped(name).Style(style.FontSize(13), style.FontWeight(600), style.MinWidth(0))
+						ui.DynamicOn(func() string {
+							a.readDocker()
+							items, _, total, allSizes, _ := computeFiltered()
+							summary := strconv.Itoa(len(items))
+							if kind == docker.VolumeResource && allSizes && len(items) > 0 {
+								summary += " · " + formatBytes(total)
+							}
+							return summary
+						}, func(summary string) {
+							aiTag(summary, pal.Muted, style.Palette.TextMuted).Style(style.NoShrink(true))
+						})
+					})
+					ui.Show(func() bool { return !narrow() }, func() {
+						clippedTip(hint, "", 11, 0).Style(style.TextColor(pal.TextFaint))
+					})
+				})
+				ui.Show(func() bool {
+					a.readDocker()
+					return !slot.collapsed || strings.TrimSpace(slot.query) != ""
+				}, func() {
+					ui.DynamicOn(narrowReader(), func(isNarrow bool) {
+						tracks := tracksFor(isNarrow)
+						ui.Column().Key("docker-resource-items").Children(func() {
+							ui.For(func() []string {
+								a.readDocker()
+								items, _, _, _, _ := computeFiltered()
+								ids := make([]string, len(items))
+								for i, item := range items {
+									ids[i] = item.ID
+								}
+								return ids
+							}, func(id string) string { return id }, func(id string) {
+								a.dockerResourceRow(kind, slot, id, tracks)
+							})
+						})
+					})
+				})
+				ui.Show(func() bool {
+					slot.bulk.signal().Get()
+					return len(slot.bulk.selected) > 0
+				}, func() {
+					ui.Box().Style(style.Height(56), style.NoShrink(true))
+				})
+			})
+		}, "", nil)
+
+		type bulkKey struct {
+			count  int
+			canAct bool
+		}
+		ui.DynamicOn(func() bulkKey {
+			a.readDocker()
+			a.readOps()
+			slot.bulk.signal().Get()
+			count := 0
+			for _, item := range slot.items {
+				if slot.bulk.selected[item.ID] {
+					count++
+				}
+			}
+			if count == 0 {
+				return bulkKey{}
+			}
+			return bulkKey{
+				count:  count,
+				canAct: a.canActOnDockerResources(),
+			}
+		}, func(k bulkKey) {
+			if k.count == 0 {
+				return
+			}
+			a.dockerResourceBulkBar(slot, k.count, k.canAct)
+		})
+	})
 }
 
 func sortDockerResources(s tableSort, items []docker.Resource, kind docker.ResourceKind) {
@@ -306,120 +477,238 @@ func sortDockerResources(s tableSort, items []docker.Resource, kind docker.Resou
 	})
 }
 
-func (a *App) dockerResourceRow(c *ui.Context, kind docker.ResourceKind, slot *dockerResourceSlot, item docker.Resource, tracks []ui.Track) {
-	pal, theme := Colors(c.Theme()), c.Theme()
-	var users []string
-	for _, user := range item.Users {
-		label := user.Name
-		if user.Project != "" && user.Project != item.Project {
-			label += " · " + user.Project
+func (a *App) dockerResourceRow(kind docker.ResourceKind, slot *dockerResourceSlot, id string, tracks []style.Track) {
+	peekItem := func() (docker.Resource, bool) {
+		if idx := slices.IndexFunc(slot.items, func(item docker.Resource) bool { return item.ID == id }); idx >= 0 {
+			return slot.items[idx], true
 		}
-		users = append(users, label)
+		return docker.Resource{}, false
 	}
-	names := strings.Join(users, ", ")
-	if names == "" {
-		names = "—"
-	}
-	status, bg, fg := locales.KubeStorageUnused(), pal.Muted, theme.TextMuted
-	system := kind == docker.NetworkResource && item.SystemNetwork()
-	switch {
-	case system:
-		status = locales.DockerNetworkSystem()
-	case slices.ContainsFunc(item.Users, func(user docker.ResourceUser) bool { return user.Active }):
-		status, bg, fg = locales.DockerImagesUsed(), pal.SuccessSoft, pal.SuccessText
-	case len(item.Users) > 0:
-		status = locales.DockerImageStoppedUser()
-	}
-	metric := item.Driver
-	if kind == docker.VolumeResource {
-		metric = "—"
-		if item.Size >= 0 {
-			metric = formatBytes(item.Size)
-		}
-	}
-	detail := strings.Join(item.Subnets, ", ")
-	if item.Project != "" {
-		detail = strings.Trim(strings.Join([]string{item.Project, detail}, " · "), " ·")
+	currentItem := func() (docker.Resource, bool) {
+		a.readDocker()
+		return peekItem()
 	}
 	remove := locales.DockerContainerRemove() + "…"
 	menu := func(m *ui.Menu) {
-		if m.Item(locales.KubeCopyName()).Icon(menuIcon("copy")).Chosen() {
-			copyName(c, item.Name)
+		item, ok := peekItem()
+		if !ok {
+			return
 		}
+		system := kind == docker.NetworkResource && item.SystemNetwork()
+		m.Item(locales.KubeCopyName()).Icon(menuIcon("copy")).OnClick(func() {
+			copyName(item.Name)
+		})
 		if !system && a.canActOnDockerResources() {
 			m.Separator()
-			if dangerItem(m.Item(remove).Icon(menuIcon("trash-2"))).Chosen() {
+			dangerItem(m.Item(remove).Icon(menuIcon("trash-2"))).OnClick(func() {
 				a.planDockerResourcesRemoval([]docker.Resource{item})
-			}
+			})
 		}
 	}
-	row := ui.Column(c).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
-	contextMenu(c, row, menu)
-	rowBg := theme.Background.Alpha(0)
-	if row.Hovered() {
-		rowBg = pal.RowHover
+
+	initialItem, _ := peekItem()
+	initialSystem := kind == docker.NetworkResource && initialItem.SystemNetwork()
+
+	row := ui.Column().Key(id).Style(
+		style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0),
+		style.Hover(style.Background(pal.RowHover)),
+		colorFade,
+	)
+	contextMenu(row, menu)
+
+	type nameKey struct {
+		name   string
+		detail string
 	}
-	row.Background(row.AnimateColor("bg", rowBg, ui.Animation{Duration: 120 * time.Millisecond}))
+	type statusKey struct {
+		system   bool
+		active   bool
+		hasUsers bool
+	}
+	type usedByKey struct {
+		contextName string
+		project     string
+		users       string
+	}
+	type createdKey struct {
+		created string
+		date    string
+	}
+	type actionKey struct {
+		canRemove bool
+	}
+
 	row.Children(func() {
-		resourceGrid(ui.Box(c), tracks).Padding(6, 16).MinHeight(44).Children(func() {
+		resourceGrid(ui.Box(), tracks).Style(style.Padding(6, 16), style.MinHeight(44)).Children(func() {
 			var boxIDs []string
-			if !system {
-				boxIDs = []string{item.ID}
+			if !initialSystem {
+				boxIDs = []string{id}
 			}
-			slot.bulk.checkbox(c, "docker-select-resource", locales.KubeBulkSelect(item.Name), boxIDs)
-			ui.Column(c).Gap(1).MinWidth(0).Children(func() {
-				clippedTip(c, item.Name, FontMono, 12.5, 0)
-				if detail != "" {
-					clippedTip(c, detail, FontMono, 10.5, 0).TextColor(pal.TextFaint)
+			slot.bulk.checkbox("docker-select-resource", locales.KubeBulkSelect(initialItem.Name), boxIDs)
+			ui.DynamicOn(func() nameKey {
+				item, ok := currentItem()
+				if !ok {
+					return nameKey{}
+				}
+				detail := strings.Join(item.Subnets, ", ")
+				if item.Project != "" {
+					detail = strings.Trim(strings.Join([]string{item.Project, detail}, " · "), " ·")
+				}
+				return nameKey{name: item.Name, detail: detail}
+			}, func(k nameKey) {
+				ui.Column().Style(style.Gap(1), style.MinWidth(0)).Children(func() {
+					clippedTip(k.name, FontMono, 12.5, 0)
+					if k.detail != "" {
+						clippedTip(k.detail, FontMono, 10.5, 0).Style(style.TextColor(pal.TextFaint))
+					}
+				})
+			})
+			ui.DynamicOn(func() statusKey {
+				item, ok := currentItem()
+				if !ok {
+					return statusKey{}
+				}
+				return statusKey{
+					system:   kind == docker.NetworkResource && item.SystemNetwork(),
+					active:   slices.ContainsFunc(item.Users, func(user docker.ResourceUser) bool { return user.Active }),
+					hasUsers: len(item.Users) > 0,
+				}
+			}, func(k statusKey) {
+				status, bg, fg := locales.KubeStorageUnused(), pal.Muted, style.Palette.TextMuted
+				switch {
+				case k.system:
+					status = locales.DockerNetworkSystem()
+				case k.active:
+					status, bg, fg = locales.DockerImagesUsed(), pal.SuccessSoft, pal.SuccessText
+				case k.hasUsers:
+					status = locales.DockerImageStoppedUser()
+				}
+				workloadStatus(status, bg, fg)
+			})
+			ui.DynamicOn(func() usedByKey {
+				item, ok := currentItem()
+				if !ok {
+					return usedByKey{}
+				}
+				var b strings.Builder
+				for i, u := range item.Users {
+					if i > 0 {
+						b.WriteByte('\x00')
+					}
+					b.WriteString(u.ID)
+					b.WriteByte('\x01')
+					b.WriteString(u.Name)
+					b.WriteByte('\x01')
+					b.WriteString(u.Project)
+				}
+				return usedByKey{
+					contextName: a.engine.resources.target.Context,
+					project:     item.Project,
+					users:       b.String(),
+				}
+			}, func(_ usedByKey) {
+				item, ok := peekItem()
+				if !ok {
+					return
+				}
+				var users []string
+				for _, user := range item.Users {
+					label := user.Name
+					if user.Project != "" && user.Project != item.Project {
+						label += " · " + user.Project
+					}
+					users = append(users, label)
+				}
+				names := strings.Join(users, ", ")
+				if names == "" {
+					names = "—"
+				}
+				a.dockerResourceUsedByCell(a.engine.resources.target.Context, item.Project, item.Users, names)
+			})
+			ui.DynamicOn(func() string {
+				item, ok := currentItem()
+				if !ok {
+					return "—"
+				}
+				if kind == docker.VolumeResource {
+					if item.Size >= 0 {
+						return formatBytes(item.Size)
+					}
+					return "—"
+				}
+				return item.Driver
+			}, func(metric string) {
+				if kind == docker.VolumeResource {
+					metricCell(metric, style.Palette.Text, "")
+				} else {
+					clippedTip(metric, "", 11.5, 0)
 				}
 			})
-			workloadStatus(c, status, bg, fg)
-			a.dockerResourceUsedByCell(c, a.engine.resources.target.Context, item.Project, item.Users, names)
-			if kind == docker.VolumeResource {
-				metricCell(c, metric, theme.Text, "")
-			} else {
-				clippedTip(c, metric, "", 11.5, 0)
-			}
-			created, date := "—", ""
-			if !item.Created.IsZero() {
-				created, date = age(c, item.Created), item.Created.Local().Format(time.DateTime)
-			}
-			metricCell(c, created, theme.Text, date)
-			ui.Row(c).Gap(2).AlignItems(ui.Center).Justify(ui.End).Children(func() {
-				rowMenu(c, iconButton(c.Key("docker-resource-menu"), "ellipsis", locales.MoreActions()), menu)
-				if !system && len(item.Users) == 0 && a.canActOnDockerResources() {
-					hoverDangerIconButton(c.Key("docker-resource-remove"), "trash-2", remove, func() {
-						a.planDockerResourcesRemoval([]docker.Resource{item})
-					})
-				} else {
-					disabledIconButton(c.Key("docker-resource-remove"), "trash-2", remove)
+			ui.DynamicOn(func() createdKey {
+				item, ok := currentItem()
+				if !ok || item.Created.IsZero() {
+					return createdKey{created: "—"}
 				}
+				return createdKey{
+					created: age(item.Created),
+					date:    item.Created.Local().Format(time.DateTime),
+				}
+			}, func(k createdKey) {
+				metricCell(k.created, style.Palette.Text, k.date)
+			})
+			ui.Row().Style(style.Gap(2), style.Align(style.Center), style.Justify(style.End)).Children(func() {
+				rowMenu(iconButton("ellipsis", locales.MoreActions()), menu)
+				ui.DynamicOn(func() actionKey {
+					a.readOps()
+					item, ok := currentItem()
+					if !ok {
+						return actionKey{}
+					}
+					system := kind == docker.NetworkResource && item.SystemNetwork()
+					return actionKey{canRemove: !system && len(item.Users) == 0 && a.canActOnDockerResources()}
+				}, func(k actionKey) {
+					if k.canRemove {
+						hoverDangerIconButton("trash-2", remove, func() {
+							if item, ok := peekItem(); ok {
+								a.planDockerResourcesRemoval([]docker.Resource{item})
+							}
+						})
+					} else {
+						disabledIconButton("trash-2", remove)
+					}
+				})
 			})
 		})
-		if !system && len(item.Users) == 0 {
+		ui.Show(func() bool {
+			item, ok := currentItem()
+			if !ok {
+				return false
+			}
+			system := kind == docker.NetworkResource && item.SystemNetwork()
+			return !system && len(item.Users) == 0
+		}, func() {
 			hint := locales.DockerVolumeUnusedHint()
 			if kind == docker.NetworkResource {
 				hint = locales.DockerNetworkUnusedHint()
 			}
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Padding(0, 16, 7, 44).Children(func() {
-				ui.Icon(c, Icon("info")).Size(12, 12).Shrink(0).TextColor(pal.TextFaint)
-				ui.Text(c, hint).FontSize(11).TextColor(pal.TextFaint).Wrap().Grow(1).MinWidth(0)
+			ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Padding(0, 16, 7, 44)).Children(func() {
+				ui.Icon(Icon("info")).Style(style.Width(12), style.Height(12), style.NoShrink(true), style.TextColor(pal.TextFaint))
+				ui.Text(hint).Style(style.FontSize(11), style.TextColor(pal.TextFaint), style.Grow(1), style.MinWidth(0))
 			})
-		}
+		})
 	})
 }
 
-func (a *App) dockerResourceUsedByCell(c *ui.Context, contextName, itemProject string, users []docker.ResourceUser, tooltip string) {
-	pal := Colors(c.Theme())
+func (a *App) dockerResourceUsedByCell(contextName, itemProject string, users []docker.ResourceUser, tooltip string) {
 	if len(users) == 0 {
-		clipped(c, "—").Font(FontMono).FontSize(11.5).MinWidth(0)
+		clipped("—").Style(style.Font(FontMono), style.FontSize(11.5), style.MinWidth(0))
 		return
 	}
 	if contextName == "" {
-		clippedTip(c, tooltip, FontMono, 11.5, 0).MinWidth(0)
+		clippedTip(tooltip, FontMono, 11.5, 0).Style(style.MinWidth(0))
 		return
 	}
-	row := ui.Row(c).Gap(4).AlignItems(ui.Center).MinWidth(0).Clip()
+	row := ui.Row().Style(style.Gap(4), style.Align(style.Center), style.MinWidth(0), style.Overflow(style.Clip))
 	if len(users) > 1 {
 		row.Tooltip(tooltip)
 	}
@@ -427,39 +716,40 @@ func (a *App) dockerResourceUsedByCell(c *ui.Context, contextName, itemProject s
 		for i, u := range users {
 			user := u
 			if i > 0 {
-				ui.Text(c, ",").Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+				ui.Text(",").Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(pal.TextFaint), style.SingleLine(true))
 			}
 			label := user.Name
 			if user.Project != "" && user.Project != itemProject {
 				label += " · " + user.Project
 			}
-			link := ui.ButtonBase(c.Key("res-user-"+strconv.Itoa(i)+"-"+user.Name)).Radius(4).Padding(1, 3).
+			link := ui.ButtonBase().Key("res-user-"+strconv.Itoa(i)+"-"+user.Name).Style(style.Radius(4), style.Padding(1, 3)).
 				Label(label).
 				OnClick(func() { a.requestDockerContainer(contextName, user.ID, user.Name, true, false) })
-			if link.Hovered() {
-				link.Background(pal.Subtle)
-			}
+			link.Style(style.Hover(style.Background(pal.Subtle)))
 			link.Children(func() {
-				tipIfTruncated(clipped(c, label).Font(FontMono).FontSize(11.5).TextColor(pal.AccentInk), label)
+				tipIfTruncated(clipped(label).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(pal.AccentInk)), label)
 			})
 		}
 	})
 }
 
-func (a *App) dockerResourceBulkBar(c *ui.Context, slot *dockerResourceSlot) {
-	var selected []docker.Resource
-	for _, item := range slot.items {
-		if slot.bulk.selected[item.ID] {
-			selected = append(selected, item)
-		}
-	}
-	if len(selected) == 0 {
+func (a *App) dockerResourceBulkBar(slot *dockerResourceSlot, count int, canAct bool) {
+	if count == 0 {
 		return
 	}
-	a.floatingBulkBar(c, "docker-resource-bulk", locales.DockerSelected(len(selected)), slot.bulk.clear, func(_, dangerFg, dangerBg ui.Color) {
-		bulkAction(c.Key("remove"), "trash-2", locales.DockerContainerRemove()+"…", dangerFg, dangerBg, !a.canActOnDockerResources(), func() {
+	a.floatingBulkBar("docker-resource-bulk", locales.DockerSelected(count), func() {
+		slot.bulk.clear()
+		a.NotifyDocker()
+	}, func(_, dangerFg, dangerBg style.Color) {
+		bulkAction("trash-2", locales.DockerContainerRemove()+"…", dangerFg, dangerBg, !canAct, func() {
+			var selected []docker.Resource
+			for _, item := range slot.items {
+				if slot.bulk.selected[item.ID] {
+					selected = append(selected, item)
+				}
+			}
 			a.planDockerResourcesRemoval(selected)
-		})
+		}).Key("docker-resource-bulk-remove")
 	})
 }
 
@@ -477,6 +767,7 @@ func (a *App) planDockerResourcesRemoval(items []docker.Resource) {
 	target, kind, revision, view := s.target, s.kind, s.revision, a.engine.view
 	runner := cmp.Or[run.Runner](a.Runner, run.Exec{})
 	s.planning = true
+	a.NotifyDocker()
 	a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 		return ops.PlanDockerResourcesRemoval(context.Background(), runner, target, env, kind, items)
 	}, func(p ops.Plan, err error) {
@@ -484,6 +775,7 @@ func (a *App) planDockerResourcesRemoval(items []docker.Resource) {
 			return
 		}
 		s.planning = false
+		a.NotifyDocker()
 		if a.canActOnDockerResources() && a.router.Path() == dockerEnginePage &&
 			a.router.Query("context") == target.Context && a.engine.view == view {
 			a.proposeOrSay(p, err)

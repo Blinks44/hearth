@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/kube"
@@ -42,7 +43,7 @@ func nodeShows(filter int, n *kube.Node) bool {
 	return true
 }
 
-func nodeFilters(c *ui.Context, s *kubeClusterState, items []kube.Resource) {
+func nodeFilters(s *kubeClusterState, items []kube.Resource) {
 	labels := []string{locales.TabAll(), locales.KubePodsTrouble(), locales.KubeNodeCordoned(), locales.KubeNodePressure()}
 	tabs := make([]segment, 0, len(labels))
 	for i, label := range labels {
@@ -54,11 +55,17 @@ func nodeFilters(c *ui.Context, s *kubeClusterState, items []kube.Resource) {
 		}
 		tabs = append(tabs, segment{label, strconv.Itoa(count)})
 	}
-	segments(c, "nodes-filter", &s.nodeFilter, tabs)
+	sig := ui.NewSignal(s.nodeFilter)
+	ui.Watch(sig.Get, func(v, _ int) {
+		if s.nodeFilter != v {
+			s.nodeFilter = v
+			s.fireNotify()
+		}
+	})
+	segments("nodes-filter", sig, tabs)
 }
 
-func nodeStatus(c *ui.Context, n *kube.Node) (string, ui.Color, ui.Color) {
-	pal := Colors(c.Theme())
+func nodeStatus(n *kube.Node) (string, style.Color, style.Color) {
 	switch nodePriority(n) {
 	case 3:
 		return locales.KubeNodeNotReady(), pal.DangerSoft, pal.DangerText
@@ -70,13 +77,13 @@ func nodeStatus(c *ui.Context, n *kube.Node) (string, ui.Color, ui.Color) {
 	return locales.KubeNodeReady(), pal.SuccessSoft, pal.SuccessText
 }
 
-func nodeOverview(c *ui.Context, n *kube.Node, list *kube.ResourceList, read bool) {
+func nodeOverview(n *kube.Node, list *kube.ResourceList, read bool) {
 	if index := slices.IndexFunc(n.Conditions, func(cond kube.NodeCondition) bool { return cond.Type == "Ready" && cond.Status != "True" }); index >= 0 {
 		if message := n.Conditions[index].Message; message != "" {
-			ui.Column(c).Padding(8, 16).Children(func() { warningRow(c, message) })
+			ui.Column().Style(style.Padding(8, 16)).Children(func() { warningRow(message) })
 		}
 	}
-	detailSection(c, locales.KubeFacts())
+	detailSection(locales.KubeFacts())
 	facts := [][2]string{
 		{locales.KubeResourceAddresses(), strings.Join(n.Addresses, ", ")},
 		{locales.KubeNodeKubelet(), n.Version},
@@ -100,54 +107,53 @@ func nodeOverview(c *ui.Context, n *kube.Node, list *kube.ResourceList, read boo
 	if n.Usage != nil {
 		facts = append(facts, [2]string{locales.KubeMetricsUsage(), metricsCPU(n.Usage.CPU) + " · " + metricsMemory(n.Usage.Memory)})
 	}
-	factRows(c, facts)
+	factRows(facts)
 	if list.NodePodsErr != nil {
-		ui.Column(c).Padding(4, 16).Children(func() { warningRow(c, list.NodePodsErr.Error()) })
+		ui.Column().Style(style.Padding(4, 16)).Children(func() { warningRow(list.NodePodsErr.Error()) })
 	}
-	detailSection(c, locales.KubeNodeConditions())
+	detailSection(locales.KubeNodeConditions())
 	for _, cond := range n.Conditions {
 		value := strings.Join(slices.DeleteFunc([]string{cond.Status, cond.Reason, cond.Message}, func(part string) bool { return part == "" }), " · ")
-		nodeFact(c.Key(cond.Type), cond.Type, value)
+		nodeFact(cond.Type, value)
 	}
 	for i, taint := range n.Taints {
-		ui.Text(c.Key("taint-"+strconv.Itoa(i)), taint.String()).Font(FontMono).FontSize(12).Wrap().Selectable().
-			Padding(7, 16).BorderWidth(0, 0, 1, 0).BorderColor(Colors(c.Theme()).Line)
+		ui.Text(taint.String()).Key("taint-"+strconv.Itoa(i)).Style(style.Font(FontMono), style.FontSize(12), style.Padding(7, 16), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0)).Selectable()
 	}
 }
 
-func nodeFact(c *ui.Context, label, detail string) {
-	resourceGrid(ui.Row(c), []ui.Track{ui.Fixed(110), ui.Fr(1)}).
-		Padding(7, 16).BorderWidth(0, 0, 1, 0).BorderColor(Colors(c.Theme()).Line).Children(func() {
-		ui.Text(c, label).Font(FontMono).FontSize(12).Wrap()
-		ui.Text(c, detail).FontSize(11.5).TextColor(c.Theme().TextMuted).MinWidth(0).Wrap().Selectable()
+func nodeFact(label, detail string) {
+	resourceGrid(ui.Row(), []style.Track{style.Fixed(110), style.Fr(1)}).
+		Style(style.Padding(7, 16), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.Text(label).Style(style.Font(FontMono), style.FontSize(12))
+		ui.Text(detail).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.MinWidth(0)).Selectable()
 	})
 }
 
-func nodePodsView(c *ui.Context, list *kube.ResourceList, read bool) {
+func nodePodsView(list *kube.ResourceList, read bool) {
 	switch {
 	case !read:
-		toolNote(c, locales.KubeNodeReadingPods())
+		toolNote(locales.KubeNodeReadingPods())
 	case list.NodePodsErr != nil:
-		warningRow(c, list.NodePodsErr.Error())
+		warningRow(list.NodePodsErr.Error())
 	case len(list.NodePods) == 0:
-		toolNote(c, locales.KubeNodeNoPods())
+		toolNote(locales.KubeNodeNoPods())
 	default:
-		tracks := []ui.Track{ui.Fr(1), ui.Fixed(76)}
-		resourceHead(c, tracks, locales.KubeClusterName(), locales.KubeClusterStatus())
+		tracks := []style.Track{style.Fr(1), style.Fixed(76)}
+		resourceHead(tracks, locales.KubeClusterName(), locales.KubeClusterStatus())
 		for _, pod := range list.NodePods {
-			resourceGrid(ui.Row(c.Key(pod.Namespace+"/"+pod.Name)), tracks).
-				Padding(5, 16).BorderWidth(0, 0, 1, 0).BorderColor(Colors(c.Theme()).Line).Children(func() {
-				ui.Column(c).MinWidth(0).Children(func() {
-					clipped(c, pod.Name).Font(FontMono).FontSize(12)
-					clipped(c, pod.Namespace).FontSize(11).TextColor(c.Theme().TextMuted)
+			resourceGrid(ui.Row().Key(pod.Namespace+"/"+pod.Name), tracks).
+				Style(style.Padding(5, 16), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+				ui.Column().Style(style.MinWidth(0)).Children(func() {
+					clipped(pod.Name).Style(style.Font(FontMono), style.FontSize(12))
+					clipped(pod.Namespace).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 				})
-				clipped(c, podPhaseLabel(pod.Phase)).FontSize(11.5)
+				clipped(podPhaseLabel(pod.Phase)).Style(style.FontSize(11.5))
 			})
 		}
 	}
 }
 
-func (a *App) nodeActions(c *ui.Context, item kube.Resource) {
+func (a *App) nodeActions(item kube.Resource) {
 	ref := a.resourceRef("Node", "", item.Name, item.UID)
 	if a.BuildPlan == nil || ref.UID == "" || ref.Kubectl == "" || item.Deleting {
 		return
@@ -158,12 +164,12 @@ func (a *App) nodeActions(c *ui.Context, item kube.Resource) {
 	if item.Node.Cordoned {
 		label, icon = locales.KubeNodeUncordon(), "play"
 	}
-	kubeIconAction(c.Key("node-cordon"), icon, label).Disabled(busy).OnClick(func() {
+	kubeIconAction(icon, label).Disabled(busy).OnClick(func() {
 		a.planNodeAction(ref, func(ctx context.Context, r run.Runner, env sysenv.Env, ref ops.KubeResource) (ops.Plan, error) {
 			return ops.PlanKubeCordon(ctx, r, env, ref, !item.Node.Cordoned)
 		})
 	})
-	kubeIconAction(c.Key("node-drain"), "arrow-up-right", locales.KubeNodeDrain()).Disabled(busy).
+	kubeIconAction("arrow-up-right", locales.KubeNodeDrain()).Disabled(busy).
 		OnClick(func() { a.planNodeAction(ref, ops.PlanKubeDrain) })
 }
 
@@ -173,20 +179,24 @@ func (a *App) planNodeAction(ref ops.KubeResource, plan func(context.Context, ru
 		return
 	}
 	f.busy = true
+	a.NotifyKube()
 	a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 		return plan(context.Background(), run.Exec{}, env, ref)
 	}, func(p ops.Plan, err error) {
 		f.busy = false
 		s := &a.cluster
+		a.NotifyKube()
 		if !a.resourceFormCurrent(f) || s.kind != kindNodes || s.other.uid != ref.UID {
 			return
 		}
 		if err != nil {
 			s.refresh++
+			a.NotifyKube()
 		}
 		a.proposeThen(func() {
 			if a.resourceFormCurrent(f) {
 				s.refresh++
+				a.NotifyKube()
 			}
 		})(p, err)
 	})

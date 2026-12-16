@@ -76,6 +76,7 @@ func openAI(t *testing.T, a *App, path string) *ui.Tester {
 	a.Home = home
 	a.router.Push(path)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	return tt
 }
@@ -227,16 +228,19 @@ func TestSkillsPage(t *testing.T) {
 
 	// Claude Code's skills alone: not the project's, which only Codex reads.
 	a.skillAgent = "claude"
+	a.NotifyAll()
 	tt.Frame()
 	if tt.HasText("deploy") || !tt.HasText("pdf") {
 		t.Errorf("filtered by Claude Code: %q", tt.Texts())
 	}
 	a.skillAgent, a.skillScope = "", 2
+	a.NotifyAll()
 	tt.Frame()
 	if tt.HasText("pdf") || !tt.HasText("deploy") {
 		t.Errorf("projects' scope: %q", tt.Texts())
 	}
 	a.skillScope, a.skillQuery = 0, "nothing like it"
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "Nothing matches")
 }
@@ -286,6 +290,7 @@ func TestSkillsRedesignAndBugfixes(t *testing.T) {
 	}
 	tt := openAI(t, a, skillsPage)
 	a.Home = dir
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "User", filepath.FromSlash("~/.claude/skills/synced · ~/.agents/skills"), "Project · work/api", "Project · personal/api", "Create skill")
 	if tt.HasText("ship") {
@@ -327,6 +332,7 @@ func TestSkillsRedesignAndBugfixes(t *testing.T) {
 
 	// Scope=User updates agentFilter count to 2 (only user skills, not projects).
 	a.skillScope = 1
+	a.NotifyAll()
 	tt.Frame()
 	if !tt.HasText("2") || tt.HasText("PROJECT · WORK/API") {
 		t.Errorf("user scope filter failed: %q", tt.Texts())
@@ -339,6 +345,7 @@ func TestSkillsRedesignAndBugfixes(t *testing.T) {
 	tt.Frame()
 	a.skillCreate.name = "code-review"
 	a.skillCreate.description = "Review pull requests"
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click("Next: plan…"); err != nil {
 		t.Fatal(err)
@@ -375,7 +382,7 @@ func TestOverviewAgents(t *testing.T) {
 	tt := openOverview(t, a)
 	hasTexts(t, tt, "AI agents", "Skills and MCP", "Claude Code", "2 skills · 2 MCP", "Codex", "2 skills · 2 MCP",
 		"Found 0 tools and 2 AI agents.")
-	tt.SetSize(1280, 960)
+	tt.Resize(1280, 960)
 	tt.Advance(time.Second)
 	if err := tt.Click("Codex"); err != nil {
 		t.Fatal(err)
@@ -400,8 +407,8 @@ func TestSidebarAICounts(t *testing.T) {
 
 func TestSkillPreviewFrontmatterCollapsed(t *testing.T) {
 	a := NewApp()
-	tt := ui.NewTester(func(c *ui.Context) {
-		a.renderSkillPreview(c, "SKILL.md", "---\r\nname: deploy-app\r\n---\r\n\r\n# Deploy\r\n")
+	tt := ui.NewTester(func() {
+		a.renderSkillPreview("SKILL.md", "---\r\nname: deploy-app\r\n---\r\n\r\n# Deploy\r\n")
 	}, 600, 400)
 	if !tt.HasText("Deploy") {
 		t.Fatalf("missing markdown body: %q", tt.Texts())
@@ -446,11 +453,12 @@ func TestAgentOperations(t *testing.T) {
 	}
 	a.op = nil
 	a.router.Push(agentPath("claude"))
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if err := tt.Click("More"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("Update to 2.1.322"); err != nil {
+	if err := chooseDrawnMenuItem(tt, "Update to 2.1.322"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -459,11 +467,12 @@ func TestAgentOperations(t *testing.T) {
 	}
 	a.op = nil
 	a.router.Push(agentPath("codex"))
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if err := tt.Click("More"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("Update through npm…"); err != nil {
+	if err := chooseDrawnMenuItem(tt, "Update through npm…"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -545,7 +554,7 @@ func TestMCPOpenFile(t *testing.T) {
 		if err := tt.Click("More"); err != nil {
 			t.Fatal(err)
 		}
-		if err := tt.ChooseMenuItem(item); err != nil {
+		if err := chooseDrawnMenuItem(tt, item); err != nil {
 			t.Fatal(err)
 		}
 		tt.Advance(time.Second)
@@ -574,7 +583,7 @@ func TestMCPOperations(t *testing.T) {
 	if err := tt.Click("More"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("Remove from Claude Code…"); err != nil {
+	if err := chooseDrawnMenuItem(tt, "Remove from Claude Code…"); err != nil {
 		t.Fatal(err)
 	}
 	if err := tt.Click("linear"); err != nil {
@@ -665,7 +674,7 @@ func TestPlainSecrets(t *testing.T) {
 		"Claude Code: a key in plain text in its settings",
 		`~/.claude/settings.json sets ANTHROPIC_API_KEY in "env" in plain text. Anyone who reads or copies the file gets the key. Keep it in an environment variable of the terminal: the agent started there gets it just the same.`)
 	screenshot(t, tt, "problems-secrets")
-	found := issues.Find(a.Snapshot, nil, nil, time.Now())
+	found := issues.Find(a.Snapshot, nil, nil, time.Unix(1_000_000, 0))
 	for _, is := range found {
 		if is.Kind == issues.PlainSecret || is.Kind == issues.SettingsSecret {
 			if fix := a.issueFix(is, found); fix != nil {
@@ -773,6 +782,7 @@ func TestMCPAddEditAndConflictSelector(t *testing.T) {
 	a.mcpForm.agent = slices.Index(mcpCapableAgents, "cursor")
 	a.mcpForm.transport = 1
 	a.mcpForm.url = "https://mcp.example.com/mcp"
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click("Review plan"); err != nil {
 		t.Fatal(err)
@@ -793,6 +803,7 @@ func TestMCPAddEditAndConflictSelector(t *testing.T) {
 		t.Fatalf("edit form not prefilled: %+v", a.mcpForm)
 	}
 	a.mcpForm.command = "uvx"
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click("Review plan"); err != nil {
 		t.Fatal(err)
@@ -839,6 +850,7 @@ func TestMCPCheckAllSearchAndCopyLabels(t *testing.T) {
 	hasTexts(t, tt, "1 tool", "Failed")
 	// Search matches a command from the second (conflicting) declaration of github ("docker").
 	a.mcpQuery = "docker"
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "github")
 	if tt.HasText("linear") {
@@ -858,6 +870,7 @@ func TestMCPFormRemoveArgsAndKVRows(t *testing.T) {
 		{key: "API_KEY", val: "secret-1"},
 		{key: "LOG_LEVEL", val: "debug"},
 	}
+	a.NotifyAll()
 	tt.Frame()
 
 	firstAccess := func(name string) ui.Rect {
@@ -879,7 +892,7 @@ func TestMCPFormRemoveArgsAndKVRows(t *testing.T) {
 
 	// Remove first arg row.
 	argRm := firstAccess(locales.McpFormRemoveArg())
-	tt.ClickAt(argRm.X+argRm.W/2, argRm.Y+argRm.H/2)
+	tt.ClickAt(ui.Point{X: argRm.X + argRm.W/2, Y: argRm.Y + argRm.H/2})
 	tt.Frame()
 	if !slices.Equal(a.mcpForm.argsRows, []string{"@scope/server"}) {
 		t.Fatalf("argsRows = %v, want [@scope/server]", a.mcpForm.argsRows)
@@ -887,7 +900,7 @@ func TestMCPFormRemoveArgsAndKVRows(t *testing.T) {
 
 	// Remove first env row.
 	envRm := firstAccess(locales.McpFormRemoveRow())
-	tt.ClickAt(envRm.X+envRm.W/2, envRm.Y+envRm.H/2)
+	tt.ClickAt(ui.Point{X: envRm.X + envRm.W/2, Y: envRm.Y + envRm.H/2})
 	tt.Frame()
 	if len(a.mcpForm.envRows) != 1 || a.mcpForm.envRows[0].key != "LOG_LEVEL" {
 		t.Fatalf("envRows = %+v, want only LOG_LEVEL", a.mcpForm.envRows)
@@ -899,9 +912,10 @@ func TestMCPFormRemoveArgsAndKVRows(t *testing.T) {
 		{key: "Authorization", val: "Bearer 1"},
 		{key: "X-Trace", val: "on"},
 	}
+	a.NotifyAll()
 	tt.Frame()
 	hdrRm := firstAccess(locales.McpFormRemoveRow())
-	tt.ClickAt(hdrRm.X+hdrRm.W/2, hdrRm.Y+hdrRm.H/2)
+	tt.ClickAt(ui.Point{X: hdrRm.X + hdrRm.W/2, Y: hdrRm.Y + hdrRm.H/2})
 	tt.Frame()
 	if len(a.mcpForm.headerRows) != 1 || a.mcpForm.headerRows[0].key != "X-Trace" {
 		t.Fatalf("headerRows = %+v, want only X-Trace", a.mcpForm.headerRows)

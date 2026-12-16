@@ -23,7 +23,7 @@ func TestMobilePage(t *testing.T) {
 	const gb = 1_000_000_000
 	sdk := home + "/Library/Android/sdk"
 	sims := "/Library/Developer/CoreSimulator/Volumes"
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(),
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0),
 		Variables: []inventory.EnvironmentVariable{{Name: "JAVA_HOME", Terminal: home + "/.local/share/mise/installs/java/21"}},
 		Tools: []inventory.ToolState{
 			{Tool: "cpp", Cpp: &inventory.CppState{Base: &inventory.CppBase{ID: "xcode", Path: "/Applications/Xcode.app/Contents/Developer"}}},
@@ -41,7 +41,7 @@ func TestMobilePage(t *testing.T) {
 					Source: inventory.Source{Kind: inventory.KindVersionManager, Manager: "mise"}, Root: home + "/.local/share/mise/installs/flutter/3.27.1", Channel: "stable"},
 			}},
 		}}
-	a.Sizes = &inventory.Sizes{Taken: time.Now(),
+	a.Sizes = &inventory.Sizes{Taken: time.Unix(1_000_000, 0),
 		Caches: []inventory.Cache{{ID: "gradle", Path: home + "/.gradle/caches"}, {ID: "xcode", Path: home + "/Library/Developer/Xcode/DerivedData"},
 			{ID: "cocoapods", Path: home + "/Library/Caches/CocoaPods"}},
 		Paths: map[string]inventory.Usage{
@@ -57,6 +57,7 @@ func TestMobilePage(t *testing.T) {
 		}}
 	a.router.Push(mobilePage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "mobile")
 	hasTexts(t, tt, "Mobile development", "Tools · iOS and Android · 47.3 GB", "iOS · Xcode", "Xcode 16.2", "App Store · xcode-select points here", "11.8 GB",
@@ -69,6 +70,7 @@ func TestMobilePage(t *testing.T) {
 		t.Error("install links shown with everything found")
 	}
 	a.mobileTab = 3 // Android
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if tt.HasText("Xcode 16.2") || !tt.HasText("Emulator image API 34") {
@@ -88,9 +90,10 @@ func TestMobilePage(t *testing.T) {
 func TestMobileInstallLinks(t *testing.T) {
 	a := NewApp()
 	a.Home = home
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{{Tool: "mobile", Mobile: &inventory.MobileState{}}}}
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{{Tool: "mobile", Mobile: &inventory.MobileState{}}}}
 	a.router.Push(mobilePage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "mobile-install")
 	hasTexts(t, tt, "No Xcode, Android SDK or Flutter found.", "Install", "Android Studio", "Android SDK, emulator and JDK",
@@ -113,7 +116,7 @@ func TestMobileSearchAndRemove(t *testing.T) {
 	a.BuildPlan = func(build func(sysenv.Env, ops.Terminal) (ops.Plan, error), done func(ops.Plan, error)) {
 		done(build(sysenv.Env{"HOME=" + home}, nil))
 	}
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{{Tool: "mobile", Mobile: &inventory.MobileState{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{{Tool: "mobile", Mobile: &inventory.MobileState{
 		Runtimes: []inventory.SimRuntime{
 			{ID: "SIM-175", Platform: "iOS", Version: "17.5", Path: sims + "/iOS_21F79/iOS 17.5.simruntime"},
 			{ID: "SIM-182", Platform: "iOS", Version: "18.2", Path: sims + "/iOS_22C150/iOS 18.2.simruntime"},
@@ -129,6 +132,7 @@ func TestMobileSearchAndRemove(t *testing.T) {
 	}}}}
 	a.router.Push(mobilePage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "mobile-actions")
 	ttNarrow := ui.NewTester(a.View, 1000, 680)
@@ -137,6 +141,7 @@ func TestMobileSearchAndRemove(t *testing.T) {
 
 	// Search matches AVD name in the row's subtitle.
 	a.mobileFilter = "Pixel_8"
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if !tt.HasText("Emulator image API 34") || tt.HasText("Emulator image API 33") {
@@ -171,6 +176,7 @@ func TestMobileSearchAndRemove(t *testing.T) {
 
 	// Remove unused Android image directly when no older simulator is listed.
 	a.Snapshot.Tools[0].Mobile.Runtimes = a.Snapshot.Tools[0].Mobile.Runtimes[1:]
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click("Remove…"); err != nil {
 		t.Fatal(err)
@@ -185,6 +191,7 @@ func TestMobilePageNilSnapshot(t *testing.T) {
 	a := NewApp()
 	a.router.Push(mobilePage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if !tt.HasText(locales.MobileTitle()) || !tt.HasText(locales.MobileEnv()) {
 		t.Fatalf("mobile page did not render without snapshot: %q", tt.Texts())

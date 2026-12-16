@@ -93,7 +93,7 @@ func TestQuotasPageStandardAndNarrow(t *testing.T) {
 
 	a := NewApp()
 	a.Snapshot = calmSnapshot()
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	a.Quotas = sampleQuotasSnapshot(now)
 	saves := 0
 	refreshes := 0
@@ -106,6 +106,7 @@ func TestQuotasPageStandardAndNarrow(t *testing.T) {
 	a.OpenQuotas()
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "quotas")
 
@@ -150,7 +151,7 @@ func TestQuotasPageStandardAndNarrow(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing segmented tab %q", locales.QuotasFilterLow())
 	}
-	tt.ClickAt(lowTab.Bounds.X+lowTab.Bounds.W/2, lowTab.Bounds.Y+lowTab.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: lowTab.Bounds.X + lowTab.Bounds.W/2, Y: lowTab.Bounds.Y + lowTab.Bounds.H/2})
 	tt.Frame()
 	if a.quotasTab != 2 {
 		t.Fatalf("expected quotasTab=2, got %d", a.quotasTab)
@@ -167,7 +168,7 @@ func TestQuotasPageStandardAndNarrow(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing segmented tab %q", locales.QuotasFilterAll())
 	}
-	tt.ClickAt(allTab.Bounds.X+allTab.Bounds.W/2, allTab.Bounds.Y+allTab.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: allTab.Bounds.X + allTab.Bounds.W/2, Y: allTab.Bounds.Y + allTab.Bounds.H/2})
 	tt.Frame()
 	if a.quotasTab != 0 {
 		t.Fatalf("expected quotasTab=0, got %d", a.quotasTab)
@@ -207,7 +208,7 @@ func TestQuotasPageStandardAndNarrow(t *testing.T) {
 func TestTrayPopoverQuotasAndSectionOrder(t *testing.T) {
 	a := NewApp()
 	a.Snapshot = calmSnapshot()
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	quotas := sampleQuotasSnapshot(now)
 	openedQuotas := 0
 	pg := docker.Container{ID: "c1", Name: "postgres", Image: "postgres:16", Ports: "5432"}
@@ -226,7 +227,7 @@ func TestTrayPopoverQuotasAndSectionOrder(t *testing.T) {
 	}
 
 	// 1. Default section order: Services -> AI quotas -> Contexts.
-	tt := ui.NewTester(func(c *ui.Context) { a.TrayPopoverView(c, act) }, 444, 620)
+	tt := ui.NewTester(func() { a.TrayPopoverView(func() TrayPopoverActions { return act }) }, 444, 620)
 	tt.Advance(time.Second)
 
 	srvHdr, okSrv := tt.Find(locales.TrayPopoverRunningHint())
@@ -252,6 +253,7 @@ func TestTrayPopoverQuotasAndSectionOrder(t *testing.T) {
 
 	// 2. Custom order: Quotas first, then Contexts, then Services.
 	a.TraySections = []string{traySectionQuotas, traySectionContexts, traySectionServices}
+	a.NotifyAll()
 	tt.Frame()
 	srvHdr, okSrv = tt.Find(locales.TrayPopoverRunningHint())
 	quoLink, okQuo = tt.Find(locales.TrayPopoverAllQuotas())
@@ -265,6 +267,7 @@ func TestTrayPopoverQuotasAndSectionOrder(t *testing.T) {
 
 	// 3. Hide Codex provider -> Claude Code stays, Codex gone.
 	a.QuotaTrayHidden = []string{string(aiquota.ProviderCodex)}
+	a.NotifyAll()
 	tt.Frame()
 	if tt.HasText("Codex") || !tt.HasText("Claude Code") {
 		t.Fatalf("expected Codex hidden and Claude Code shown; texts=%q", tt.Texts())
@@ -272,6 +275,7 @@ func TestTrayPopoverQuotasAndSectionOrder(t *testing.T) {
 
 	// 4. Hide entire AI quotas section -> All quotas link disappears.
 	a.TrayHiddenSections = []string{traySectionQuotas}
+	a.NotifyAll()
 	tt.Frame()
 	if tt.HasText(locales.TrayPopoverAllQuotas()) {
 		t.Fatalf("expected quotas section hidden; texts=%q", tt.Texts())
@@ -281,12 +285,13 @@ func TestTrayPopoverQuotasAndSectionOrder(t *testing.T) {
 func TestSettingsTrayPanelControls(t *testing.T) {
 	a := NewApp()
 	a.Snapshot = calmSnapshot()
-	a.Quotas = sampleQuotasSnapshot(time.Now())
+	a.Quotas = sampleQuotasSnapshot(time.Unix(1_000_000, 0))
 	saves := 0
 	a.OnSettings = func() { saves++ }
 	a.router.Push(settings.path)
 
 	tt := ui.NewTester(a.View, 1280, 1080)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	clickSettingsTab(t, tt, settingsTabTrayLabel())
 
@@ -322,7 +327,7 @@ func TestSettingsTrayPanelControls(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing switch %q", locales.SettingsTraySectionQuotas())
 	}
-	tt.ClickAt(info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2})
 	tt.Frame()
 	if !slices.Contains(a.TrayHiddenSections, traySectionQuotas) || saves != 2 {
 		t.Fatalf("expected quotas section hidden; TrayHiddenSections=%v saves=%d", a.TrayHiddenSections, saves)
@@ -342,7 +347,7 @@ func TestSettingsTrayPanelControls(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing Claude Code tray switch in Settings")
 	}
-	tt.ClickAt(provSw.Bounds.X+provSw.Bounds.W/2, provSw.Bounds.Y+provSw.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: provSw.Bounds.X + provSw.Bounds.W/2, Y: provSw.Bounds.Y + provSw.Bounds.H/2})
 	tt.Frame()
 	if !slices.Contains(a.QuotaTrayHidden, string(aiquota.ProviderClaude)) || saves != 4 {
 		t.Fatalf("expected Claude Code hidden in tray; hidden=%v saves=%d", a.QuotaTrayHidden, saves)
@@ -353,7 +358,7 @@ func TestSettingsTrayPanelControls(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing switch %q", locales.SettingsQuotaNotifyTitle())
 	}
-	tt.ClickAt(notifyInfo.Bounds.X+notifyInfo.Bounds.W/2, notifyInfo.Bounds.Y+notifyInfo.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: notifyInfo.Bounds.X + notifyInfo.Bounds.W/2, Y: notifyInfo.Bounds.Y + notifyInfo.Bounds.H/2})
 	tt.Frame()
 	if a.QuotaNotifyLow || saves != 5 {
 		t.Fatalf("expected QuotaNotifyLow=false and saves=5; notify=%v saves=%d", a.QuotaNotifyLow, saves)
@@ -363,7 +368,7 @@ func TestSettingsTrayPanelControls(t *testing.T) {
 func TestTrayPopoverQuotaWindowOrderAndInlineReset(t *testing.T) {
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
 
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	reset5h := now.Add(2*time.Hour + 15*time.Minute)
 	resetWk := now.Add(4 * 24 * time.Hour)
 	wantClock := "· " + reset5h.Local().Format("15:04")
@@ -409,7 +414,7 @@ func TestTrayPopoverQuotaWindowOrderAndInlineReset(t *testing.T) {
 				Quotas:       snap,
 				OnOpenQuotas: func() {},
 			}
-			tt := ui.NewTester(func(c *ui.Context) { a.TrayPopoverView(c, act) }, trayPopoverWidth, 560)
+			tt := ui.NewTester(func() { a.TrayPopoverView(func() TrayPopoverActions { return act }) }, trayPopoverWidth, 560)
 			tt.Advance(time.Second)
 
 			short5h := locales.QuotasWindowShort5h()
@@ -452,7 +457,7 @@ func TestTrayPopoverQuotaWindowOrderAndInlineReset(t *testing.T) {
 func TestTrayPopoverAndCardStaleOnTokenExpired(t *testing.T) {
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
 
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	snap := &aiquota.Snapshot{
 		CheckedAt: now,
 		Providers: []aiquota.ProviderQuota{
@@ -496,7 +501,7 @@ func TestTrayPopoverAndCardStaleOnTokenExpired(t *testing.T) {
 				Quotas:       snap,
 				OnOpenQuotas: func() {},
 			}
-			pop := ui.NewTester(func(c *ui.Context) { a.TrayPopoverView(c, act) }, trayPopoverWidth, 560)
+			pop := ui.NewTester(func() { a.TrayPopoverView(func() TrayPopoverActions { return act }) }, trayPopoverWidth, 560)
 			pop.Advance(time.Second)
 			if !pop.HasText("Antigravity") || !pop.HasText("Codex") {
 				t.Fatalf("expected expired-token providers kept in tray popover, texts=%q", pop.Texts())

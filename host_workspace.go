@@ -43,7 +43,7 @@ func (h *appHost) wireWorkspaces() {
 			if errors.Is(ctx.Err(), context.Canceled) || h.closing.Load() {
 				return
 			}
-			h.win.Update(func() {
+			h.updateUI(func() {
 				done(wts, err)
 			})
 		})
@@ -60,7 +60,7 @@ func (h *appHost) wireWorkspaces() {
 			if h.closing.Load() {
 				return
 			}
-			h.win.Update(func() {
+			h.updateUI(func() {
 				h.list.update(p)
 				done(p, dep, ok)
 			})
@@ -118,7 +118,7 @@ func (h *appHost) callOnUI(ctx context.Context, fn func() error) error {
 		return context.Canceled
 	}
 	done := make(chan error, 1)
-	h.win.Update(func() {
+	h.updateUI(func() {
 		if h.closing.Load() || ctx.Err() != nil {
 			done <- context.Canceled
 			return
@@ -190,7 +190,7 @@ func (h *appHost) runWorkspaceStart(dir string) {
 			if h.closing.Load() {
 				return
 			}
-			h.win.Update(func() {
+			h.updateUI(func() {
 				if a.WorkspaceStates == nil {
 					a.WorkspaceStates = map[string]ops.WorkspaceRunState{}
 				}
@@ -203,7 +203,7 @@ func (h *appHost) runWorkspaceStart(dir string) {
 		if h.closing.Load() || errors.Is(err, context.Canceled) {
 			return
 		}
-		h.win.Update(func() {
+		h.updateUI(func() {
 			if err != nil {
 				a.SetPlanError(err.Error())
 			} else {
@@ -280,7 +280,7 @@ func (h *appHost) runWorkspaceStop(dir string) {
 			if h.closing.Load() {
 				return
 			}
-			h.win.Update(func() {
+			h.updateUI(func() {
 				if a.WorkspaceStates == nil {
 					a.WorkspaceStates = map[string]ops.WorkspaceRunState{}
 				}
@@ -293,7 +293,7 @@ func (h *appHost) runWorkspaceStop(dir string) {
 		if h.closing.Load() || errors.Is(err, context.Canceled) {
 			return
 		}
-		h.win.Update(func() {
+		h.updateUI(func() {
 			switch {
 			case err != nil:
 				a.SetPlanError(err.Error())

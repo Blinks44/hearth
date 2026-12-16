@@ -43,7 +43,7 @@ func (h *appHost) wireScan() {
 		}
 		after, err := pkgmgr.Reread(ctx, run.Exec{}, env, m)
 		if err == nil {
-			h.win.Update(func() {
+			h.updateScan(func() {
 				a.ApplyPackageManager(after)
 			})
 		}
@@ -59,7 +59,7 @@ func (h *appHost) wireScan() {
 			if errors.Is(ctx.Err(), context.Canceled) {
 				return
 			}
-			h.win.Update(func() { done(results, err) })
+			h.updateScan(func() { done(results, err) })
 		}()
 		return cancel
 	}
@@ -73,7 +73,7 @@ func (h *appHost) wireScan() {
 			if errors.Is(ctx.Err(), context.Canceled) {
 				return
 			}
-			h.win.Update(func() { done(info, err) })
+			h.updateScan(func() { done(info, err) })
 		}()
 		return cancel
 	}
@@ -130,7 +130,7 @@ func (h *appHost) wireScan() {
 				}
 				send := batch
 				batch = make(map[string]ui.ImageSource, batchSize)
-				h.win.Update(func() { onBatch(send) })
+				h.updateScan(func() { onBatch(send) })
 			}
 			for {
 				select {
@@ -174,7 +174,7 @@ func (h *appHost) wireScan() {
 			}
 		}
 		h.scanner.Refresh([]string{"packages"}, func(states []inventory.ToolState) {
-			h.win.Update(func() {
+			h.updateScan(func() {
 				for _, p := range paths {
 					delete(a.PackageChecks, p)
 				}
@@ -232,7 +232,7 @@ func (h *appHost) wireScan() {
 		h.catalogCtx, h.stopCatalog = context.WithCancel(context.Background())
 		go func() {
 			err := errors.Join(h.lists.Clear(), h.skillCache.Clear(), ai.ClearUsageCache(h.usageCache))
-			h.win.Update(func() {
+			h.updateScan(func() {
 				a.CacheBusy = false
 				if err != nil {
 					a.SettingsError = locales.SettingsCacheError(err.Error())
@@ -385,7 +385,7 @@ func (h *appHost) countSizes(s *inventory.Snapshot) {
 			Projects:                projectDirs,
 			IncludeProtectedFolders: includeProtected,
 		}, func(next inventory.Sizes) {
-			h.win.Update(func() {
+			h.updateScan(func() {
 				if ctx.Err() != nil {
 					return
 				}
@@ -398,7 +398,7 @@ func (h *appHost) countSizes(s *inventory.Snapshot) {
 			})
 		})
 		if err != nil {
-			h.win.Update(func() {
+			h.updateScan(func() {
 				if ctx.Err() == nil {
 					a.Counting = false
 					a.DockerCounting = false
@@ -428,7 +428,7 @@ func (h *appHost) countSizes(s *inventory.Snapshot) {
 				log.Print(err)
 			}
 		}
-		h.win.Update(func() {
+		h.updateScan(func() {
 			if ctx.Err() == nil {
 				a.Sizes, a.Counting, a.DockerCounting = &sizes, false, false
 			}
@@ -439,7 +439,7 @@ func (h *appHost) countSizes(s *inventory.Snapshot) {
 
 func (h *appHost) onScanned(s inventory.Snapshot) {
 	a := h.app
-	h.win.Update(func() {
+	h.updateScan(func() {
 		// What changed since the full scan before goes in the history;
 		// compare against lastFullSnapshot so targeted in-memory patches
 		// do not swallow entries from History.
@@ -533,7 +533,7 @@ func (h *appHost) fetchPackages(force bool) {
 			queryCtx, stop := context.WithTimeout(ctx, 2*time.Minute)
 			result := pkgmgr.Network(queryCtx, h.lists, run.Exec{}, env, mgr)
 			stop()
-			h.win.Update(func() {
+			h.updateScan(func() {
 				if ctx.Err() != nil {
 					return
 				}
@@ -581,7 +581,7 @@ func (h *appHost) loadInitialCache() {
 		entries, err := store.LoadHistory(cache)
 		switch {
 		case err == nil:
-			h.win.Update(func() {
+			h.updateScan(func() {
 				if a.History == nil {
 					a.History = entries
 				}
@@ -592,7 +592,7 @@ func (h *appHost) loadInitialCache() {
 		s, err := store.LoadSnapshot(cache)
 		switch {
 		case err == nil:
-			h.win.Update(func() {
+			h.updateScan(func() {
 				if a.Snapshot == nil {
 					a.Snapshot = &s
 					h.lastFullSnapshot = &s
@@ -609,7 +609,7 @@ func (h *appHost) loadInitialCache() {
 		sizes, err := store.LoadSizes(cache)
 		switch {
 		case err == nil:
-			h.win.Update(func() {
+			h.updateScan(func() {
 				if a.Sizes == nil {
 					a.Sizes = &sizes
 				}

@@ -47,8 +47,9 @@ func TestDockerHealthUI(t *testing.T) {
 	}
 	a.router.Push(dockerPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
-	tt.SetSize(1280, 1100)
+	tt.Resize(1280, 1100)
 	tt.Advance(time.Second)
 	if err := tt.Click(locales.DockerRegistryLogin()); err != nil {
 		t.Fatal(err)
@@ -57,7 +58,7 @@ func TestDockerHealthUI(t *testing.T) {
 		t.Errorf("login argv = %q, want %q", login, want)
 	}
 	for _, size := range [][2]int{{1000, 680}, {1280, 820}} {
-		tt.SetSize(size[0], size[1])
+		tt.Resize(float32(size[0]), float32(size[1]))
 		tt.Advance(time.Second)
 		for _, label := range []string{
 			locales.DockerAttention(), locales.DockerHelperRegistry("ghcr.io"),
@@ -78,6 +79,7 @@ func TestDockerHealthUI(t *testing.T) {
 	}
 	screenshot(t, tt, "docker-health-repair")
 	a.op.open = false
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	d.Colima = &inventory.ColimaState{Profiles: []inventory.ColimaProfile{{
 		Name: "default", Runtime: "docker", Status: "running", CPU: 4, Memory: 8 << 30, Disk: 60 << 30,
@@ -86,7 +88,7 @@ func TestDockerHealthUI(t *testing.T) {
 	d.Health.ContainerMemory, d.Health.Memory = 13<<29, 8<<30
 	a.engine.view = dockerOverview
 	a.router.Push(dockerEnginePath("colima"))
-	tt.SetSize(1000, 680)
+	tt.Resize(1000, 680)
 	tt.Advance(time.Second)
 	e := colimaEngine()
 	e.Health = d.Health
@@ -96,7 +98,7 @@ func TestDockerHealthUI(t *testing.T) {
 		if width == 1000 {
 			height = 680
 		}
-		tt.SetSize(width, height)
+		tt.Resize(float32(width), float32(height))
 		tt.Advance(time.Second)
 		if !tt.HasText(locales.DockerLowMemory()) {
 			t.Fatal("the overview did not show Colima memory pressure")
@@ -104,7 +106,7 @@ func TestDockerHealthUI(t *testing.T) {
 		screenshot(t, tt, fmt.Sprintf("docker-health-overview-%d", width))
 	}
 	if box, ok := tt.Find(locales.KubeClusterOpen()); ok && box.Y+box.H > 680 {
-		tt.Scroll(500, 340, 0, box.Y-340)
+		tt.Scroll(ui.Point{X: 500, Y: 340}, 0, box.Y-340)
 		tt.Advance(time.Second)
 	}
 	if err := tt.Click(locales.KubeClusterOpen()); err != nil {
@@ -130,6 +132,7 @@ func TestDockerDefaultSocketLinkPlan(t *testing.T) {
 	}
 	a.router.Push(dockerPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	btn := locales.DockerSocketLinkButton(d.Selected)
 	if !tt.HasText(btn) {
@@ -172,10 +175,11 @@ func TestDockerHealthCleanupActions(t *testing.T) {
 	}
 	a.router.Push(dockerPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	for _, size := range [][2]int{{1000, 680}, {1280, 820}} {
-		tt.SetSize(size[0], size[1])
+		tt.Resize(float32(size[0]), float32(size[1]))
 		tt.Advance(time.Second)
 		for _, want := range []string{
 			locales.DockerHelperInstall(),

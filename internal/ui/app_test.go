@@ -35,7 +35,7 @@ func TestSidebarOpensPages(t *testing.T) {
 		if a.router.Path() != p.path || a.router.Title() != p.title() {
 			t.Errorf("clicked %q: page %q titled %q", p.title(), a.router.Path(), a.router.Title())
 		}
-		built := slices.Contains([]string{settings.path, setupPage, pathPage, resourcesPage, "/system/packages", "/tools/databases", "/tools/docker", "/tools/jspm", "/tools/node", "/tools/bun", "/tools/go", "/tools/python", "/tools/php", "/tools/rust", "/tools/java", "/tools/ruby", "/tools/dotnet", projectsPage.path, cleanupPage, problemsPage, updatesPage, gitPage, cliPage, kubePage, mobilePage, editorsPage, cppPage, modelsPage, overview.path, "/ai/agents", skillsPage, mcpPage, portsPage, usagePage, quotasPage, instructionsPage}, p.path)
+		built := slices.Contains([]string{settings.path, setupPage, pathPage, resourcesPage, "/system/packages", "/tools/databases", "/tools/docker", "/tools/jspm", "/tools/node", "/tools/bun", "/tools/go", "/tools/python", "/tools/php", "/tools/rust", "/tools/java", "/tools/ruby", "/tools/dotnet", projectsPage.path, cleanupPage, problemsPage, updatesPage, gitPage, cliPage, kubePage, serversPage, mobilePage, editorsPage, cppPage, modelsPage, overview.path, "/ai/agents", skillsPage, mcpPage, portsPage, apiPage, usagePage, quotasPage, instructionsPage}, p.path)
 		if !tt.HasText(p.subtitle()) || !built && !tt.HasText("Coming soon") {
 			t.Errorf("%s: header missing, texts %q", p.title(), tt.Texts())
 		}
@@ -51,27 +51,26 @@ func TestSidebarKeepsOpenLanguage(t *testing.T) {
 		t.Fatalf("texts %q", tt.Texts())
 	}
 	a.router.Push("/tools/rust")
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if !tt.HasText("Rust") || !tt.HasText("9") {
 		t.Errorf("texts %q", tt.Texts())
 	}
 }
 
-// The sidebar renders as an opaque rounded island over the tinted Canvas,
-// regardless of whether the host window exposes vibrancy.
+// The sidebar renders as a solid opaque rounded island over the Canvas margin.
 func TestSidebarIsland(t *testing.T) {
 	a := NewApp()
 	tt := ui.NewTester(a.View, 1280, 820)
-	alpha := func() uint8 {
+	alphaAt := func(x, y int) uint8 {
 		img := tt.Image()
-		return img.Pix[img.PixOffset(100, 800)+3]
+		return img.Pix[img.PixOffset(x, y)+3]
 	}
-	if alpha() != 255 {
-		t.Errorf("sidebar island alpha = %d, want 255", alpha())
+	if got := alphaAt(100, 800); got != 255 {
+		t.Errorf("sidebar island alpha = %d, want 255", got)
 	}
-	tt.SetVibrancy(true)
-	if alpha() != 255 {
-		t.Errorf("sidebar island alpha with vibrancy = %d, want 255", alpha())
+	if got := alphaAt(2, 800); got != 255 {
+		t.Errorf("canvas margin alpha = %d, want 255", got)
 	}
 }
 
@@ -82,7 +81,8 @@ func TestShellInRussian(t *testing.T) {
 	a := NewApp()
 	a.Snapshot = found("node", "bun", "python", "php")
 	tt := ui.NewTester(a.View, 1280, 820)
-	a.Snapshot.Taken = tt.Now().Add(-5 * time.Minute)
+	a.Snapshot.Taken = time.Unix(1_000_000, 0).Add(-5 * time.Minute)
+	a.NotifyAll()
 	tt.Frame()
 	for _, s := range []string{"Обзор", "Всё окружение разработчика на этом компьютере", "Языки и рантаймы", "Система", "Инструменты", "Не найдено", "Сканировать", "Проверено 5 мин назад"} {
 		if !tt.HasText(s) {
@@ -128,7 +128,8 @@ func TestScanStatus(t *testing.T) {
 
 	// The scan's snapshot arrives, as Window.Update gives it.
 	a.Snapshot, a.Scanning = found("node"), false
-	a.Snapshot.Taken = tt.Now().Add(-90 * time.Second)
+	a.Snapshot.Taken = time.Unix(1_000_000, 0).Add(-90 * time.Second)
+	a.NotifyAll()
 	tt.Frame()
 	if !tt.HasText("Checked 1 min ago") || !tt.HasText("Node.js") {
 		t.Errorf("texts %q", tt.Texts())
@@ -185,6 +186,7 @@ func TestShortcuts(t *testing.T) {
 		t.Errorf("Cmd+, went to %q", a.router.Path())
 	}
 	a.router.Push("/system/path")
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	tt.Key(0, ui.KeySlash)
 	tt.Frame()
@@ -199,6 +201,7 @@ func TestSidebarNotFound(t *testing.T) {
 	a := NewApp()
 	a.Snapshot = found("node", "git")
 	tt := ui.NewTester(a.View, 1280, 1400)
+	a.NotifyAll()
 	tt.Frame()
 	// Installed languages and all Infrastructure, Tools, AI, and System pages stay in their own sections.
 	for _, s := range []string{"Node.js", "Git", "Infrastructure", "Docker", "Kubernetes", "CLI & clouds", "Editors", "AI", "Local models", "PATH & variables"} {
@@ -233,6 +236,7 @@ func TestSidebarNotFound(t *testing.T) {
 	}
 	// A missing language stays in Languages while its page is open.
 	a.router.Push("/tools/rust")
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if !tt.HasText("Rust") || a.notFoundOpen {
 		t.Errorf("Rust is not in Languages while shown")
@@ -255,7 +259,7 @@ func TestSidebarAlignment(t *testing.T) {
 			tt := ui.NewTester(a.View, 1280, 820)
 
 			for _, sz := range [][2]int{{1280, 820}, {1000, 680}} {
-				tt.SetSize(sz[0], sz[1])
+				tt.Resize(float32(sz[0]), float32(sz[1]))
 				tt.Frame()
 
 				findSidebarButton := func(name string) ui.Rect {
@@ -463,6 +467,7 @@ func TestV15PolishSidebarBlueprintTrayAndMCP(t *testing.T) {
 		}
 		a.OpenSettingsTab(settingsTabData)
 		tt := ui.NewTester(a.View, 1280, 900)
+		a.NotifyAll()
 		tt.Advance(time.Second)
 		hasTexts(t, tt, locales.BlueprintCardTitle(), locales.BlueprintCardExport(), locales.BlueprintCardImport())
 	})
@@ -481,8 +486,8 @@ func TestV15PolishSidebarBlueprintTrayAndMCP(t *testing.T) {
 			}},
 		}
 		a.RadarSessions = []inventory.ActiveAgentSession{{PID: "99", Agent: "claude"}}
-		tt := ui.NewTester(func(c *ui.Context) {
-			a.TrayPopoverView(c, TrayPopoverActions{})
+		tt := ui.NewTester(func() {
+			a.TrayPopoverView(func() TrayPopoverActions { return TrayPopoverActions{} })
 		}, trayPopoverWidth, trayPopoverMaxHeight)
 		texts := strings.Join(tt.Texts(), "\n")
 		if !strings.Contains(texts, locales.TrayPopoverServicesCount(1)) {
@@ -492,6 +497,7 @@ func TestV15PolishSidebarBlueprintTrayAndMCP(t *testing.T) {
 			t.Fatalf("expected AI agent sessions section visible by default")
 		}
 		a.TrayHiddenSections = []string{traySectionAgents}
+		a.NotifyAll()
 		tt.Frame()
 		texts = strings.Join(tt.Texts(), "\n")
 		if strings.Contains(texts, strings.ToUpper(locales.TrayAgentsSection())) {
@@ -514,6 +520,7 @@ func TestV15PolishSidebarBlueprintTrayAndMCP(t *testing.T) {
 		a.mcpAgent = "cursor"
 		a.router.Push(mcpPage)
 		tt := ui.NewTester(a.View, 1280, 900)
+		a.NotifyAll()
 		tt.Advance(time.Second)
 		hasTexts(t, tt, "hearth", "github")
 	})

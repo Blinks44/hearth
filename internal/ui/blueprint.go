@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/blueprint"
@@ -67,6 +68,7 @@ func (a *App) openBlueprintExport() {
 	}
 	a.blueprint.exportOpts = blueprint.AllOptions()
 	a.blueprint.exportOpen = true
+	a.Notify()
 }
 
 func (a *App) openBlueprintImport() {
@@ -79,6 +81,7 @@ func (a *App) openBlueprintImport() {
 		}
 		if err != nil {
 			a.planErr = locales.OpenFailed(tilde(path, a.Home), err.Error())
+			a.Notify()
 			return
 		}
 		a.loadBlueprintImport(path, data)
@@ -90,9 +93,11 @@ func (a *App) loadBlueprintImport(path string, data []byte) {
 	switch {
 	case errors.Is(err, blueprint.ErrNewerVersion):
 		a.planErr = locales.BlueprintNewer()
+		a.Notify()
 		return
 	case err != nil:
 		a.planErr = locales.BlueprintInvalid(filepath.Base(path))
+		a.Notify()
 		return
 	}
 	diff := blueprint.Diff(bp, a.Snapshot, blueprint.DiffInput{
@@ -116,6 +121,7 @@ func (a *App) loadBlueprintImport(path string, data []byte) {
 	st.importFilter = bpFilterAll
 	st.importBuilding = false
 	st.importOpen = true
+	a.Notify()
 }
 
 func (a *App) ensureBlueprintExportCache() {
@@ -141,74 +147,120 @@ func (a *App) ensureBlueprintExportCache() {
 	st.exportCacheOpts = st.exportOpts
 }
 
-func (a *App) blueprintDialogs(c *ui.Context) {
-	a.blueprintExportDialog(c)
-	a.blueprintImportDialog(c)
-	a.blueprintDoneDialog(c)
+func (a *App) blueprintDialogs() {
+	a.blueprintExportDialog()
+	a.blueprintImportDialog()
+	a.blueprintDoneDialog()
 }
 
-func (a *App) blueprintExportDialog(c *ui.Context) {
-	st := &a.blueprint
-	if !st.exportOpen {
-		return
-	}
-	a.ensureBlueprintExportCache()
+func (a *App) blueprintExportDialog() {
+	c := ui.Current()
+	openSig := boundSignal(func() bool {
+		a.readGeneral()
+		return a.blueprint.exportOpen
+	}, func(v bool) {
+		a.blueprint.exportOpen = v
+		a.Notify()
+	})
 
-	t := c.Theme()
-	pal := Colors(t)
-	isNarrow := narrow(c)
-	panelW := float32(800)
-	leftW := float32(344)
-	bodyH := float32(496)
-	if isNarrow {
-		panelW = 740
-		leftW = 312
-		bodyH = 424
-	}
-
-	dialogBase(c.Key("blueprint-export-dialog"), &st.exportOpen, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, t, panelW)
-
-		dialogHeader(c, locales.BlueprintExportTitle(), locales.BlueprintExportSub(), "bp-export-close", func() {
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		st := &a.blueprint
+		closeDlg := func() {
 			st.exportOpen = false
+			a.Notify()
+		}
+
+		a.ensureBlueprintExportCache()
+		ui.Effect(func() {
+			a.readGeneral()
+			a.readSnap()
+			a.ensureBlueprintExportCache()
 		})
 
-		ui.Row(c).FillWidth().Height(bodyH).AlignItems(ui.Stretch).Children(func() {
+		bindOpt := func(ptr *bool) *ui.Signal[bool] {
+			return boundSignal(func() bool {
+				a.readGeneral()
+				return *ptr
+			}, func(v bool) {
+				*ptr = v
+				a.ensureBlueprintExportCache()
+				a.Notify()
+			})
+		}
+
+		runtimesSig := bindOpt(&st.exportOpts.Runtimes)
+		cliSig := bindOpt(&st.exportOpts.CLI)
+		dockerSig := bindOpt(&st.exportOpts.Docker)
+		editorsSig := bindOpt(&st.exportOpts.Editors)
+		skillsSig := bindOpt(&st.exportOpts.Skills)
+		mcpSig := bindOpt(&st.exportOpts.MCP)
+		instructionsSig := bindOpt(&st.exportOpts.Instructions)
+
+		isNarrow := narrowReader()
+		panelW := float32(800)
+		if isNarrow() {
+			panelW = 740
+		}
+		leftW := func() float32 {
+			if isNarrow() {
+				return 312
+			}
+			return 344
+		}
+		bodyH := func() float32 {
+			if isNarrow() {
+				return 424
+			}
+			return 496
+		}
+
+		allOn := func() bool {
+			a.readGeneral()
+			return st.exportOpts.Runtimes && st.exportOpts.CLI && st.exportOpts.Docker &&
+				st.exportOpts.Editors && st.exportOpts.Skills && st.exportOpts.MCP && st.exportOpts.Instructions
+		}
+
+		styleDialogPanel(backdrop, panel, panelW)
+
+		dialogHeader(locales.BlueprintExportTitle(), locales.BlueprintExportSub(), "bp-export-close", closeDlg)
+
+		ui.Row().Style(s.Width(s.Fill), s.Height(bodyH), s.Align(s.Stretch)).Children(func() {
 			// Left column: section checklist + privacy check.
-			ui.Column(c).Width(leftW).Shrink(0).Padding(12, 16).Gap(8).
-				BorderWidth(0, 1, 0, 0).BorderColor(pal.Line).Children(func() {
-				allOn := st.exportOpts.Runtimes && st.exportOpts.CLI && st.exportOpts.Docker &&
-					st.exportOpts.Editors && st.exportOpts.Skills && st.exportOpts.MCP && st.exportOpts.Instructions
-				ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
-					ui.Text(c, locales.BlueprintSectionsHdr()).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint)
-					toggleLabel := locales.BlueprintSelectAll()
-					if allOn {
-						toggleLabel = locales.BlueprintDeselectAll()
+			ui.Column().Style(s.Width(leftW), s.NoShrink(true), s.Padding(12, 16), s.Gap(8), s.BorderColor(pal.Line), s.BorderWidth(0, 1, 0, 0)).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween)).Children(func() {
+					ui.Text(locales.BlueprintSectionsHdr()).Style(s.FontSize(10.5), s.FontWeight(600), s.TextColor(pal.TextFaint))
+					toggleLabel := func() string {
+						if allOn() {
+							return locales.BlueprintDeselectAll()
+						}
+						return locales.BlueprintSelectAll()
 					}
-					link := ui.ButtonBase(c.Key("bp-toggle-all")).Padding(2, 4).Radius(4).Label(toggleLabel).OnClick(func() {
-						if allOn {
+					link := ui.ButtonBase().Key("bp-toggle-all").Style(s.Padding(2, 4), s.Radius(4)).Label(toggleLabel).OnClick(func() {
+						if allOn() {
 							st.exportOpts = blueprint.ExportOptions{}
 						} else {
 							st.exportOpts = blueprint.AllOptions()
 						}
+						a.ensureBlueprintExportCache()
+						a.Notify()
 					})
 					link.Children(func() {
-						ui.Text(c, toggleLabel).FontSize(11.5).FontWeight(500).TextColor(Accent)
+						ui.Text(toggleLabel).Style(s.FontSize(11.5), s.FontWeight(500), s.TextColor(Accent))
 					})
 				})
 
-				a.containScroll("bp-export-sections", ui.Scroll(c.Key("bp-export-sections"))).Grow(1).MinHeight(0).FillWidth().Children(func() {
-					ui.Column(c).FillWidth().Gap(2).Children(func() {
+				a.containScroll("bp-export-sections", ui.ScrollView().Key("bp-export-sections")).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
+					ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
 						allBP := st.exportAllBP
 						allStats := st.exportAllStats
-						blueprintExportSectionRow(c, "runtimes", &st.exportOpts.Runtimes, locales.BlueprintSecRuntimes(), allStats.Runtimes, previewRuntimes(allBP.Runtimes))
-						blueprintExportSectionRow(c, "cli", &st.exportOpts.CLI, locales.BlueprintSecCLI(), allStats.CLI, previewStrings(allBP.CLI))
+						blueprintExportSectionRow("runtimes", runtimesSig, locales.BlueprintSecRuntimes(), allStats.Runtimes, previewRuntimes(allBP.Runtimes))
+						blueprintExportSectionRow("cli", cliSig, locales.BlueprintSecCLI(), allStats.CLI, previewStrings(allBP.CLI))
 						dockerPreview := ""
 						if allBP.Docker != nil {
 							dockerPreview = allBP.Docker.Engine
 						}
-						blueprintExportSectionRow(c, "docker", &st.exportOpts.Docker, locales.BlueprintSecDocker(), allStats.Docker, dockerPreview)
-						blueprintExportSectionRow(c, "editors", &st.exportOpts.Editors, locales.BlueprintSecEditors(), allStats.Editors, previewEditors(allBP.Editors))
+						blueprintExportSectionRow("docker", dockerSig, locales.BlueprintSecDocker(), allStats.Docker, dockerPreview)
+						blueprintExportSectionRow("editors", editorsSig, locales.BlueprintSecEditors(), allStats.Editors, previewEditors(allBP.Editors))
 						var skills []blueprint.SkillSpec
 						var mcps []blueprint.MCPSpec
 						var instrPreview string
@@ -219,82 +271,110 @@ func (a *App) blueprintExportDialog(c *ui.Context) {
 								instrPreview = "~/.agents/AGENTS.md"
 							}
 						}
-						blueprintExportSectionRow(c, "skills", &st.exportOpts.Skills, locales.BlueprintSecSkills(), allStats.Skills, previewSkills(skills))
-						blueprintExportSectionRow(c, "mcp", &st.exportOpts.MCP, locales.BlueprintSecMCP(), allStats.MCP, previewMCPs(mcps))
-						blueprintExportSectionRow(c, "instructions", &st.exportOpts.Instructions, locales.BlueprintSecInstructions(), allStats.Instructions, instrPreview)
+						blueprintExportSectionRow("skills", skillsSig, locales.BlueprintSecSkills(), allStats.Skills, previewSkills(skills))
+						blueprintExportSectionRow("mcp", mcpSig, locales.BlueprintSecMCP(), allStats.MCP, previewMCPs(mcps))
+						blueprintExportSectionRow("instructions", instructionsSig, locales.BlueprintSecInstructions(), allStats.Instructions, instrPreview)
 					})
 				})
 
 				// Privacy check badge.
-				ui.Row(c).FillWidth().Padding(8, 10).Gap(8).Radius(8).
-					Background(pal.SuccessSoft).Border(1, pal.SuccessText.Alpha(0.22)).AlignItems(ui.Start).Children(func() {
-					ui.Box(c).Padding(2, 0, 0, 0).Shrink(0).Children(func() {
-						ui.Icon(c, Icon("shield")).Size(14, 14).TextColor(pal.SuccessText)
+				ui.Row().Style(s.Width(s.Fill), s.Padding(8, 10), s.Gap(8), s.Radius(8), s.Background(pal.SuccessSoft), s.BorderWidth(1), s.BorderColor(pal.SuccessText.Alpha(0.22)), s.Align(s.Start)).Children(func() {
+					ui.Box().Style(s.Padding(2, 0, 0, 0), s.NoShrink(true)).Children(func() {
+						ui.Icon(Icon("shield")).Style(s.Width(14), s.Height(14), s.TextColor(pal.SuccessText))
 					})
-					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-						ui.Text(c, locales.BlueprintPrivacyTitle()).FontSize(12).FontWeight(600).TextColor(pal.SuccessText)
-						ui.Text(c, locales.BlueprintPrivacyText()).FontSize(11).TextColor(pal.SuccessText).Wrap()
-						if st.exportStats.SanitizedSecrets > 0 || st.exportStats.SanitizedPaths > 0 {
-							var sanitizedMsg string
-							switch {
-							case st.exportStats.SanitizedSecrets > 0 && st.exportStats.SanitizedPaths > 0:
-								sanitizedMsg = locales.BlueprintPrivacySanitized(st.exportStats.SanitizedSecrets, st.exportStats.SanitizedPaths)
-							case st.exportStats.SanitizedSecrets > 0:
-								sanitizedMsg = locales.BlueprintPrivacySanitizedSecrets(st.exportStats.SanitizedSecrets)
-							default:
-								sanitizedMsg = locales.BlueprintPrivacySanitizedPaths(st.exportStats.SanitizedPaths)
-							}
-							ui.Text(c, sanitizedMsg).
-								FontSize(11).FontWeight(500).TextColor(pal.SuccessText).Wrap()
-						}
+					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+						ui.Text(locales.BlueprintPrivacyTitle()).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(pal.SuccessText))
+						ui.Text(locales.BlueprintPrivacyText()).Style(s.FontSize(11), s.TextColor(pal.SuccessText))
+						ui.Show(func() bool {
+							a.readGeneral()
+							a.readSnap()
+							return st.exportStats.SanitizedSecrets > 0 || st.exportStats.SanitizedPaths > 0
+						}, func() {
+							ui.Text(func() string {
+								a.readGeneral()
+								a.readSnap()
+								switch {
+								case st.exportStats.SanitizedSecrets > 0 && st.exportStats.SanitizedPaths > 0:
+									return locales.BlueprintPrivacySanitized(st.exportStats.SanitizedSecrets, st.exportStats.SanitizedPaths)
+								case st.exportStats.SanitizedSecrets > 0:
+									return locales.BlueprintPrivacySanitizedSecrets(st.exportStats.SanitizedSecrets)
+								default:
+									return locales.BlueprintPrivacySanitizedPaths(st.exportStats.SanitizedPaths)
+								}
+							}).Style(s.FontSize(11), s.FontWeight(500), s.TextColor(pal.SuccessText))
+						})
 					})
 				})
 			})
 
 			// Right column: live YAML preview.
-			ui.Column(c).Grow(1).MinWidth(0).Padding(12, 16).Gap(8).Children(func() {
-				ui.Text(c, locales.BlueprintPreviewHdr()).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint)
-				a.containScroll("bp-export-yaml", ui.Scroll(c.Key("bp-export-yaml"))).
-					Grow(1).MinHeight(0).FillWidth().Radius(8).
-					Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-					ui.Box(c).FillWidth().Padding(12, 14).Children(func() {
-						if len(st.exportYAML) == 0 {
-							ui.Text(c, locales.BlueprintPreviewEmpty()).FontSize(12).TextColor(t.TextMuted).Wrap()
-						} else {
-							ui.Text(c, string(st.exportYAML)).Font(FontMono).FontSize(11.5).TextColor(pal.MonoText).Wrap()
-						}
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Padding(12, 16), s.Gap(8)).Children(func() {
+				ui.Text(locales.BlueprintPreviewHdr()).Style(s.FontSize(10.5), s.FontWeight(600), s.TextColor(pal.TextFaint))
+				a.containScroll("bp-export-yaml", ui.ScrollView().Key("bp-export-yaml")).
+					Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Radius(8), s.Background(pal.Subtle), s.BorderWidth(1), s.BorderColor(pal.Line)).Children(func() {
+					ui.Box().Style(s.Width(s.Fill), s.Padding(12, 14)).Children(func() {
+						ui.Show(func() bool {
+							a.readGeneral()
+							a.readSnap()
+							a.ensureBlueprintExportCache()
+							return len(st.exportYAML) == 0
+						}, func() {
+							ui.Text(locales.BlueprintPreviewEmpty()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+						}, func() {
+							ui.Text(func() string {
+								a.readGeneral()
+								a.readSnap()
+								a.ensureBlueprintExportCache()
+								return string(st.exportYAML)
+							}).Style(s.Font(FontMono), s.FontSize(11.5), s.TextColor(pal.MonoText))
+						})
 					})
 				})
 			})
 		})
 
-		dialogFooter(c, func() {
-			sizeStr := formatBytes(int64(len(st.exportYAML)))
-			if len(st.exportYAML) == 0 {
-				sizeStr = "0 B"
-			}
-			ui.Box(c).Grow(1).MinWidth(0).Children(func() {
-				clipped(c, locales.BlueprintExportSummary(st.exportBP.SelectedSections(), st.exportStats.TotalItems(), sizeStr)).
-					FontSize(11.5).TextColor(t.TextMuted)
+		dialogFooter(func() {
+			ui.Box().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+				clipped(func() string {
+					a.readGeneral()
+					a.readSnap()
+					a.ensureBlueprintExportCache()
+					sizeStr := formatBytes(int64(len(st.exportYAML)))
+					if len(st.exportYAML) == 0 {
+						sizeStr = "0 B"
+					}
+					return locales.BlueprintExportSummary(st.exportBP.SelectedSections(), st.exportStats.TotalItems(), sizeStr)
+				}).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
 			})
-			ui.Button(c.Key("bp-export-copy"), locales.BlueprintCopyYaml()).Height(controlHeight).
-				Disabled(len(st.exportYAML) == 0).OnClick(func() {
+			ui.Button(locales.BlueprintCopyYaml()).Key("bp-export-copy").Style(s.Height(controlHeight)).
+				Disabled(func() bool {
+					a.readGeneral()
+					a.readSnap()
+					a.ensureBlueprintExportCache()
+					return len(st.exportYAML) == 0
+				}).OnClick(func() {
 				c.WriteClipboard(string(st.exportYAML))
 				a.notice = locales.BlueprintCopied()
+				a.Notify()
 			})
-			ui.Button(c.Key("bp-export-cancel"), locales.SetupCancel()).Height(controlHeight).OnClick(func() {
-				st.exportOpen = false
-			})
-			ui.PrimaryButton(c.Key("bp-export-save"), locales.BlueprintSaveBtn()).Height(controlHeight).
-				Disabled(len(st.exportYAML) == 0 || a.SaveBlueprint == nil).OnClick(func() {
+			ui.Button(locales.SetupCancel()).Key("bp-export-cancel").Style(s.Height(controlHeight)).OnClick(closeDlg)
+			ui.PrimaryButton(locales.BlueprintSaveBtn()).Key("bp-export-save").Style(s.Height(controlHeight)).
+				Disabled(func() bool {
+					a.readGeneral()
+					a.readSnap()
+					a.ensureBlueprintExportCache()
+					return len(st.exportYAML) == 0 || a.SaveBlueprint == nil
+				}).OnClick(func() {
 				raw := slices.Clone(st.exportYAML)
 				a.SaveBlueprint(raw, func(path string, err error) {
 					switch {
 					case err != nil:
 						a.planErr = locales.BlueprintSaveFailed(err.Error())
+						a.Notify()
 					case path != "":
 						st.exportOpen = false
 						a.notice = locales.BlueprintSaved(tilde(path, a.Home))
+						a.Notify()
 					}
 				})
 			})
@@ -302,242 +382,326 @@ func (a *App) blueprintExportDialog(c *ui.Context) {
 	})
 }
 
-func blueprintExportSectionRow(c *ui.Context, key string, checked *bool, title string, count int, preview string) {
-	t := c.Theme()
-	pal := Colors(t)
+func blueprintExportSectionRow(key string, checked *ui.Signal[bool], title string, count int, preview string) {
 	empty := count == 0
-	rowBg := ui.Color{}
-	if *checked && !empty {
-		rowBg = pal.RowHover
-	}
-	ui.Row(c.Key("bp-sec:"+key)).FillWidth().Padding(4, 8).Gap(8).Radius(6).
-		Background(rowBg).AlignItems(ui.Start).Children(func() {
-		ui.Box(c).Padding(1, 0, 0, 0).Shrink(0).Children(func() {
-			ui.Checkbox(c.Key("bp-sec-chk:"+key), checked, "").Label(title).Disabled(empty)
+	ui.Row().Key("bp-sec:"+key).Style(
+		s.Width(s.Fill), s.Padding(4, 8), s.Gap(8), s.Radius(6), s.Align(s.Start),
+		s.Background(func() s.Color {
+			if checked.Get() && !empty {
+				return pal.RowHover
+			}
+			return s.Transparent
+		}),
+		colorFade,
+	).Children(func() {
+		ui.Box().Style(s.Padding(1, 0, 0, 0), s.NoShrink(true)).Children(func() {
+			ui.Checkbox(checked, "").Key("bp-sec-chk:" + key).Label(title).Disabled(empty)
 		})
-		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
-				titleCol := t.Text
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
+				titleCol := s.Palette.Text
 				if empty {
 					titleCol = pal.TextFaint
 				}
-				ui.Text(c, title).FontSize(12.5).FontWeight(500).TextColor(titleCol).SingleLine().Grow(1).MinWidth(0)
-				ui.Box(c).Padding(1, 6).Radius(99).Background(pal.Muted).Shrink(0).Children(func() {
-					ui.Text(c, strconv.Itoa(count)).Font(FontMono).FontSize(10.5).TextColor(t.TextMuted).SingleLine()
+				ui.Text(title).Style(s.FontSize(12.5), s.FontWeight(500), s.TextColor(titleCol), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+				ui.Box().Style(s.Padding(1, 6), s.Radius(99), s.Background(pal.Muted), s.NoShrink(true)).Children(func() {
+					ui.Text(strconv.Itoa(count)).Style(s.Font(FontMono), s.FontSize(10.5), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 				})
 			})
 			sub := preview
 			if empty || sub == "" {
 				sub = locales.BlueprintSecEmpty()
 			}
-			clipped(c, sub).FontSize(11).TextColor(pal.TextFaint)
+			clipped(sub).Style(s.FontSize(11), s.TextColor(pal.TextFaint))
 		})
 	})
 }
 
-func (a *App) blueprintImportDialog(c *ui.Context) {
-	st := &a.blueprint
-	if !st.importOpen {
-		return
-	}
-	t := c.Theme()
-	pal := Colors(t)
-	isNarrow := narrow(c)
-	panelW := float32(800)
-	listH := float32(360)
-	if isNarrow {
-		panelW = 740
-		listH = 310
-	}
+func (a *App) blueprintImportDialog() {
+	openSig := boundSignal(func() bool {
+		a.readGeneral()
+		return a.blueprint.importOpen
+	}, func(v bool) {
+		a.blueprint.importOpen = v
+		a.Notify()
+	})
 
-	counts := st.importDiff.Counts
-	selectedCount := 0
-	var envWarnVars []string
-	for i, it := range st.importDiff.Items {
-		if i >= len(st.importRows) || !st.importRows[i].selected {
-			continue
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		st := &a.blueprint
+		closeDlg := func() {
+			st.importOpen = false
+			a.Notify()
 		}
-		if it.Status == blueprint.StatusMatch || it.Status == blueprint.StatusUnsupported {
-			continue
+
+		isNarrow := narrowReader()
+		panelW := float32(800)
+		if isNarrow() {
+			panelW = 740
 		}
-		selectedCount++
-		if it.Section == blueprint.SectionMCP {
-			for _, v := range it.RequiredEnv {
-				if !slices.Contains(envWarnVars, v) {
-					envWarnVars = append(envWarnVars, v)
+		listH := func() float32 {
+			if isNarrow() {
+				return 310
+			}
+			return 360
+		}
+
+		selectionStats := func() (int, []string) {
+			a.readGeneral()
+			selectedCount := 0
+			var envWarnVars []string
+			for i, it := range st.importDiff.Items {
+				if i >= len(st.importRows) || !st.importRows[i].selected {
+					continue
+				}
+				if it.Status == blueprint.StatusMatch || it.Status == blueprint.StatusUnsupported {
+					continue
+				}
+				selectedCount++
+				if it.Section == blueprint.SectionMCP {
+					for _, v := range it.RequiredEnv {
+						if !slices.Contains(envWarnVars, v) {
+							envWarnVars = append(envWarnVars, v)
+						}
+					}
 				}
 			}
+			slices.Sort(envWarnVars)
+			return selectedCount, envWarnVars
 		}
-	}
-	slices.Sort(envWarnVars)
 
-	dialogBase(c.Key("blueprint-import-dialog"), &st.importOpen, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, t, panelW)
+		counts := st.importDiff.Counts
 
-		dialogHeader(c, locales.BlueprintImportTitle(), locales.BlueprintImportSub(st.importFile), "bp-import-close", func() {
-			st.importOpen = false
-		})
+		styleDialogPanel(backdrop, panel, panelW)
+
+		dialogHeader(locales.BlueprintImportTitle(), locales.BlueprintImportSub(st.importFile), "bp-import-close", closeDlg)
 
 		// Filter summary strip.
-		ui.Row(c).FillWidth().Padding(10, dialogPadX).Gap(6).AlignItems(ui.Center).
-			BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-			ui.Row(c).Grow(1).MinWidth(0).Gap(6).Wrap().AlignItems(ui.Center).Children(func() {
-				blueprintFilterChip(c, "all", locales.BlueprintFilterAll(counts.Total), ui.Color{}, st.importFilter == bpFilterAll, func() {
+		ui.Row().Style(s.Width(s.Fill), s.Padding(10, dialogPadX), s.Gap(6), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(6), s.Wrap(true), s.Align(s.Center)).Children(func() {
+				blueprintFilterChip("all", locales.BlueprintFilterAll(counts.Total), s.Color{}, func() bool {
+					a.readGeneral()
+					return st.importFilter == bpFilterAll
+				}, func() {
 					st.importFilter = bpFilterAll
+					a.Notify()
 				})
-				if counts.Missing > 0 || st.importFilter == bpFilterMissing {
-					blueprintFilterChip(c, "missing", locales.BlueprintFilterMissing(counts.Missing), Accent, st.importFilter == bpFilterMissing, func() {
+				ui.Show(func() bool {
+					a.readGeneral()
+					return counts.Missing > 0 || st.importFilter == bpFilterMissing
+				}, func() {
+					blueprintFilterChip("missing", locales.BlueprintFilterMissing(counts.Missing), Accent, func() bool {
+						a.readGeneral()
+						return st.importFilter == bpFilterMissing
+					}, func() {
 						st.importFilter = bpFilterMissing
+						a.Notify()
 					})
-				}
-				if counts.VersionDiff > 0 || st.importFilter == bpFilterVersion {
-					blueprintFilterChip(c, "version", locales.BlueprintFilterVersion(counts.VersionDiff), pal.WarningText, st.importFilter == bpFilterVersion, func() {
+				})
+				ui.Show(func() bool {
+					a.readGeneral()
+					return counts.VersionDiff > 0 || st.importFilter == bpFilterVersion
+				}, func() {
+					blueprintFilterChip("version", locales.BlueprintFilterVersion(counts.VersionDiff), pal.WarningText, func() bool {
+						a.readGeneral()
+						return st.importFilter == bpFilterVersion
+					}, func() {
 						st.importFilter = bpFilterVersion
+						a.Notify()
 					})
-				}
-				if counts.Match > 0 || st.importFilter == bpFilterMatch {
-					blueprintFilterChip(c, "match", locales.BlueprintFilterMatch(counts.Match), pal.SuccessText, st.importFilter == bpFilterMatch, func() {
+				})
+				ui.Show(func() bool {
+					a.readGeneral()
+					return counts.Match > 0 || st.importFilter == bpFilterMatch
+				}, func() {
+					blueprintFilterChip("match", locales.BlueprintFilterMatch(counts.Match), pal.SuccessText, func() bool {
+						a.readGeneral()
+						return st.importFilter == bpFilterMatch
+					}, func() {
 						st.importFilter = bpFilterMatch
+						a.Notify()
 					})
-				}
-				if counts.Unsupported > 0 || st.importFilter == bpFilterUnsupported {
-					blueprintFilterChip(c, "unsupported", locales.BlueprintFilterUnsupported(counts.Unsupported), pal.TextFaint, st.importFilter == bpFilterUnsupported, func() {
+				})
+				ui.Show(func() bool {
+					a.readGeneral()
+					return counts.Unsupported > 0 || st.importFilter == bpFilterUnsupported
+				}, func() {
+					blueprintFilterChip("unsupported", locales.BlueprintFilterUnsupported(counts.Unsupported), pal.TextFaint, func() bool {
+						a.readGeneral()
+						return st.importFilter == bpFilterUnsupported
+					}, func() {
 						st.importFilter = bpFilterUnsupported
+						a.Notify()
 					})
-				}
+				})
 			})
 			if counts.Missing+counts.VersionDiff > 0 {
-				ui.Button(c.Key("bp-select-missing"), locales.BlueprintSelectMissing()).Height(26).Shrink(0).OnClick(func() {
+				ui.Button(locales.BlueprintSelectMissing()).Key("bp-select-missing").Style(s.Height(26), s.NoShrink(true)).OnClick(func() {
 					for i, it := range st.importDiff.Items {
 						if i < len(st.importRows) {
 							st.importRows[i].selected = it.Status == blueprint.StatusMissing || it.Status == blueprint.StatusVersionDiff
 						}
 					}
+					a.Notify()
 				})
 			}
 		})
 
 		if counts.Total > 0 && counts.Missing == 0 && counts.VersionDiff == 0 {
-			ui.Row(c).FillWidth().Padding(10, dialogPadX, 0, dialogPadX).Children(func() {
-				ui.Row(c).FillWidth().Padding(9, 12).Gap(8).Radius(8).
-					Background(pal.SuccessSoft).Border(1, pal.SuccessText.Alpha(0.22)).AlignItems(ui.Center).Children(func() {
-					ui.Icon(c, Icon("circle-check")).Size(14, 14).TextColor(pal.SuccessText).Shrink(0)
-					ui.Text(c, locales.BlueprintAllReady()).FontSize(12).TextColor(pal.SuccessText).Wrap()
+			ui.Row().Style(s.Width(s.Fill), s.Padding(10, dialogPadX, 0, dialogPadX)).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Padding(9, 12), s.Gap(8), s.Radius(8), s.Background(pal.SuccessSoft), s.BorderWidth(1), s.BorderColor(pal.SuccessText.Alpha(0.22)), s.Align(s.Center)).Children(func() {
+					ui.Icon(Icon("circle-check")).Style(s.Width(14), s.Height(14), s.TextColor(pal.SuccessText), s.NoShrink(true))
+					ui.Text(locales.BlueprintAllReady()).Style(s.FontSize(12), s.TextColor(pal.SuccessText))
 				})
 			})
 		}
 
-		// Grouped diff list.
-		a.containScroll("bp-import-list", ui.Scroll(c.Key("bp-import-list"))).Height(listH).FillWidth().Children(func() {
-			ui.Column(c).FillWidth().Padding(12, dialogPadX).Gap(14).Children(func() {
-				groups := []struct {
-					key      string
-					title    string
-					sections []blueprint.Section
-				}{
-					{"runtimes", locales.BlueprintGroupRuntimes(), []blueprint.Section{blueprint.SectionRuntimes}},
-					{"infra", locales.BlueprintGroupInfra(), []blueprint.Section{blueprint.SectionCLI, blueprint.SectionDocker, blueprint.SectionEditors}},
-					{"ai", locales.BlueprintGroupAI(), []blueprint.Section{blueprint.SectionSkills, blueprint.SectionMCP, blueprint.SectionInstructions}},
-				}
-				for _, g := range groups {
-					var indices []int
-					for i, it := range st.importDiff.Items {
-						if slices.Contains(g.sections, it.Section) && blueprintMatchesFilter(it.Status, st.importFilter) {
-							indices = append(indices, i)
-						}
+		// Grouped diff list: remounts only when the active filter tab changes, so
+		// row checkboxes and manager selects stay mounted while interacting.
+		a.containScroll("bp-import-list", ui.ScrollView().Key("bp-import-list")).Style(s.Height(listH), s.Width(s.Fill)).Children(func() {
+			ui.DynamicOn(func() int {
+				a.readGeneral()
+				return st.importFilter
+			}, func(filter int) {
+				ui.Column().Style(s.Width(s.Fill), s.Padding(12, dialogPadX), s.Gap(14)).Children(func() {
+					groups := []struct {
+						key      string
+						title    string
+						sections []blueprint.Section
+					}{
+						{"runtimes", locales.BlueprintGroupRuntimes(), []blueprint.Section{blueprint.SectionRuntimes}},
+						{"infra", locales.BlueprintGroupInfra(), []blueprint.Section{blueprint.SectionCLI, blueprint.SectionDocker, blueprint.SectionEditors}},
+						{"ai", locales.BlueprintGroupAI(), []blueprint.Section{blueprint.SectionSkills, blueprint.SectionMCP, blueprint.SectionInstructions}},
 					}
-					if len(indices) == 0 {
-						continue
-					}
-					ui.Column(c.Key("bp-grp:" + g.key)).FillWidth().Gap(6).Children(func() {
-						ui.Text(c, g.title).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint)
-						ui.Column(c).FillWidth().Radius(8).Clip().Background(t.Surface).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-							for pos, idx := range indices {
-								a.blueprintImportItemRow(c, idx, pos > 0)
+					for _, g := range groups {
+						var indices []int
+						for i, it := range st.importDiff.Items {
+							if slices.Contains(g.sections, it.Section) && blueprintMatchesFilter(it.Status, filter) {
+								indices = append(indices, i)
 							}
+						}
+						if len(indices) == 0 {
+							continue
+						}
+						ui.Column().Key("bp-grp:"+g.key).Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+							ui.Text(g.title).Style(s.FontSize(10.5), s.FontWeight(600), s.TextColor(pal.TextFaint))
+							ui.Column().Style(s.Width(s.Fill), s.Radius(8), s.Overflow(s.Clip), s.Background(s.Palette.Surface), s.BorderWidth(1), s.BorderColor(pal.Line)).Children(func() {
+								for pos, idx := range indices {
+									a.blueprintImportItemRow(idx, pos > 0)
+								}
+							})
 						})
-					})
-				}
+					}
+				})
 			})
 		})
 
 		// Required env warning banner for selected MCP servers.
-		if len(envWarnVars) > 0 {
-			ui.Box(c).FillWidth().Padding(10, dialogPadX, 12, dialogPadX).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Row(c).FillWidth().Padding(10, 12).Gap(8).Radius(8).
-					Background(pal.WarningSoft).Border(1, pal.WarningText.Alpha(0.24)).AlignItems(ui.Start).Children(func() {
-					ui.Box(c).Padding(2, 0, 0, 0).Shrink(0).Children(func() {
-						ui.Icon(c, Icon("triangle-alert")).Size(14, 14).TextColor(pal.WarningText)
+		ui.Dynamic(func() {
+			_, envWarnVars := selectionStats()
+			if len(envWarnVars) == 0 {
+				return
+			}
+			ui.Box().Style(s.Width(s.Fill), s.Padding(10, dialogPadX, 12, dialogPadX), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Padding(10, 12), s.Gap(8), s.Radius(8), s.Background(pal.WarningSoft), s.BorderWidth(1), s.BorderColor(pal.WarningText.Alpha(0.24)), s.Align(s.Start)).Children(func() {
+					ui.Box().Style(s.Padding(2, 0, 0, 0), s.NoShrink(true)).Children(func() {
+						ui.Icon(Icon("triangle-alert")).Style(s.Width(14), s.Height(14), s.TextColor(pal.WarningText))
 					})
-					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-						ui.Text(c, locales.BlueprintEnvWarnTitle()).FontSize(12).FontWeight(600).TextColor(pal.WarningText)
-						ui.Text(c, locales.BlueprintEnvWarnText(strings.Join(envWarnVars, ", "))).FontSize(11.5).TextColor(pal.WarningText).Wrap()
+					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+						ui.Text(locales.BlueprintEnvWarnTitle()).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(pal.WarningText))
+						ui.Text(locales.BlueprintEnvWarnText(strings.Join(envWarnVars, ", "))).Style(s.FontSize(11.5), s.TextColor(pal.WarningText))
 					})
 				})
 			})
-		}
+		})
 
-		dialogFooter(c, func() {
-			ui.Box(c).Grow(1).MinWidth(0).Children(func() {
-				clipped(c, locales.BlueprintImportFoot(selectedCount)).FontSize(11.5).TextColor(t.TextMuted)
+		dialogFooter(func() {
+			ui.Box().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+				clipped(func() string {
+					selectedCount, _ := selectionStats()
+					return locales.BlueprintImportFoot(selectedCount)
+				}).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
 			})
-			ui.Button(c.Key("bp-import-cancel"), locales.SetupCancel()).Height(controlHeight).OnClick(func() {
-				st.importOpen = false
-			})
-			reviewLabel := locales.BlueprintReviewPlan(selectedCount)
-			if st.importBuilding {
-				reviewLabel = locales.SetupBuilding()
-			}
-			ui.PrimaryButton(c.Key("bp-import-review"), reviewLabel).Height(controlHeight).
-				Disabled(selectedCount == 0 || st.importBuilding || a.BuildPlan == nil).
+			ui.Button(locales.SetupCancel()).Key("bp-import-cancel").Style(s.Height(controlHeight)).OnClick(closeDlg)
+			ui.PrimaryButton(func() string {
+				selectedCount, _ := selectionStats()
+				if st.importBuilding {
+					return locales.SetupBuilding()
+				}
+				return locales.BlueprintReviewPlan(selectedCount)
+			}).Key("bp-import-review").Style(s.Height(controlHeight)).
+				Disabled(func() bool {
+					selectedCount, _ := selectionStats()
+					return selectedCount == 0 || st.importBuilding || a.BuildPlan == nil
+				}).
 				OnClick(a.blueprintReviewPlan)
 		})
 	})
 }
 
-func (a *App) blueprintImportItemRow(c *ui.Context, idx int, divider bool) {
+func (a *App) blueprintImportItemRow(idx int, divider bool) {
 	st := &a.blueprint
 	if idx < 0 || idx >= len(st.importDiff.Items) || idx >= len(st.importRows) {
 		return
 	}
 	it := st.importDiff.Items[idx]
-	row := &st.importRows[idx]
-	t := c.Theme()
-	pal := Colors(t)
+
+	selSig := boundSignal(func() bool {
+		a.readGeneral()
+		if idx >= len(st.importRows) {
+			return false
+		}
+		return st.importRows[idx].selected
+	}, func(v bool) {
+		if idx < len(st.importRows) {
+			st.importRows[idx].selected = v
+			a.Notify()
+		}
+	})
+	mgrSig := boundSignal(func() string {
+		a.readGeneral()
+		if idx >= len(st.importRows) {
+			return ""
+		}
+		return st.importRows[idx].manager
+	}, func(v string) {
+		if idx < len(st.importRows) {
+			st.importRows[idx].manager = v
+			a.Notify()
+		}
+	})
 
 	actionable := it.Status == blueprint.StatusMissing || it.Status == blueprint.StatusVersionDiff
-	r := ui.Row(c.Key("bp-row:"+it.Key)).FillWidth().Padding(8, 12).Gap(10).AlignItems(ui.Center)
+	r := ui.Row().Key("bp-row:"+it.Key).Style(s.Width(s.Fill), s.Padding(8, 12), s.Gap(10), s.Align(s.Center))
 	if divider {
-		r.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+		r.Style(s.BorderWidth(1, 0, 0, 0), s.BorderColor(pal.Line))
 	}
 	r.Children(func() {
-		ui.Checkbox(c.Key("bp-chk:"+it.Key), &row.selected, "").Label(it.Title).Disabled(!actionable)
+		ui.Checkbox(selSig, "").Key("bp-chk:" + it.Key).Label(it.Title).Disabled(!actionable)
 
 		title := blueprintItemTitle(it)
 		subtitle := blueprintItemDetail(it)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			titleColor := t.Text
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+			titleColor := s.Palette.Text
 			if !actionable {
-				titleColor = t.TextMuted
+				titleColor = s.Palette.TextMuted
 			}
-			ui.Text(c, title).FontSize(13).FontWeight(500).TextColor(titleColor).SingleLine()
+			ui.Text(title).Style(s.FontSize(13), s.FontWeight(500), s.TextColor(titleColor), s.SingleLine(true))
 			if subtitle != "" {
-				clipped(c, subtitle).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+				clipped(subtitle).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint))
 			}
 		})
 
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Shrink(0).Children(func() {
+		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 			if actionable {
 				if len(it.AvailableManagers) > 1 {
-					styledSelectWith(c.Key("bp-mgr:"+it.Key), "", &row.manager, it.AvailableManagers, func(m string) (string, string) {
+					styledSelectWith("", mgrSig, it.AvailableManagers, func(m string) (string, string) {
 						return "", locales.BlueprintViaManager(m)
 					})
-				} else if row.manager != "" {
-					ui.Text(c, locales.BlueprintViaManager(row.manager)).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+				} else if st.importRows[idx].manager != "" {
+					ui.Text(locales.BlueprintViaManager(st.importRows[idx].manager)).Style(s.FontSize(11.5), s.TextColor(pal.TextFaint), s.SingleLine(true))
 				}
 			}
-			blueprintStatusChip(c, it.Status)
+			blueprintStatusChip(it.Status)
 		})
 	})
 }
@@ -562,6 +726,7 @@ func (a *App) blueprintReviewPlan() {
 	}
 	if len(selected) == 0 {
 		a.planErr = locales.BlueprintNothingSelected()
+		a.Notify()
 		return
 	}
 
@@ -597,6 +762,7 @@ func (a *App) blueprintReviewPlan() {
 
 	var summary ops.BlueprintPlanSummary
 	st.importBuilding = true
+	a.Notify()
 	a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 		in.Env = env
 		p, sum, err := ops.BlueprintPlan(in)
@@ -606,9 +772,11 @@ func (a *App) blueprintReviewPlan() {
 		st.importBuilding = false
 		if err != nil {
 			a.planErr = err.Error()
+			a.Notify()
 			return
 		}
 		st.importOpen = false
+		a.Notify()
 		a.Propose(p)
 		if a.op != nil && !a.op.started {
 			a.op.after = func() {
@@ -617,43 +785,50 @@ func (a *App) blueprintReviewPlan() {
 				}
 				a.blueprint.doneSummary = summary
 				a.blueprint.doneOpen = true
+				a.NotifyOps()
+				a.Notify()
 			}
 		}
 	})
 }
 
-func (a *App) blueprintDoneDialog(c *ui.Context) {
-	st := &a.blueprint
-	if !st.doneOpen {
-		return
-	}
-	t := c.Theme()
-	pal := Colors(t)
-	panelW := float32(560)
-	if narrow(c) {
-		panelW = 520
-	}
-	sum := st.doneSummary
-	hasRemaining := len(sum.RequiredEnv) > 0 || len(sum.ManualNotes) > 0
+func (a *App) blueprintDoneDialog() {
+	openSig := boundSignal(func() bool {
+		a.readGeneral()
+		return a.blueprint.doneOpen
+	}, func(v bool) {
+		a.blueprint.doneOpen = v
+		a.Notify()
+	})
 
-	dialogBase(c.Key("blueprint-done-dialog"), &st.doneOpen, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, t, panelW)
-
-		dialogHeader(c, locales.BlueprintDoneTitle(), locales.BlueprintDoneSub(), "bp-done-close", func() {
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		st := &a.blueprint
+		closeDlg := func() {
 			st.doneOpen = false
-		})
+			a.Notify()
+		}
 
-		a.containScroll("bp-done-body", ui.Scroll(c.Key("bp-done-body"))).MaxHeight(380).FillWidth().Children(func() {
-			ui.Column(c).FillWidth().Padding(16, dialogPadX).Gap(14).Children(func() {
+		panelW := float32(560)
+		if narrowPeek() {
+			panelW = 520
+		}
+		sum := st.doneSummary
+		hasRemaining := len(sum.RequiredEnv) > 0 || len(sum.ManualNotes) > 0
+
+		styleDialogPanel(backdrop, panel, panelW)
+
+		dialogHeader(locales.BlueprintDoneTitle(), locales.BlueprintDoneSub(), "bp-done-close", closeDlg)
+
+		a.containScroll("bp-done-body", ui.ScrollView().Key("bp-done-body")).Style(s.MaxHeight(380), s.Width(s.Fill)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Padding(16, dialogPadX), s.Gap(14)).Children(func() {
 				if len(sum.PlannedItems) > 0 {
-					ui.Column(c).FillWidth().Gap(6).Children(func() {
-						ui.Text(c, locales.BlueprintDoneApplied()).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint)
-						ui.Column(c).FillWidth().Radius(8).Background(pal.SuccessSoft).
-							Border(1, pal.SuccessText.Alpha(0.22)).Padding(10, 12).Gap(5).Children(func() {
+					ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+						ui.Text(locales.BlueprintDoneApplied()).Style(s.FontSize(10.5), s.FontWeight(600), s.TextColor(pal.TextFaint))
+						ui.Column().Style(s.Width(s.Fill), s.Radius(8), s.Background(pal.SuccessSoft), s.BorderWidth(1), s.BorderColor(pal.SuccessText.Alpha(0.22)), s.Padding(10, 12), s.Gap(5)).Children(func() {
 							for i, item := range sum.PlannedItems {
-								ui.Row(c.Key(fmt.Sprintf("bp-done-item-%d", i))).Gap(8).AlignItems(ui.Center).Children(func() {
-									ui.Icon(c, Icon("check")).Size(13, 13).TextColor(pal.SuccessText).Shrink(0)
-									ui.Text(c, item).FontSize(12.5).TextColor(pal.SuccessText).Wrap()
+								ui.Row().Key(fmt.Sprintf("bp-done-item-%d", i)).Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+									ui.Icon(Icon("check")).Style(s.Width(13), s.Height(13), s.TextColor(pal.SuccessText), s.NoShrink(true))
+									ui.Text(item).Style(s.FontSize(12.5), s.TextColor(pal.SuccessText))
 								})
 							}
 						})
@@ -661,25 +836,24 @@ func (a *App) blueprintDoneDialog(c *ui.Context) {
 				}
 
 				if hasRemaining {
-					ui.Column(c).FillWidth().Gap(6).Children(func() {
-						ui.Text(c, locales.BlueprintDoneRemaining()).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint)
-						ui.Column(c).FillWidth().Radius(8).Background(pal.WarningSoft).
-							Border(1, pal.WarningText.Alpha(0.24)).Padding(10, 12).Gap(6).Children(func() {
+					ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+						ui.Text(locales.BlueprintDoneRemaining()).Style(s.FontSize(10.5), s.FontWeight(600), s.TextColor(pal.TextFaint))
+						ui.Column().Style(s.Width(s.Fill), s.Radius(8), s.Background(pal.WarningSoft), s.BorderWidth(1), s.BorderColor(pal.WarningText.Alpha(0.24)), s.Padding(10, 12), s.Gap(6)).Children(func() {
 							for i, hint := range sum.RequiredEnv {
-								ui.Row(c.Key(fmt.Sprintf("bp-done-env-%d", i))).Gap(8).AlignItems(ui.Start).Children(func() {
-									ui.Box(c).Padding(2, 0, 0, 0).Shrink(0).Children(func() {
-										ui.Icon(c, Icon("triangle-alert")).Size(13, 13).TextColor(pal.WarningText)
+								ui.Row().Key(fmt.Sprintf("bp-done-env-%d", i)).Style(s.Gap(8), s.Align(s.Start)).Children(func() {
+									ui.Box().Style(s.Padding(2, 0, 0, 0), s.NoShrink(true)).Children(func() {
+										ui.Icon(Icon("triangle-alert")).Style(s.Width(13), s.Height(13), s.TextColor(pal.WarningText))
 									})
-									ui.Text(c, hint.Server+": "+strings.Join(hint.Vars, ", ")).
-										Font(FontMono).FontSize(11.5).TextColor(pal.WarningText).Wrap()
+									ui.Text(hint.Server+": "+strings.Join(hint.Vars, ", ")).
+										Style(s.Font(FontMono), s.FontSize(11.5), s.TextColor(pal.WarningText))
 								})
 							}
 							for i, note := range sum.ManualNotes {
-								ui.Row(c.Key(fmt.Sprintf("bp-done-note-%d", i))).Gap(8).AlignItems(ui.Start).Children(func() {
-									ui.Box(c).Padding(2, 0, 0, 0).Shrink(0).Children(func() {
-										ui.Icon(c, Icon("info")).Size(13, 13).TextColor(pal.WarningText)
+								ui.Row().Key(fmt.Sprintf("bp-done-note-%d", i)).Style(s.Gap(8), s.Align(s.Start)).Children(func() {
+									ui.Box().Style(s.Padding(2, 0, 0, 0), s.NoShrink(true)).Children(func() {
+										ui.Icon(Icon("info")).Style(s.Width(13), s.Height(13), s.TextColor(pal.WarningText))
 									})
-									ui.Text(c, note).FontSize(12).TextColor(pal.WarningText).Wrap()
+									ui.Text(note).Style(s.FontSize(12), s.TextColor(pal.WarningText))
 								})
 							}
 						})
@@ -688,60 +862,68 @@ func (a *App) blueprintDoneDialog(c *ui.Context) {
 			})
 		})
 
-		dialogFooter(c, func() {
+		dialogFooter(func() {
 			if len(sum.RequiredEnv) > 0 {
-				ui.Button(c.Key("bp-done-mcp"), locales.BlueprintDoneOpenMCP()).Height(controlHeight).OnClick(func() {
-					st.doneOpen = false
-					a.router.Push(mcpPage)
+				ui.Button(locales.BlueprintDoneOpenMCP()).Key("bp-done-mcp").Style(s.Height(controlHeight)).OnClick(func() {
+					closeDlg()
+					a.Go(mcpPage)
 				})
 			}
 			if len(sum.ManualSkills) > 0 {
-				ui.Button(c.Key("bp-done-skills"), locales.BlueprintDoneOpenSkills()).Height(controlHeight).OnClick(func() {
-					st.doneOpen = false
+				ui.Button(locales.BlueprintDoneOpenSkills()).Key("bp-done-skills").Style(s.Height(controlHeight)).OnClick(func() {
+					closeDlg()
 					a.openSkillCatalogRepo(0, nil, "", false)
-					a.router.Push(skillsPage)
+					a.Go(skillsPage)
 				})
 			}
-			ui.PrimaryButton(c.Key("bp-done-ok"), locales.BlueprintDoneClose()).Height(controlHeight).OnClick(func() {
-				st.doneOpen = false
-			})
+			ui.PrimaryButton(locales.BlueprintDoneClose()).Key("bp-done-ok").Style(s.Height(controlHeight)).OnClick(closeDlg)
 		})
 	})
 }
 
-func blueprintFilterChip(c *ui.Context, key, label string, dot ui.Color, active bool, onClick func()) {
-	t := c.Theme()
-	pal := Colors(t)
-	bg := pal.Subtle
-	fg := t.TextMuted
-	border := pal.Line
-	if active {
-		bg = pal.AccentSoft
-		fg = pal.AccentInk
-		border = Accent.Alpha(0.35)
-	}
-	b := ui.ButtonBase(c.Key("bp-flt:"+key)).Height(26).Padding(0, 10).Radius(99).Gap(5).
-		Background(bg).Border(1, border).AlignItems(ui.Center).Label(label).OnClick(onClick)
+func blueprintFilterChip(key, label string, dot s.Color, active func() bool, onClick func()) {
+	b := ui.ButtonBase().Key("bp-flt:"+key).Style(
+		s.Height(26), s.Padding(0, 10), s.Radius(99), s.Gap(5), s.BorderWidth(1), s.Align(s.Center),
+		s.Background(func() s.Color {
+			if active() {
+				return pal.AccentSoft
+			}
+			return pal.Subtle
+		}),
+		s.BorderColor(func() s.Color {
+			if active() {
+				return Accent.Alpha(0.35)
+			}
+			return pal.Line
+		}),
+		colorFade,
+	).Label(label).OnClick(onClick)
 	b.Children(func() {
-		if dot.A > 0 {
-			ui.Box(c).Size(6, 6).Radius(99).Background(dot).Shrink(0)
+		if dot.IsSet() {
+			ui.Box().Style(s.Width(6), s.Height(6), s.Radius(99), s.Background(dot), s.NoShrink(true))
 		}
-		ui.Text(c, label).FontSize(11.5).FontWeight(500).TextColor(fg).SingleLine()
+		ui.Text(label).Style(
+			s.FontSize(11.5), s.FontWeight(500), s.SingleLine(true),
+			s.TextColor(func() s.Color {
+				if active() {
+					return pal.AccentInk
+				}
+				return s.Palette.TextMuted
+			}),
+		)
 	})
 }
 
-func blueprintStatusChip(c *ui.Context, status blueprint.DiffStatus) {
-	t := c.Theme()
-	pal := Colors(t)
+func blueprintStatusChip(status blueprint.DiffStatus) {
 	switch status {
 	case blueprint.StatusMissing:
-		chip(c, Accent, pal.AccentSoft, pal.AccentInk, locales.BlueprintStatusMissing())
+		chip(Accent, pal.AccentSoft, pal.AccentInk, locales.BlueprintStatusMissing())
 	case blueprint.StatusVersionDiff:
-		chip(c, pal.WarningText, pal.WarningSoft, pal.WarningText, locales.BlueprintStatusVersion())
+		chip(pal.WarningText, pal.WarningSoft, pal.WarningText, locales.BlueprintStatusVersion())
 	case blueprint.StatusMatch:
-		chip(c, pal.SuccessText, pal.SuccessSoft, pal.SuccessText, locales.BlueprintStatusMatch())
+		chip(pal.SuccessText, pal.SuccessSoft, pal.SuccessText, locales.BlueprintStatusMatch())
 	default:
-		chip(c, pal.TextFaint, pal.Muted, t.TextMuted, locales.BlueprintStatusUnsupported())
+		chip(pal.TextFaint, pal.Muted, s.Palette.TextMuted, locales.BlueprintStatusUnsupported())
 	}
 }
 

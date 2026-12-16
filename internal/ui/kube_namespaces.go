@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/kube"
@@ -47,7 +48,7 @@ func namespaceShows(filter int, item kube.Resource) bool {
 	return true
 }
 
-func (a *App) namespaceFilters(c *ui.Context, items []kube.Resource) {
+func (a *App) namespaceFilters(items []kube.Resource) {
 	var tabs []segment
 	for i, label := range []string{locales.TabAll(), locales.KubePodsTrouble(), locales.KubeNamespaceRemoving(), locales.KubeNamespaceWithoutPods()} {
 		count := 0
@@ -58,17 +59,20 @@ func (a *App) namespaceFilters(c *ui.Context, items []kube.Resource) {
 		}
 		tabs = append(tabs, segment{label, strconv.Itoa(count)})
 	}
-	segments(c, "namespace-status-filter", &a.cluster.namespaceFilter, tabs)
+	filterSig := boundSignal(
+		func() int { a.readKube(); return a.cluster.namespaceFilter },
+		func(v int) { a.cluster.namespaceFilter = v; a.NotifyKube() },
+	)
+	segments("namespace-status-filter", filterSig, tabs)
 }
 
-func namespaceStatus(c *ui.Context, item kube.Resource) (string, ui.Color, ui.Color) {
-	pal := Colors(c.Theme())
+func namespaceStatus(item kube.Resource) (string, style.Color, style.Color) {
 	ns := item.NamespaceInfo
 	switch namespacePriority(item) {
 	case 3:
 		label := locales.KubeResourceTerminating()
 		if !ns.DeletingAt.IsZero() {
-			label += " · " + age(c, ns.DeletingAt)
+			label += " · " + age(ns.DeletingAt)
 		}
 		return label, pal.DangerSoft, pal.DangerText
 	case 2:
@@ -79,34 +83,34 @@ func namespaceStatus(c *ui.Context, item kube.Resource) (string, ui.Color, ui.Co
 	if ns.Pods != nil {
 		return locales.KubeNamespacePodCount(*ns.Pods), pal.SuccessSoft, pal.SuccessText
 	}
-	return ns.Phase, pal.Muted, c.Theme().TextMuted
+	return ns.Phase, pal.Muted, style.Palette.TextMuted
 }
 
-func (a *App) namespaceHeaderActions(c *ui.Context, item kube.Resource) {
+func (a *App) namespaceHeaderActions(item kube.Resource) {
+	c := ui.Current()
 	ref := a.resourceRef("Namespace", "", item.Name, item.UID)
 	f := a.cluster.resources[ref]
 	command := run.TerminalCommand([]string{cmp.Or(ref.Kubectl, "kubectl"), "--context=" + ref.Context, "get", "namespace", item.Name})
-	kubeIconAction(c.Key("namespace-copy-command"), "copy", locales.KubeShellCopy()).
+	kubeIconAction("copy", locales.KubeShellCopy()).
 		OnClick(func() { c.WriteClipboard(command) })
 	if a.BuildPlan != nil && ref.Kubectl != "" && ref.UID != "" && !item.Deleting {
-		kubeDangerIconAction(c.Key("namespace-delete"), "trash-2", locales.KubeResourceDelete()).
+		kubeDangerIconAction("trash-2", locales.KubeResourceDelete()).
 			Disabled(f != nil && f.busy || a.op.running()).
 			OnClick(func() { a.planResourceChange(a.resourceForm(ref), true) })
 	}
 }
 
-func namespaceOverview(c *ui.Context, item kube.Resource, list *kube.ResourceList, read bool, tab *int) {
+func namespaceOverview(item kube.Resource, list *kube.ResourceList, read bool, tab *int) {
 	ns := item.NamespaceInfo
 	if item.Deleting {
-		pal := Colors(c.Theme())
-		ui.Row(c).Gap(8).Wrap().AlignItems(ui.Center).Padding(10).Margin(8, 16).Radius(9).Background(pal.DangerSoft).Children(func() {
-			ui.Icon(c, Icon("triangle-alert")).Size(16, 16).Shrink(0).TextColor(c.Theme().Danger)
-			ui.Text(c, locales.KubeNamespaceTerminatingHelp()).Grow(1).MinWidth(140).FontSize(12).TextColor(pal.DangerText).Wrap()
-			ui.Button(c.Key("namespace-show-members"), locales.KubeNamespaceContents()).Height(podActionHeight).
+		ui.Row().Style(style.Gap(8), style.Wrap(true), style.Align(style.Center), style.Padding(10), style.Margin(8, 16), style.Radius(9), style.Background(pal.DangerSoft)).Children(func() {
+			ui.Icon(Icon("triangle-alert")).Style(style.Width(16), style.Height(16), style.NoShrink(true), style.TextColor(style.Palette.Danger))
+			ui.Text(locales.KubeNamespaceTerminatingHelp()).Style(style.Grow(1), style.MinWidth(140), style.FontSize(12), style.TextColor(pal.DangerText))
+			ui.Button(locales.KubeNamespaceContents()).Key("namespace-show-members").Style(style.Height(podActionHeight)).
 				OnClick(func() { *tab = 1 })
 		})
 	}
-	detailSection(c, locales.KubeFacts())
+	detailSection(locales.KubeFacts())
 	facts := [][2]string{{locales.KubeClusterStatus(), ns.Phase}}
 	if ns.Pods != nil {
 		facts = append(facts, [2]string{"Pods", strconv.Itoa(*ns.Pods)})
@@ -121,39 +125,38 @@ func namespaceOverview(c *ui.Context, item kube.Resource, list *kube.ResourceLis
 	if len(ns.Finalizers) != 0 {
 		facts = append(facts, [2]string{"Finalizers", strings.Join(ns.Finalizers, ", ")})
 	}
-	factRows(c, facts)
+	factRows(facts)
 	if !item.Deleting {
 		return
 	}
-	detailSection(c, locales.KubeNamespaceDeletionBlockers())
+	detailSection(locales.KubeNamespaceDeletionBlockers())
 	for _, cond := range ns.Conditions {
 		if cond.Status == "True" {
 			detail := cond.Message
 			if cond.Reason != "" {
 				detail = strings.TrimSuffix(cond.Reason+" · "+detail, " · ")
 			}
-			ui.Column(c.Key(cond.Type)).Gap(3).Padding(7, 16).
-				BorderWidth(0, 0, 1, 0).BorderColor(Colors(c.Theme()).Line).Children(func() {
-				ui.Text(c, cond.Type).Font(FontMono).FontSize(12).Wrap().Selectable()
-				ui.Text(c, detail).FontSize(11.5).TextColor(c.Theme().TextMuted).Wrap().Selectable()
+			ui.Column().Key(cond.Type).Style(style.Gap(3), style.Padding(7, 16), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+				ui.Text(cond.Type).Style(style.Font(FontMono), style.FontSize(12)).Selectable()
+				ui.Text(detail).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted)).Selectable()
 			})
 		}
 	}
-	namespaceMembersView(c, list, read, true)
+	namespaceMembersView(list, read, true)
 }
 
-func namespaceMembersView(c *ui.Context, list *kube.ResourceList, read, blockersOnly bool) {
+func namespaceMembersView(list *kube.ResourceList, read, blockersOnly bool) {
 	switch {
 	case !read:
-		toolNote(c, locales.KubeNamespaceReadingContents())
+		toolNote(locales.KubeNamespaceReadingContents())
 	case list.NamespaceMembersErr != nil:
-		warningRow(c, locales.KubeNamespaceInventoryFailed()+" "+list.NamespaceMembersErr.Error())
+		warningRow(locales.KubeNamespaceInventoryFailed() + " " + list.NamespaceMembersErr.Error())
 	case len(list.NamespaceMembers) == 0 && !blockersOnly:
-		toolNote(c, locales.KubeNamespaceEmpty())
+		toolNote(locales.KubeNamespaceEmpty())
 	default:
 		for _, member := range list.NamespaceMembers {
 			if !blockersOnly || member.Finalizers != "" {
-				nodeFact(c.Key("namespace-member-"+member.UID), member.Kind, strings.TrimSuffix(member.Name+" · "+member.Finalizers, " · "))
+				nodeFact(member.Kind, strings.TrimSuffix(member.Name+" · "+member.Finalizers, " · "))
 			}
 		}
 	}
@@ -165,34 +168,70 @@ type namespaceCreateForm struct {
 	open, busy             bool
 }
 
-func (a *App) namespaceCreate(c *ui.Context) {
-	f := a.cluster.namespaceCreate
-	if f == nil || a.cluster.kind != kindNamespaces || f.context != a.router.Query("context") {
-		return
-	}
-	dialogBase(c.Key("namespace-create"), &f.open, func(backdrop, panel ui.Element) {
-		t, pal := c.Theme(), Colors(c.Theme())
-		styleDialogPanel(backdrop, panel, t, 420)
-		ui.Column(c).Children(func() {
-			dialogHeader(c, locales.KubeNamespaceNew(), f.context, "new-namespace-x", func() { f.open = false })
-			ui.Column(c).Padding(16, dialogPadX).Gap(10).Children(func() {
-				ui.TextInput(c.Key("new-namespace-name"), &f.name).Label(locales.KubeNamespaceLabel()).
-					Placeholder(locales.KubeNamespaceLabel()).Disabled(f.busy).AutoFocus().
-					OnSubmit(func() { a.planNamespaceCreate(f) })
-				if f.name != "" && !ops.KubeNamespaceValid(f.name) {
-					ui.Text(c, locales.KubeNamespaceInvalid()).FontSize(12).TextColor(pal.WarningText).Wrap()
-				}
-				if f.err != nil {
-					ui.Text(c, f.err.Error()).FontSize(12).TextColor(pal.DangerText).Wrap()
-				}
+func (a *App) namespaceCreate() {
+	openSig := boundSignal(
+		func() bool {
+			a.readKube()
+			f := a.cluster.namespaceCreate
+			return f != nil && f.open && a.cluster.kind == kindNamespaces && f.context == a.router.Query("context")
+		},
+		func(v bool) {
+			if f := a.cluster.namespaceCreate; f != nil {
+				f.open = v
+				a.NotifyKube()
+			}
+		},
+	)
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		f := a.cluster.namespaceCreate
+		if f == nil {
+			return
+		}
+		nameSig := boundSignal(
+			func() string { a.readKube(); return f.name },
+			func(v string) { f.name = v; a.NotifyKube() },
+		)
+		styleDialogPanel(backdrop, panel, 420)
+		ui.Column().Children(func() {
+			dialogHeader(locales.KubeNamespaceNew(), f.context, "new-namespace-x", func() {
+				f.open = false
+				a.NotifyKube()
 			})
-			dialogFooter(c, func() {
-				if f.busy {
-					ui.Spinner(c).Size(14, 14)
-				}
-				ui.Button(c, locales.Cancel()).Height(controlHeight).OnClick(func() { f.open = false })
-				ui.PrimaryButton(c.Key("new-namespace-review"), locales.KubeResourceCheck()).Height(controlHeight).
-					Disabled(f.busy || !ops.KubeNamespaceValid(f.name)).OnClick(func() { a.planNamespaceCreate(f) })
+			ui.Column().Style(style.Padding(16, dialogPadX), style.Gap(10)).Children(func() {
+				ui.TextInput(nameSig).
+					Placeholder(locales.KubeNamespaceLabel()).
+					OnSubmit(func() { a.planNamespaceCreate(f) }).
+					Key("new-namespace-name").
+					Label(locales.KubeNamespaceLabel()).
+					Disabled(func() bool { a.readKube(); return f.busy }).
+					AutoFocus()
+				ui.Show(func() bool {
+					a.readKube()
+					return f.name != "" && !ops.KubeNamespaceValid(f.name)
+				}, func() {
+					ui.Text(locales.KubeNamespaceInvalid()).Style(style.FontSize(12), style.TextColor(pal.WarningText))
+				})
+				ui.Show(func() bool { a.readKube(); return f.err != nil }, func() {
+					ui.Text(func() string {
+						a.readKube()
+						if f.err == nil {
+							return ""
+						}
+						return f.err.Error()
+					}).Style(style.FontSize(12), style.TextColor(pal.DangerText))
+				})
+			})
+			dialogFooter(func() {
+				ui.Show(func() bool { a.readKube(); return f.busy }, func() {
+					ui.Spinner().Style(style.Width(14), style.Height(14))
+				})
+				ui.Button(locales.Cancel()).Style(style.Height(controlHeight)).OnClick(func() {
+					f.open = false
+					a.NotifyKube()
+				})
+				ui.PrimaryButton(locales.KubeResourceCheck()).Key("new-namespace-review").Style(style.Height(controlHeight)).
+					Disabled(func() bool { a.readKube(); return f.busy || !ops.KubeNamespaceValid(f.name) }).
+					OnClick(func() { a.planNamespaceCreate(f) })
 			})
 		})
 	})
@@ -203,20 +242,24 @@ func (a *App) planNamespaceCreate(f *namespaceCreateForm) {
 		return
 	}
 	f.busy, f.err = true, nil
+	a.NotifyKube()
 	cli, contextName, name := f.kubectl, f.context, f.name
 	a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 		return ops.PlanKubeNamespaceCreate(context.Background(), run.Exec{}, env, cli, contextName, name)
 	}, func(p ops.Plan, err error) {
 		f.busy, f.err = false, err
 		s := &a.cluster
+		a.NotifyKube()
 		if err != nil || s.namespaceCreate != f || !f.open || s.kind != kindNamespaces ||
 			a.router.Path() != kubeClusterPage || a.router.Query("context") != contextName {
 			return
 		}
 		f.open = false
+		a.NotifyKube()
 		a.proposeThen(func() {
 			if a.router.Query("context") == contextName {
 				s.refresh++
+				a.NotifyKube()
 			}
 		})(p, nil)
 	})

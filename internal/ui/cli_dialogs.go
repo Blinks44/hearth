@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/detect"
@@ -79,6 +80,7 @@ func (a *App) openCloudSwitch(tool string, cc *inventory.CliContext) {
 	if tool == "gcloud" && d.selectedName == "" {
 		d.selectedName = "default"
 	}
+	a.Notify()
 }
 
 func (a *App) openCloudSwitchTo(tool string, cc *inventory.CliContext, ch inventory.CliChoice) {
@@ -95,6 +97,7 @@ func (a *App) openCloudSwitchTo(tool string, cc *inventory.CliContext, ch invent
 		d.selectedSubID = ch.ID
 		d.selectedSub = ch.Name
 	}
+	a.Notify()
 }
 
 func (a *App) openCloudLogin(tool string, in inventory.Installation, cc *inventory.CliContext) {
@@ -141,6 +144,7 @@ func (a *App) openCloudLoginForProfile(tool string, in inventory.Installation, c
 		dir:     tilde(dir, a.Home),
 		hasSSO:  hasSSO,
 	}
+	a.Notify()
 }
 
 func cloudDefaultDir(tool, home, goos string) string {
@@ -179,67 +183,101 @@ func cloudProviderName(tool string) string {
 	return tool
 }
 
-func (a *App) cloudSwitchView(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) cloudSwitchView() {
 	d := &a.cloudSwitch
-	dialogBase(c.Key("cloud-switch"), &d.open, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, t, 500)
+	openSig := boundSignal(
+		func() bool { a.readGeneral(); return d.open },
+		func(v bool) { d.open = v; a.Notify() },
+	)
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		styleDialogPanel(backdrop, panel, 500)
+
+		closeDlg := func() {
+			d.open = false
+			a.Notify()
+		}
+
+		nameSig := boundSignal(
+			func() string { a.readGeneral(); return d.selectedName },
+			func(v string) { d.selectedName = v; a.Notify() },
+		)
+		regionSig := boundSignal(
+			func() string { a.readGeneral(); return d.region },
+			func(v string) { d.region = v; a.Notify() },
+		)
+		projectSig := boundSignal(
+			func() string { a.readGeneral(); return d.project },
+			func(v string) { d.project = v; a.Notify() },
+		)
 
 		cli := a.cliState()
 		in, found := cliCopy(cli, d.tool)
 
-		selectedChoiceRegion := ""
-		if d.tool == "aws" {
+		choiceRegion := func() string {
+			if d.tool != "aws" {
+				return ""
+			}
 			wantName := strings.TrimSpace(d.selectedName)
 			for _, ch := range d.choices {
 				if ch.Name == wantName {
-					selectedChoiceRegion = ch.Region
-					break
+					return ch.Region
 				}
 			}
+			return ""
 		}
 
 		var title, lead string
-		canApply := a.BuildPlan != nil
 		switch d.tool {
 		case "aws":
 			title = locales.CloudAwsSwitchTitle()
 			lead = locales.CloudAwsSwitchWhy()
-			toName := strings.TrimSpace(d.selectedName)
-			toRegion := strings.TrimSpace(d.region)
-			profileChanged := toName != "" && toName != cmp.Or(d.fromName, "default")
-			regionChanged := toRegion != "" && toRegion != selectedChoiceRegion
-			canApply = canApply && toName != "" && (profileChanged || (found && regionChanged))
 		case "gcloud":
 			title = locales.CloudGcloudSwitchTitle()
 			lead = locales.CloudGcloudSwitchWhy()
-			cfgChanged := strings.TrimSpace(d.selectedName) != "" && strings.TrimSpace(d.selectedName) != d.fromName
-			projChanged := strings.TrimSpace(d.project) != "" && strings.TrimSpace(d.project) != d.fromProject
-			canApply = canApply && found && (cfgChanged || projChanged)
 		case "az":
 			title = locales.CloudAzSwitchTitle()
 			lead = locales.CloudAzSwitchWhy()
-			target := cmp.Or(strings.TrimSpace(d.selectedSubID), strings.TrimSpace(d.selectedSub))
-			canApply = canApply && found && target != "" && (d.selectedSubID != d.fromSubID || d.selectedSub != d.fromName)
+		}
+
+		canApplyFn := func() bool {
+			a.readGeneral()
+			if a.BuildPlan == nil {
+				return false
+			}
+			switch d.tool {
+			case "aws":
+				toName := strings.TrimSpace(d.selectedName)
+				toRegion := strings.TrimSpace(d.region)
+				profileChanged := toName != "" && toName != cmp.Or(d.fromName, "default")
+				regionChanged := toRegion != "" && toRegion != choiceRegion()
+				return toName != "" && (profileChanged || (found && regionChanged))
+			case "gcloud":
+				cfgChanged := strings.TrimSpace(d.selectedName) != "" && strings.TrimSpace(d.selectedName) != d.fromName
+				projChanged := strings.TrimSpace(d.project) != "" && strings.TrimSpace(d.project) != d.fromProject
+				return found && (cfgChanged || projChanged)
+			case "az":
+				target := cmp.Or(strings.TrimSpace(d.selectedSubID), strings.TrimSpace(d.selectedSub))
+				return found && target != "" && (d.selectedSubID != d.fromSubID || d.selectedSub != d.fromName)
+			}
+			return false
 		}
 
 		apply := func() {
-			if !canApply {
+			if !canApplyFn() {
 				return
 			}
 			tool := d.tool
 			fromName, fromProj := d.fromName, d.fromProject
 			toName := strings.TrimSpace(d.selectedName)
 			region := strings.TrimSpace(d.region)
-			if tool == "aws" && region == selectedChoiceRegion {
+			if tool == "aws" && region == choiceRegion() {
 				region = ""
 			}
 			project := strings.TrimSpace(d.project)
 			subID := strings.TrimSpace(d.selectedSubID)
 			subName := strings.TrimSpace(d.selectedSub)
 			bin := in.Path
-			d.open = false
+			closeDlg()
 			a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 				switch tool {
 				case "aws":
@@ -255,134 +293,139 @@ func (a *App) cloudSwitchView(c *ui.Context) {
 			}))
 		}
 
-		ui.Column(c).Children(func() {
-			dialogHeader(c, title, lead, "cloud-switch-x", func() { d.open = false })
-			ui.Scroll(c).MaxHeight(400).Children(func() {
-				ui.Column(c).Gap(10).Padding(16, dialogPadX).Children(func() {
+		ui.Column().Children(func() {
+			dialogHeader(title, lead, "cloud-switch-x", closeDlg)
+			ui.ScrollView().Style(s.MaxHeight(400)).Children(func() {
+				ui.Column().Style(s.Gap(10), s.Padding(16, dialogPadX)).Children(func() {
 					switch d.tool {
 					case "aws":
 						if len(d.choices) > 0 {
-							ui.Text(c, locales.CloudAwsProfileLabel()).FontSize(11.5).FontWeight(500).TextColor(t.TextMuted)
-							ui.Row(c).Gap(6).Wrap().Children(func() {
+							ui.Text(locales.CloudAwsProfileLabel()).Style(s.FontSize(11.5), s.FontWeight(500), s.TextColor(s.Palette.TextMuted))
+							ui.Row().Style(s.Gap(6), s.Wrap(true)).Children(func() {
 								for _, ch := range d.choices {
 									choice := ch
-									active := d.selectedName == choice.Name
-									btn := ui.Button(c.Key("aws-choice:"+choice.Name), choice.Name).Height(28)
-									if active {
-										btn.Background(pal.AccentSoft).BorderColor(Accent).TextColor(pal.AccentInk)
-									}
-									btn.OnClick(func() {
+									ui.Button(choice.Name).Key("aws-choice:"+choice.Name).Style(
+										s.Height(28),
+										s.When(func() bool { a.readGeneral(); return d.selectedName == choice.Name },
+											s.Background(pal.AccentSoft), s.BorderColor(Accent), s.TextColor(pal.AccentInk)),
+									).OnClick(func() {
 										d.selectedName = choice.Name
 										d.region = choice.Region
+										a.Notify()
 									})
 								}
 							})
 						}
-						prof := ui.TextInput(c.Key("aws-profile-input"), &d.selectedName).Label(locales.CloudAwsProfileLabel()).Placeholder("default")
-						if prof.Submitted() {
-							apply()
-						}
-						reg := ui.TextInput(c.Key("aws-region-input"), &d.region).Label(locales.CloudAwsRegionLabel()).Placeholder("eu-central-1")
-						if reg.Submitted() {
-							apply()
-						}
+						ui.TextInput(nameSig).Placeholder("default").OnSubmit(apply).
+							Key("aws-profile-input").Label(locales.CloudAwsProfileLabel())
+						ui.TextInput(regionSig).Placeholder("eu-central-1").OnSubmit(apply).
+							Key("aws-region-input").Label(locales.CloudAwsRegionLabel())
 
 					case "gcloud":
 						if len(d.choices) > 0 {
-							ui.Text(c, locales.CloudGcloudConfigLabel()).FontSize(11.5).FontWeight(500).TextColor(t.TextMuted)
-							ui.Row(c).Gap(6).Wrap().Children(func() {
+							ui.Text(locales.CloudGcloudConfigLabel()).Style(s.FontSize(11.5), s.FontWeight(500), s.TextColor(s.Palette.TextMuted))
+							ui.Row().Style(s.Gap(6), s.Wrap(true)).Children(func() {
 								for _, ch := range d.choices {
 									choice := ch
-									active := d.selectedName == choice.Name
-									btn := ui.Button(c.Key("gcloud-choice:"+choice.Name), choice.Name).Height(28)
-									if active {
-										btn.Background(pal.AccentSoft).BorderColor(Accent).TextColor(pal.AccentInk)
-									}
-									btn.OnClick(func() {
+									ui.Button(choice.Name).Key("gcloud-choice:"+choice.Name).Style(
+										s.Height(28),
+										s.When(func() bool { a.readGeneral(); return d.selectedName == choice.Name },
+											s.Background(pal.AccentSoft), s.BorderColor(Accent), s.TextColor(pal.AccentInk)),
+									).OnClick(func() {
 										d.selectedName = choice.Name
 										d.project = choice.Project
+										a.Notify()
 									})
 								}
 							})
 						}
-						proj := ui.TextInput(c.Key("gcloud-project-input"), &d.project).Label(locales.CloudGcloudProjectLabel()).Placeholder("my-gcp-project")
-						if proj.Submitted() {
-							apply()
-						}
+						ui.TextInput(projectSig).Placeholder("my-gcp-project").OnSubmit(apply).
+							Key("gcloud-project-input").Label(locales.CloudGcloudProjectLabel())
 						if a.ListGcloudProjects != nil && found {
-							ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-								ui.Button(c.Key("gcloud-load-projects"), locales.CloudGcloudLoadProjects()).
-									Disabled(d.loadingProj).OnClick(func() {
-									d.loadingProj = true
-									d.projErr = ""
-									d.seq++
-									seq := d.seq
-									a.ListGcloudProjects(in.Path, func(list []string, err error) {
-										if d.seq != seq {
-											return
-										}
-										d.loadingProj = false
-										if err != nil {
-											d.projErr = err.Error()
-											return
-										}
-										d.remoteProjects = list
+							ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+								ui.Button(locales.CloudGcloudLoadProjects()).Key("gcloud-load-projects").
+									Disabled(func() bool { a.readGeneral(); return d.loadingProj }).
+									OnClick(func() {
+										d.loadingProj = true
+										d.projErr = ""
+										d.seq++
+										seq := d.seq
+										a.Notify()
+										a.ListGcloudProjects(in.Path, func(list []string, err error) {
+											if d.seq != seq {
+												return
+											}
+											d.loadingProj = false
+											if err != nil {
+												d.projErr = err.Error()
+												a.Notify()
+												return
+											}
+											d.remoteProjects = list
+											a.Notify()
+										})
 									})
+								ui.Show(func() bool { a.readGeneral(); return d.loadingProj }, func() {
+									ui.Text(locales.CliWhoChecking()).Style(s.FontSize(11.5), s.TextColor(pal.TextFaint))
 								})
-								if d.loadingProj {
-									ui.Text(c, locales.CliWhoChecking()).FontSize(11.5).TextColor(pal.TextFaint)
+							})
+							ui.Dynamic(func() {
+								a.readGeneral()
+								if d.projErr != "" {
+									ui.Text(d.projErr).Style(s.FontSize(11.5), s.TextColor(pal.WarningText))
+								}
+								if len(d.remoteProjects) > 0 {
+									ui.Row().Style(s.Gap(6), s.Wrap(true)).Children(func() {
+										for _, pid := range d.remoteProjects {
+											id := pid
+											ui.Button(id).Key("gcloud-proj:"+id).Style(
+												s.Height(26),
+												s.When(func() bool { a.readGeneral(); return d.project == id },
+													s.Background(pal.AccentSoft), s.BorderColor(Accent), s.TextColor(pal.AccentInk)),
+											).OnClick(func() {
+												d.project = id
+												a.Notify()
+											})
+										}
+									})
 								}
 							})
-							if d.projErr != "" {
-								ui.Text(c, d.projErr).FontSize(11.5).TextColor(pal.WarningText).Wrap()
-							}
-							if len(d.remoteProjects) > 0 {
-								ui.Row(c).Gap(6).Wrap().Children(func() {
-									for _, pid := range d.remoteProjects {
-										id := pid
-										active := d.project == id
-										btn := ui.Button(c.Key("gcloud-proj:"+id), id).Height(26)
-										if active {
-											btn.Background(pal.AccentSoft).BorderColor(Accent).TextColor(pal.AccentInk)
-										}
-										btn.OnClick(func() { d.project = id })
-									}
-								})
-							}
 						}
 
 					case "az":
-						ui.Text(c, locales.CloudAzSubLabel()).FontSize(11.5).FontWeight(500).TextColor(t.TextMuted)
+						ui.Text(locales.CloudAzSubLabel()).Style(s.FontSize(11.5), s.FontWeight(500), s.TextColor(s.Palette.TextMuted))
 						if len(d.choices) == 0 {
-							ui.Text(c, locales.CloudNoChoices()).FontSize(12).TextColor(pal.TextFaint).Wrap()
+							ui.Text(locales.CloudNoChoices()).Style(s.FontSize(12), s.TextColor(pal.TextFaint))
 						} else {
-							ui.Column(c).Radius(10).Clip().BorderWidth(1).BorderColor(pal.Line).Children(func() {
+							ui.Column().Style(s.Radius(10), s.Overflow(s.Clip), s.BorderWidth(1), s.BorderColor(pal.Line)).Children(func() {
 								for i, ch := range d.choices {
 									choice := ch
-									active := (d.selectedSubID != "" && d.selectedSubID == choice.ID) || (d.selectedSubID == "" && d.selectedSub == choice.Name)
-									label := cmp.Or(choice.Name, choice.ID)
-									row := ui.ButtonBase(c.Key("az-sub:"+strconv.Itoa(i))).Label(label).
-										Gap(8).Padding(8, 12).AlignItems(ui.Center).
-										BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
-									switch {
-									case active:
-										row.Background(pal.ActiveRow)
-									case row.Hovered():
-										row.Background(pal.RowHover)
+									isActive := func() bool {
+										a.readGeneral()
+										return (d.selectedSubID != "" && d.selectedSubID == choice.ID) || (d.selectedSubID == "" && d.selectedSub == choice.Name)
 									}
-									row.OnClick(func() {
+									label := cmp.Or(choice.Name, choice.ID)
+									ui.ButtonBase().Key("az-sub:"+strconv.Itoa(i)).Label(label).
+										Style(
+											s.Gap(8), s.Padding(8, 12), s.Align(s.Center),
+											s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0),
+											s.Hover(s.Background(pal.RowHover)),
+											s.When(isActive, s.Background(pal.ActiveRow)),
+											colorFade,
+										).OnClick(func() {
 										d.selectedSubID = choice.ID
 										d.selectedSub = choice.Name
+										a.Notify()
 									}).Children(func() {
-										ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-											clipped(c, label).FontSize(13).FontWeight(500)
+										ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+											clipped(label).Style(s.FontSize(13), s.FontWeight(500))
 											if choice.ID != "" {
-												clipped(c, detect.MaskID(choice.ID)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+												clipped(detect.MaskID(choice.ID)).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint))
 											}
 										})
-										if active {
-											ui.Icon(c, Icon("check")).Size(14, 14).TextColor(Accent)
-										}
+										ui.Show(isActive, func() {
+											ui.Icon(Icon("check")).Style(s.Width(14), s.Height(14), s.TextColor(Accent))
+										})
 									})
 								}
 							})
@@ -391,9 +434,10 @@ func (a *App) cloudSwitchView(c *ui.Context) {
 				})
 			})
 
-			dialogFooter(c, func() {
-				ui.Button(c, locales.Cancel()).Height(controlHeight).OnClick(func() { d.open = false })
-				ui.PrimaryButton(c, locales.CloudSwitchApply()).Height(controlHeight).Disabled(!canApply).OnClick(apply)
+			dialogFooter(func() {
+				ui.Button(locales.Cancel()).Style(s.Height(controlHeight)).OnClick(closeDlg)
+				ui.PrimaryButton(locales.CloudSwitchApply()).Style(s.Height(controlHeight)).
+					Disabled(func() bool { return !canApplyFn() }).OnClick(apply)
 			})
 		})
 	})
@@ -401,12 +445,20 @@ func (a *App) cloudSwitchView(c *ui.Context) {
 
 // cloudLoginView renders Frame 99: explains the native sign-in command and
 // launches it without ever touching passwords or storing tokens.
-func (a *App) cloudLoginView(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) cloudLoginView() {
 	d := &a.cloudLogin
-	dialogBase(c.Key("cloud-login"), &d.open, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, t, 640)
+	openSig := boundSignal(
+		func() bool { a.readGeneral(); return d.open },
+		func(v bool) { d.open = v; a.Notify() },
+	)
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		c := ui.Current()
+		styleDialogPanel(backdrop, panel, 640)
+
+		closeDlg := func() {
+			d.open = false
+			a.Notify()
+		}
 
 		provider := cloudProviderName(d.tool)
 		step1Cmd, step2Cmd, step3Title, step3Desc := cloudLoginSteps(d)
@@ -414,12 +466,14 @@ func (a *App) cloudLoginView(c *ui.Context) {
 
 		runSignIn := func() {
 			tool, bin, profile, hasSSO := d.tool, d.bin, d.profile, d.hasSSO
-			d.open = false
+			closeDlg()
 			if tool == "aws" && !hasSSO {
 				if a.OpenCloudLogin != nil && bin != "" {
 					a.OpenCloudLogin([]string{bin, "configure", "sso"}, func(err error) {
 						if err != nil {
 							a.planErr = err.Error()
+							a.NotifyOps()
+							a.Notify()
 						}
 					})
 				}
@@ -433,6 +487,8 @@ func (a *App) cloudLoginView(c *ui.Context) {
 			}, func(p ops.Plan, err error) {
 				if err != nil {
 					a.planErr = err.Error()
+					a.NotifyOps()
+					a.Notify()
 					return
 				}
 				a.Propose(p)
@@ -445,21 +501,21 @@ func (a *App) cloudLoginView(c *ui.Context) {
 			})
 		}
 
-		ui.Column(c).Children(func() {
+		ui.Column().Children(func() {
 			lead := locales.CloudLoginLead(d.tool, d.dir)
 			step1Desc := locales.CloudLoginStep1Desc(d.dir)
 			if awsNeedsSetup {
 				lead = locales.CloudLoginLeadTerminal(d.tool, d.dir)
 				step1Desc = locales.CloudLoginStep1DescTerminal(d.dir)
 			}
-			dialogHeader(c, locales.CloudLoginTitle(provider), lead, "cloud-login-x", func() { d.open = false })
+			dialogHeader(locales.CloudLoginTitle(provider), lead, "cloud-login-x", closeDlg)
 
-			ui.Column(c).Gap(14).Padding(16, dialogPadX).Children(func() {
+			ui.Column().Style(s.Gap(14), s.Padding(16, dialogPadX)).Children(func() {
 				// Numbered steps card (matching Frame 99)
-				ui.Column(c).Radius(10).Clip().Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-					cloudLoginStepRow(c, 1, step1Cmd, true, step1Desc, false)
-					cloudLoginStepRow(c, 2, step2Cmd, true, locales.CloudLoginStep2Desc(d.tool), true)
-					cloudLoginStepRow(c, 3, step3Title, false, step3Desc, true)
+				ui.Column().Style(s.Radius(10), s.Overflow(s.Clip), s.Background(pal.Subtle), s.BorderWidth(1), s.BorderColor(pal.Line)).Children(func() {
+					cloudLoginStepRow(1, step1Cmd, true, step1Desc, false)
+					cloudLoginStepRow(2, step2Cmd, true, locales.CloudLoginStep2Desc(d.tool), true)
+					cloudLoginStepRow(3, step3Title, false, step3Desc, true)
 				})
 
 				// Banner (blue info banner for browser login, warning for non-SSO AWS)
@@ -473,44 +529,44 @@ func (a *App) cloudLoginView(c *ui.Context) {
 					bannerIcon = "triangle-alert"
 					bannerText = locales.CloudLoginAwsNoSso(d.profile)
 				}
-				ui.Row(c).Gap(10).Padding(10, 12).Radius(8).Background(bannerBg).AlignItems(ui.Start).Children(func() {
-					ui.Icon(c, Icon(bannerIcon)).Size(16, 16).TextColor(bannerColor).Margin(1, 0, 0, 0).Shrink(0)
-					ui.Text(c, bannerText).FontSize(12).TextColor(bannerColor).Grow(1).MinWidth(0).Wrap()
+				ui.Row().Style(s.Gap(10), s.Padding(10, 12), s.Radius(8), s.Background(bannerBg), s.Align(s.Start)).Children(func() {
+					ui.Icon(Icon(bannerIcon)).Style(s.Width(16), s.Height(16), s.TextColor(bannerColor), s.Margin(1, 0, 0, 0), s.NoShrink(true))
+					ui.Text(bannerText).Style(s.FontSize(12), s.TextColor(bannerColor), s.Grow(1), s.MinWidth(0))
 				})
 			})
 
 			// Footer: mono tool/version/source on left, Cancel + primary button on right
-			ui.Row(c).Gap(actionButtonGap).Padding(12, dialogPadX).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+			ui.Row().Style(s.Gap(actionButtonGap), s.Padding(12, dialogPadX), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
 				meta := d.tool + " " + d.version
 				if d.source != "" {
 					meta += " · " + d.source
 				}
-				clipped(c, meta).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
-				ui.Button(c.Key("cloud-login-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() { d.open = false })
+				clipped(meta).Style(s.Font(FontMono), s.FontSize(11.5), s.TextColor(pal.TextFaint), s.Grow(1), s.MinWidth(0))
+				ui.Button(locales.Cancel()).Key("cloud-login-cancel").Style(s.Height(controlHeight)).OnClick(closeDlg)
 
 				if awsNeedsSetup {
 					if a.OpenCloudLogin != nil {
-						ui.PrimaryButton(c.Key("cloud-login-terminal"), "").Height(controlHeight).
+						ui.PrimaryButton("").Key("cloud-login-terminal").Style(s.Height(controlHeight)).
 							Label(locales.CloudLoginOpenTerminal()).OnClick(runSignIn).Children(func() {
-							ui.Icon(c, Icon("terminal")).Size(14, 14)
-							ui.Text(c, locales.CloudLoginOpenTerminal()).FontWeight(500).SingleLine()
+							ui.Icon(Icon("terminal")).Style(s.Width(14), s.Height(14))
+							ui.Text(locales.CloudLoginOpenTerminal()).Style(s.FontWeight(500), s.SingleLine(true))
 						})
 					} else {
-						ui.PrimaryButton(c.Key("cloud-login-copy"), "").Height(controlHeight).
+						ui.PrimaryButton("").Key("cloud-login-copy").Style(s.Height(controlHeight)).
 							Label(locales.CloudLoginCopyCommand()).OnClick(func() {
 							c.WriteClipboard(step1Cmd)
 							c.Toast(locales.PrepareCopied())
-							d.open = false
+							closeDlg()
 						}).Children(func() {
-							ui.Icon(c, Icon("copy")).Size(14, 14)
-							ui.Text(c, locales.CloudLoginCopyCommand()).FontWeight(500).SingleLine()
+							ui.Icon(Icon("copy")).Style(s.Width(14), s.Height(14))
+							ui.Text(locales.CloudLoginCopyCommand()).Style(s.FontWeight(500), s.SingleLine(true))
 						})
 					}
 				} else if a.BuildPlan != nil {
-					ui.PrimaryButton(c.Key("cloud-login-go"), "").Height(controlHeight).
+					ui.PrimaryButton("").Key("cloud-login-go").Style(s.Height(controlHeight)).
 						Label(locales.CloudLoginOpenBrowser()).OnClick(runSignIn).Children(func() {
-						ui.Icon(c, Icon("external-link")).Size(14, 14)
-						ui.Text(c, locales.CloudLoginOpenBrowser()).FontWeight(500).SingleLine()
+						ui.Icon(Icon("external-link")).Style(s.Width(14), s.Height(14))
+						ui.Text(locales.CloudLoginOpenBrowser()).Style(s.FontWeight(500), s.SingleLine(true))
 					})
 				}
 			})
@@ -518,24 +574,21 @@ func (a *App) cloudLoginView(c *ui.Context) {
 	})
 }
 
-func cloudLoginStepRow(c *ui.Context, num int, title string, mono bool, desc string, topBorder bool) {
-	t := c.Theme()
-	pal := Colors(t)
-	row := ui.Row(c).Gap(12).Padding(12, 16).AlignItems(ui.Start)
+func cloudLoginStepRow(num int, title string, mono bool, desc string, topBorder bool) {
+	row := ui.Row().Style(s.Gap(12), s.Padding(12, 16), s.Align(s.Start))
 	if topBorder {
-		row.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+		row.Style(s.BorderWidth(1, 0, 0, 0), s.BorderColor(pal.Line))
 	}
 	row.Children(func() {
-		ui.Box(c).Size(22, 22).Radius(11).Background(pal.Muted).Center().Shrink(0).Margin(1, 0, 0, 0).Children(func() {
-			ui.Text(c, strconv.Itoa(num)).FontSize(11).FontWeight(600).TextColor(t.TextMuted)
+		ui.Box().Style(s.Width(22), s.Height(22), s.Radius(11), s.Background(pal.Muted), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true), s.Margin(1, 0, 0, 0)).Children(func() {
+			ui.Text(strconv.Itoa(num)).Style(s.FontSize(11), s.FontWeight(600), s.TextColor(s.Palette.TextMuted))
 		})
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			txt := ui.Text(c, title).FontSize(13).FontWeight(500)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			txt := ui.Text(title).Style(s.FontSize(13), s.FontWeight(500))
 			if mono {
-				txt.Font(FontMono)
+				txt.Style(s.Font(FontMono))
 			}
-			txt.Wrap()
-			ui.Text(c, desc).FontSize(12).TextColor(pal.TextFaint).Wrap()
+			ui.Text(desc).Style(s.FontSize(12), s.TextColor(pal.TextFaint))
 		})
 	})
 }

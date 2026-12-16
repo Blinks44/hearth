@@ -102,6 +102,7 @@ func Git(ctx context.Context, r run.Runner, term, gui sysenv.Env) (inventory.Too
 		}
 	}
 	g.GitHub = gitHub(ctx, r, term, gui, home)
+	g.GitLab = gitLab(ctx, r, term, gui, home)
 	var keyHosts map[string][]string
 	if g.SSHConfigFile != "" && !g.SSHConfigMissing {
 		g.Hosts, keyHosts = parseSSHConfig(g.SSHConfigFile, home)
@@ -256,6 +257,47 @@ func gitHub(ctx context.Context, r run.Runner, term, gui sysenv.Env, home string
 		slices.SortFunc(gh.Hosts, func(a, b inventory.GitHubHost) int { return strings.Compare(a.Host, b.Host) })
 	}
 	return gh
+}
+
+// gitLab finds glab in the terminal and the hosts in its config.yml, with
+// their accounts; the tokens there are never kept.
+func gitLab(ctx context.Context, r run.Runner, term, gui sysenv.Env, home string) *inventory.GitLabCLI {
+	f := newFinder("glab", term)
+	f.lookPath(glabExe, term, gui)
+	active := inventory.TerminalCopy(f.ins)
+	if active < 0 {
+		return nil
+	}
+	gl := &inventory.GitLabCLI{Path: f.ins[active].Path}
+	// glab version 1.53.0 (2025-01-15)
+	gl.Version = gitVersion.FindString(versionOf(ctx, r, term, gl.Path))
+	var cfg struct {
+		Hosts map[string]struct {
+			User               string `yaml:"user"`
+			Token              string `yaml:"token"`
+			OAuth2RefreshToken string `yaml:"oauth2_refresh_token"`
+		} `yaml:"hosts"`
+	}
+	for _, dir := range glabConfigDirs(term, home) {
+		data, err := os.ReadFile(filepath.Join(dir, "config.yml"))
+		if err != nil || yaml.Unmarshal(data, &cfg) != nil {
+			continue
+		}
+		for host, h := range cfg.Hosts {
+			host = strings.TrimSpace(host)
+			if host == "" {
+				continue
+			}
+			// Skip unauthenticated placeholder entries (glab writes default gitlab.com with empty user/token).
+			if strings.TrimSpace(h.User) == "" && strings.TrimSpace(h.Token) == "" && strings.TrimSpace(h.OAuth2RefreshToken) == "" {
+				continue
+			}
+			gl.Hosts = append(gl.Hosts, inventory.GitLabHost{Host: host, User: strings.TrimSpace(h.User)})
+		}
+		slices.SortFunc(gl.Hosts, func(a, b inventory.GitLabHost) int { return strings.Compare(a.Host, b.Host) })
+		break
+	}
+	return gl
 }
 
 // sshKeys are the key pairs in ~/.ssh by their .pub files, the hosts

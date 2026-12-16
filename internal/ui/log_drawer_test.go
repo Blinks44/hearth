@@ -1,12 +1,12 @@
 package ui
 
 import (
-	"fmt"
 	"math"
 	"strings"
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/containerlog"
@@ -30,7 +30,7 @@ func TestUnifiedLogDrawerProjectsAndScriptButtons(t *testing.T) {
 	a := NewApp()
 	a.Home = home
 	a.Snapshot = &inventory.Snapshot{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Tools: []inventory.ToolState{{
 			Tool: "docker",
 			Installations: []inventory.Installation{
@@ -86,8 +86,8 @@ func TestUnifiedLogDrawerProjectsAndScriptButtons(t *testing.T) {
 	// Start the first script ("dev") while keeping "migrate" idle.
 	a.startScript(dir, a.Projects[0].Scripts[0])
 	emitScriptLines([]containerlog.LogLine{
-		{At: time.Now(), Text: "server ready on :5173", Level: containerlog.LevelInfo},
-		{At: time.Now(), Text: "failed connecting to redis", Level: containerlog.LevelError},
+		{At: time.Unix(1_000_000, 0), Text: "server ready on :5173", Level: containerlog.LevelInfo},
+		{At: time.Unix(1_000_000, 0), Text: "failed connecting to redis", Level: containerlog.LevelError},
 	})
 	tt.Frame()
 
@@ -141,10 +141,10 @@ func TestUnifiedLogDrawerProjectsAndScriptButtons(t *testing.T) {
 	}
 
 	// Narrow window (1000x680) renders cleanly with drawer open.
-	tt.SetSize(1000, 680)
+	tt.Resize(1000, 680)
 	tt.Frame()
 	hasTexts(t, tt, "planeta", "server ready on :5173")
-	tt.SetSize(1280, 820)
+	tt.Resize(1280, 820)
 	tt.Frame()
 
 	// Opening Compose logs switches the drawer to Compose logs and clears scriptLogsKey.
@@ -156,7 +156,7 @@ func TestUnifiedLogDrawerProjectsAndScriptButtons(t *testing.T) {
 	if emitComposeLines == nil {
 		t.Fatal("StreamDockerLogs not invoked for project Compose drawer")
 	}
-	emitComposeLines([]containerlog.LogLine{{At: time.Now(), Text: "GET /health 200", Pod: "nginx"}})
+	emitComposeLines([]containerlog.LogLine{{At: time.Unix(1_000_000, 0), Text: "GET /health 200", Pod: "nginx"}})
 	tt.Frame()
 	hasTexts(t, tt, "[nginx] GET /health 200", locales.ProjectScriptsTitle())
 
@@ -169,6 +169,7 @@ func TestUnifiedLogDrawerProjectsAndScriptButtons(t *testing.T) {
 
 	// Closing terminal and pressing Escape closes Compose logs cleanly.
 	a.projectTerm.closeAll()
+	a.NotifyDrawers()
 	tt.Frame()
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
@@ -221,7 +222,7 @@ func TestUnifiedLogDrawerDockerEngine(t *testing.T) {
 	if emitLines == nil {
 		t.Fatal("StreamDockerLogs not invoked")
 	}
-	emitLines([]containerlog.LogLine{{At: time.Now(), Text: "nginx worker started", Level: containerlog.LevelInfo}})
+	emitLines([]containerlog.LogLine{{At: time.Unix(1_000_000, 0), Text: "nginx worker started", Level: containerlog.LevelInfo}})
 	tt.Frame()
 
 	// Both the container list above and the bottom log drawer are visible simultaneously.
@@ -241,6 +242,7 @@ func TestUnifiedLogDrawerDockerEngine(t *testing.T) {
 
 	// Escape closes Docker log drawer cleanly.
 	a.engine.term.closeAll()
+	a.NotifyDrawers()
 	tt.Frame()
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
@@ -251,26 +253,26 @@ func TestUnifiedLogDrawerDockerEngine(t *testing.T) {
 
 func TestContainScrollPreventsParentLeak(t *testing.T) {
 	a := NewApp()
-	var outerState ui.ScrollState
+	outerState := ui.NewScrollState()
 
-	view := func(c *ui.Context) {
-		ui.Scroll(c.Key("outer")).TrackScroll(&outerState).Size(400, 300).Children(func() {
-			ui.Column(c).Gap(12).Children(func() {
+	view := func() {
+		ui.ScrollView().Key("outer").TrackScroll(outerState).Style(s.Width(400), s.Height(300)).Children(func() {
+			ui.Column().Style(s.Gap(12)).Children(func() {
 				// Overflowing nested scroll (height 100, content > 400).
-				a.containScroll("overflow-inner", ui.Scroll(c.Key("overflow-inner")).Height(100)).Children(func() {
-					ui.Column(c).Children(func() {
+				a.containScroll("overflow-inner", ui.ScrollView().Key("overflow-inner").Style(s.Height(100))).Children(func() {
+					ui.Column().Children(func() {
 						for i := range 25 {
-							ui.Text(c, fmt.Sprintf("inner-line-%d", i)).Height(20)
+							ui.Textf("inner-line-%d", i).Style(s.Height(20))
 						}
 					})
 				})
 				// Non-overflowing nested scroll (MaxHeight 100, content 20).
-				a.containScroll("short-inner", ui.Scroll(c.Key("short-inner")).MaxHeight(100)).Children(func() {
-					ui.Text(c, "short-line").Height(20)
+				a.containScroll("short-inner", ui.ScrollView().Key("short-inner").Style(s.MaxHeight(100))).Children(func() {
+					ui.Text("short-line").Style(s.Height(20))
 				})
 				// Extra content so the outer scroll overflows significantly.
 				for i := range 30 {
-					ui.Text(c, fmt.Sprintf("outer-line-%d", i)).Height(20)
+					ui.Textf("outer-line-%d", i).Style(s.Height(20))
 				}
 			})
 		})
@@ -281,21 +283,82 @@ func TestContainScrollPreventsParentLeak(t *testing.T) {
 
 	// Scroll down past the bottom of the overflowing inner box: inner reaches MaxY, outer must NOT jump.
 	for range 20 {
-		tt.Scroll(50, 50, 0, 120)
+		tt.Scroll(ui.Point{X: 50, Y: 50}, 0, 120)
 		tt.Frame()
 	}
 	inner := a.nestedScrolls["overflow-inner"]
-	if inner == nil || inner.MaxY <= 0 || inner.Y < inner.MaxY-1 {
+	if inner == nil || inner.MaxY() <= 0 || inner.Y() < inner.MaxY()-1 {
 		t.Fatalf("expected overflowing inner scroll to reach bottom, got %+v", inner)
 	}
-	if outerState.Y != 0 {
-		t.Fatalf("overscrolling inner box leaked to outer page scroll: outer.Y=%.1f", outerState.Y)
+	if outerState.Y() != 0 {
+		t.Fatalf("overscrolling inner box leaked to outer page scroll: outer.Y=%.1f", outerState.Y())
 	}
 
 	// Scrolling over the non-overflowing inner box (MaxY == 0) must still scroll the outer page.
-	tt.Scroll(50, 120, 0, 80)
+	tt.Scroll(ui.Point{X: 50, Y: 120}, 0, 80)
 	tt.Frame()
-	if outerState.Y <= 0 {
-		t.Fatalf("expected scroll over non-overflowing inner box to pass through to outer scroll, got outer.Y=%.1f", outerState.Y)
+	if outerState.Y() <= 0 {
+		t.Fatalf("expected scroll over non-overflowing inner box to pass through to outer scroll, got outer.Y=%.1f", outerState.Y())
+	}
+}
+
+func TestDockerLogDrawerDragResize(t *testing.T) {
+	a := NewApp()
+	a.Snapshot = colimaSnapshot()
+	a.WatchDocker = (&engineWatches{}).watch
+	ct := docker.Container{ID: "ct-resize-1", Name: "shop-db-1", Image: "mariadb:10"}
+	ct.State.Status = "running"
+	a.WatchDockerContainers = func(_ docker.Target, got func([]docker.Container, error, error)) func() {
+		got([]docker.Container{ct}, nil, nil)
+		return func() {}
+	}
+	a.StreamDockerLogs = func(_ docker.Logs, got func([]containerlog.LogLine), _ func(error)) func() {
+		got([]containerlog.LogLine{{Text: "ready for connections"}})
+		return func() {}
+	}
+
+	a.engine.view = dockerContainers
+	a.router.Push(dockerEnginePath("colima"))
+	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
+	tt.Advance(time.Second)
+
+	a.OpenDockerContainerLogs(ct.ID, ct.Name)
+	tt.Advance(time.Second)
+
+	grip, ok := tt.Find(locales.LogDrawerResize())
+	if !ok {
+		t.Fatalf("resize grip %q not found", locales.LogDrawerResize())
+	}
+	startH := a.engine.logDrawer.height
+	midX := grip.X + grip.W/2
+	midY := grip.Y + grip.H/2
+
+	// Drag upward by 80px -> drawer must grow by ~80px.
+	tt.PressButton(ui.Point{X: midX, Y: midY}, 0, 1)
+	tt.MoveTo(ui.Point{X: midX, Y: midY - 40})
+	tt.MoveTo(ui.Point{X: midX, Y: midY - 80})
+	tt.ReleaseButton(ui.Point{X: midX, Y: midY - 80}, 0)
+	tt.Frame()
+
+	grownH := a.engine.logDrawer.height
+	if grownH < startH+70 || grownH > startH+90 {
+		t.Fatalf("expected drawer height to grow from %.1f by ~80px, got %.1f", startH, grownH)
+	}
+
+	// Drag downward by 60px -> drawer must shrink by ~60px.
+	grip2, ok := tt.Find(locales.LogDrawerResize())
+	if !ok {
+		t.Fatalf("resize grip not found after grow")
+	}
+	midY2 := grip2.Y + grip2.H/2
+	tt.PressButton(ui.Point{X: midX, Y: midY2}, 0, 1)
+	tt.MoveTo(ui.Point{X: midX, Y: midY2 + 60})
+	tt.ReleaseButton(ui.Point{X: midX, Y: midY2 + 60}, 0)
+	tt.Frame()
+
+	shrunkH := a.engine.logDrawer.height
+	if shrunkH > grownH-50 || shrunkH < grownH-70 {
+		t.Fatalf("expected drawer height to shrink from %.1f by ~60px, got %.1f", grownH, shrunkH)
 	}
 }

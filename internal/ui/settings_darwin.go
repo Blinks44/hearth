@@ -3,8 +3,6 @@
 package ui
 
 import (
-	"github.com/egoist/mygo/ui"
-
 	"github.com/Blinks44/hearth/locales"
 )
 
@@ -21,20 +19,36 @@ func quotasStatInTray() string          { return locales.QuotasStatInMenuBar() }
 func quotasToggleTrayTooltip() string   { return locales.QuotasToggleMenuBarTooltip() }
 func quotasTraySettingsLabel() string   { return locales.QuotasTraySettingsMac() }
 
-func (a *App) settingsDockRow(c *ui.Context, b *settingsCardBuilder) {
-	hint := locales.SettingsDockHint()
-	if !a.TrayEnabled {
-		hint = locales.SettingsDockRequiresTray()
+func (a *App) settingsDockRow(b *settingsCardBuilder) {
+	showDockSig := boundSignal(func() bool {
+		a.readGeneral()
+		return a.ShowInDock
+	}, func(v bool) {
+		a.ShowInDock = v
+		a.savePreferences()
+	})
+	hint := func() string {
+		a.readGeneral()
+		if !a.TrayEnabled {
+			return locales.SettingsDockRequiresTray()
+		}
+		return locales.SettingsDockHint()
 	}
-	b.row(c, "settings-dock-row", locales.SettingsDockLabel(), hint, func() {
-		toggle(c, "settings-dock", &a.ShowInDock).Label(locales.SettingsDockLabel()).
-			Disabled(!a.TrayEnabled).OnChange(a.savePreferences)
+	b.rowDynamicHint("settings-dock-row", locales.SettingsDockLabel(), hint, func() {
+		toggle("settings-dock", showDockSig).Label(locales.SettingsDockLabel()).
+			Disabled(func() bool { a.readGeneral(); return !a.TrayEnabled })
 	})
 }
 
-func (a *App) settingsCleanupProtectedRow(c *ui.Context, b *settingsCardBuilder) {
-	b.rowWithIcon(c, "settings-cleanup-protected-row", "folder-open", locales.SettingsCleanupProtected(), locales.SettingsCleanupProtectedHint(), func() {
-		toggle(c, "settings-cleanup-protected", &a.IncludeProtectedFolders).Label(locales.SettingsCleanupProtected()).
-			OnChange(a.savePreferences)
+func (a *App) settingsCleanupProtectedRow(b *settingsCardBuilder) {
+	protectedSig := boundSignal(func() bool {
+		a.readGeneral()
+		return a.IncludeProtectedFolders
+	}, func(v bool) {
+		a.IncludeProtectedFolders = v
+		a.savePreferences()
+	})
+	b.rowWithIcon("settings-cleanup-protected-row", "folder-open", locales.SettingsCleanupProtected(), locales.SettingsCleanupProtectedHint(), func() {
+		toggle("settings-cleanup-protected", protectedSig).Label(locales.SettingsCleanupProtected())
 	})
 }

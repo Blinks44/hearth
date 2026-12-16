@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/containerlog"
@@ -87,7 +88,7 @@ func TestBuildLogSegmentsHighlightsAndLinks(t *testing.T) {
 			linkURL = seg.link
 		}
 		for _, sp := range seg.spans {
-			if sp.Background == logSearchActiveBg {
+			if s.Resolve(sp.Style).Background() == logSearchActiveBg {
 				matchedTexts = append(matchedTexts, sp.Text)
 			}
 		}
@@ -104,7 +105,7 @@ func TestBuildLogSegmentsHighlightsAndLinks(t *testing.T) {
 	foundInactive := false
 	for _, seg := range segsInactive {
 		for _, sp := range seg.spans {
-			if sp.Background == logSearchMatchBg && sp.Text == "timeout" {
+			if s.Resolve(sp.Style).Background() == logSearchMatchBg && sp.Text == "timeout" {
 				foundInactive = true
 			}
 		}
@@ -170,7 +171,7 @@ func TestLogDrawerLinksClearJumpAndHoverCopy(t *testing.T) {
 	if !ok {
 		t.Fatal("expected last log line visible")
 	}
-	tt.Move(rowRect.X+10, rowRect.Y+rowRect.H/2)
+	tt.MoveTo(ui.Point{X: rowRect.X + 10, Y: rowRect.Y + rowRect.H/2})
 	tt.Frame()
 	if err := tt.Click(locales.KubeLogsCopyLine()); err != nil {
 		t.Fatalf("click hover copy line button: %v", err)
@@ -186,7 +187,7 @@ func TestLogDrawerLinksClearJumpAndHoverCopy(t *testing.T) {
 		t.Fatal("expected Clear button in log header")
 	}
 	for range 8 {
-		tt.Scroll(rowRect.X+40, rowRect.Y-40, 0, -240)
+		tt.Scroll(ui.Point{X: rowRect.X + 40, Y: rowRect.Y - 40}, 0, -240)
 		tt.Frame()
 	}
 	if a.cluster.logs.list.AtEnd() {
@@ -226,8 +227,8 @@ func TestLogDrawerLinksClearJumpAndHoverCopy(t *testing.T) {
 }
 
 func TestTermLineSpansExRichStylesAndOverlays(t *testing.T) {
-	fg := ui.Hex("#F3EFEA")
-	bg := ui.Hex("#1C1A18")
+	fg := s.Hex("#F3EFEA")
+	bg := s.Hex("#1C1A18")
 	line := termbuf.Line{
 		Spans: []termbuf.Span{
 			{
@@ -265,26 +266,27 @@ func TestTermLineSpansExRichStylesAndOverlays(t *testing.T) {
 
 	var sawReverse, sawHoverLink, sawActiveHit, sawSelection, sawCursor bool
 	for _, sp := range spans {
+		r := s.Resolve(sp.Style)
 		switch sp.Text {
 		case "rev ":
-			if sp.Italic && sp.Underline && sp.Strikethrough && sp.Background == ui.Hex("#4ADE80") {
+			if r.Italic() && r.Underline() && r.Strikethrough() && r.Background() == s.Hex("#4ADE80") {
 				sawReverse = true
 			}
 		case "docs":
-			if sp.Underline && !sp.DottedUnderline && sp.Color == logLinkColor {
+			if r.Underline() && r.TextColor() == logLinkColor {
 				sawHoverLink = true
 			}
 		case "h":
 			// Cursor sits on column 9 ('h' of "hit") and overrides search highlight.
-			if sp.Background == Accent && sp.Color == bg {
+			if r.Background() == Accent && r.TextColor() == bg {
 				sawCursor = true
 			}
 		case "it":
-			if sp.Background == termSearchActiveBg {
+			if r.Background() == termSearchActiveBg {
 				sawActiveHit = true
 			}
 		case "sel":
-			if sp.Background == termSelectionBg {
+			if r.Background() == termSelectionBg {
 				sawSelection = true
 			}
 		}
@@ -335,24 +337,26 @@ func TestTerminalLinksSelectionSearchAndJumpBottom(t *testing.T) {
 
 	// Plain click on URL does NOT open it.
 	urlX, urlY := cellPoint(0, 10)
-	tt.ClickAt(urlX, urlY)
+	tt.ClickAt(ui.Point{X: urlX, Y: urlY})
 	tt.Frame()
 	if len(tt.OpenedURLs()) != 0 {
 		t.Fatalf("plain click should not open terminal URL, got %v", tt.OpenedURLs())
 	}
 
 	// Hover over link + hold Cmd shows pointer cursor, and Cmd+Click opens plain URL and OSC 8 link.
-	tt.Move(urlX+2, urlY)
+	tt.MoveTo(ui.Point{X: urlX + 2, Y: urlY})
 	tt.HoldModifiers(ui.Cmd)
 	tt.Frame()
-	if tt.Cursor() != ui.CursorPointer {
+	if tt.Cursor() != s.CursorPointer {
 		t.Fatalf("expected pointer cursor on Cmd+hover over link, got %v", tt.Cursor())
 	}
-	tt.ClickAtWith(ui.Cmd, urlX, urlY)
+	tt.Press(ui.Point{X: urlX, Y: urlY}, ui.Cmd)
+	tt.Release(ui.Point{X: urlX, Y: urlY})
 	tt.Frame()
 
 	oscX, oscY := cellPoint(1, 5)
-	tt.ClickAtWith(ui.Cmd, oscX, oscY)
+	tt.Press(ui.Point{X: oscX, Y: oscY}, ui.Cmd)
+	tt.Release(ui.Point{X: oscX, Y: oscY})
 	tt.Frame()
 	tt.HoldModifiers(0)
 	urls := tt.OpenedURLs()
@@ -363,9 +367,9 @@ func TestTerminalLinksSelectionSearchAndJumpBottom(t *testing.T) {
 	// Mouse drag selection copies ONLY the selected substring via Copy button.
 	startX, startY := cellPoint(2, 6) // "beta" in "alpha beta gamma"
 	endX, endY := cellPoint(2, 10)
-	tt.Press(startX, startY)
-	tt.Move(endX, endY)
-	tt.Release(endX, endY)
+	tt.Press(ui.Point{X: startX, Y: startY}, 0)
+	tt.MoveTo(ui.Point{X: endX, Y: endY})
+	tt.Release(ui.Point{X: endX, Y: endY})
 	tt.Frame()
 	if !a.cluster.term.tabs[0].hasSelection() {
 		t.Fatal("expected active selection after drag")
@@ -379,7 +383,7 @@ func TestTerminalLinksSelectionSearchAndJumpBottom(t *testing.T) {
 	}
 
 	// Clear selection by clicking once, then Copy falls back to full terminal output.
-	tt.ClickAt(startX, startY)
+	tt.ClickAt(ui.Point{X: startX, Y: startY})
 	tt.Frame()
 	if err := tt.Click(locales.KubeTermCopyOutput()); err != nil {
 		t.Fatalf("click copy full output: %v", err)
@@ -405,14 +409,15 @@ func TestTerminalLinksSelectionSearchAndJumpBottom(t *testing.T) {
 	hasTexts(t, tt, locales.KubeLogsMatches(2, 2))
 
 	// Narrow window (1000x680) smoke check with terminal search bar open.
-	tt.SetSize(1000, 680)
+	tt.Resize(1000, 680)
 	tt.Frame()
 	hasTexts(t, tt, locales.KubeLogsMatches(2, 2))
-	tt.SetSize(1280, 820)
+	tt.Resize(1280, 820)
 	tt.Frame()
 
 	// Escape closes terminal search bar and returns focus to viewport.
 	a.cluster.term.tabs[0].wantSearchFocus = true
+	a.NotifyDrawers()
 	tt.Frame()
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
@@ -437,7 +442,7 @@ func TestTerminalLinksSelectionSearchAndJumpBottom(t *testing.T) {
 	tt.Frame()
 	tt.Frame()
 	for range 6 {
-		tt.Scroll(vp.X+60, vp.Y+60, 0, -240)
+		tt.Scroll(ui.Point{X: vp.X + 60, Y: vp.Y + 60}, 0, -240)
 		tt.Frame()
 	}
 	if a.cluster.term.tabs[0].followEnd {

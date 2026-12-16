@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/cleanup"
@@ -240,74 +241,113 @@ func (a *App) editorOldJetBrainsPaths(e inventory.Editor, all []inventory.Editor
 	return out
 }
 
-func (a *App) editorsView(c *ui.Context, p page) {
-	ui.Column(c).Fill().Children(func() {
-		eds := a.editorsState().Editors
-		extensions := 0
-		var size int64
-		counted := true
-		for _, e := range eds {
-			extensions += len(e.Installed)
-			for _, r := range a.editorRows(e, eds) {
-				if r.command {
-					continue
+func (a *App) editorsView(p page) {
+	tabSig := boundSignal(
+		func() int { a.readGeneral(); return a.editorsTab },
+		func(v int) { a.editorsTab = v; a.Notify() },
+	)
+	filterSig := boundSignal(
+		func() string { a.readGeneral(); return a.editorsFilter },
+		func(v string) { a.editorsFilter = v; a.Notify() },
+	)
+	isNarrow := narrowReader()
+
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		ui.DynamicOn(func() string {
+			a.readSnap()
+			a.readGeneral()
+			eds := a.editorsState().Editors
+			var size int64
+			counted := true
+			for _, e := range eds {
+				for _, r := range a.editorRows(e, eds) {
+					if r.command {
+						continue
+					}
+					sz, ok := a.editorSize(r)
+					size += sz
+					counted = counted && ok
 				}
-				s, ok := a.editorSize(r)
-				size += s
-				counted = counted && ok
 			}
-		}
-		sub := p.subtitle()
-		if counted && size > 0 {
-			sub += " · " + formatBytes(size)
-		}
-		a.headerWith(c, p.title(), sub, headerExtras{
-			help: func() {
-				helpSection(c, locales.EditorsUntouched(), "", true, func() {
-					helpRow(c, locales.EditorsSettings(), locales.EditorsSettingsCaption(), true)
-					helpRow(c, locales.EditorsOwnExtensions(), locales.EditorsOwnExtensionsCaption(), false)
-					helpRow(c, locales.EditorsAccounts(), locales.EditorsAccountsCaption(), false)
-				})
-			},
-		})
-		ui.Column(c).Shrink(0).Padding(20, 28, 10, 28).Children(func() {
-			toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
-			if narrow(c) {
-				toolbar.Wrap()
+			sub := p.subtitle()
+			if counted && size > 0 {
+				sub += " · " + formatBytes(size)
 			}
-			toolbar.Children(func() {
-				segments(c, "editors-tabs", &a.editorsTab, []segment{
-					{locales.TabAll(), strconv.Itoa(len(eds))},
-					{locales.EditorsExtensionsCard(), strconv.Itoa(extensions)},
-					{locales.EditorsCommands(), strconv.Itoa(len(eds))},
-				})
-				ui.Box(c).Grow(1).Height(1)
-				ui.SearchField(c.Key("editors-filter"), &a.editorsFilter).Bind(&a.filterField).Placeholder(locales.EditorsFilterPlaceholder()).Height(controlHeight).Width(264)
+			return sub
+		}, func(sub string) {
+			a.headerWith(p.title(), sub, headerExtras{
+				help: func() {
+					helpSection(locales.EditorsUntouched(), "", true, func() {
+						helpRow(locales.EditorsSettings(), locales.EditorsSettingsCaption(), true)
+						helpRow(locales.EditorsOwnExtensions(), locales.EditorsOwnExtensionsCaption(), false)
+						helpRow(locales.EditorsAccounts(), locales.EditorsAccountsCaption(), false)
+					})
+				},
 			})
 		})
-		a.canvasScroll(c, "editors-scroll", func() {
-			ui.Column(c).Gap(18).Padding(4, 28, 24, 28).Children(func() {
-				mainContent := func() {
-					switch {
-					case a.Snapshot == nil:
-						if a.Scanning {
-							toolNote(c, locales.Checking())
-						} else {
-							toolNote(c, locales.NotChecked())
+		ui.Column().Style(style.NoShrink(true), style.Padding(20, 28, 10, 28)).Children(func() {
+			ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Wrap(isNarrow)).Children(func() {
+				toolSegments("editors-tabs", tabSig, []toolSegment{
+					{
+						label: locales.TabAll(),
+						count: func() string {
+							a.readSnap()
+							return strconv.Itoa(len(a.editorsState().Editors))
+						},
+					},
+					{
+						label: locales.EditorsExtensionsCard(),
+						count: func() string {
+							a.readSnap()
+							n := 0
+							for _, e := range a.editorsState().Editors {
+								n += len(e.Installed)
+							}
+							return strconv.Itoa(n)
+						},
+					},
+					{
+						label: locales.EditorsCommands(),
+						count: func() string {
+							a.readSnap()
+							return strconv.Itoa(len(a.editorsState().Editors))
+						},
+					},
+				})
+				ui.Box().Style(style.Grow(1), style.Height(1))
+				ui.SearchField(filterSig).Placeholder(locales.EditorsFilterPlaceholder()).
+					Key("editors-filter").Ref(&a.filterField).Style(style.Height(controlHeight), style.Width(264))
+			})
+		})
+		a.canvasScroll("editors-scroll", func() {
+			ui.Column().Style(style.Gap(18), style.Padding(4, 28, 24, 28)).Children(func() {
+				ui.Dynamic(func() {
+					a.readSnap()
+					a.readGeneral()
+					a.readOps()
+					eds := a.editorsState().Editors
+					mainContent := func() {
+						switch {
+						case a.Snapshot == nil:
+							if a.Scanning {
+								toolNote(locales.Checking())
+							} else {
+								toolNote(locales.NotChecked())
+							}
+						case len(eds) == 0:
+							toolNote(locales.EditorsNone())
+						default:
+							a.editorsTable(eds)
 						}
-					case len(eds) == 0:
-						toolNote(c, locales.EditorsNone())
-					default:
-						a.editorsTable(c, eds)
 					}
-				}
-				if a.editorsHasHints(c, eds) {
-					columns(c, 12, mainContent, func() {
-						a.editorsHints(c, eds)
-					})
-				} else {
-					ui.Column(c).Gap(12).Children(mainContent)
-				}
+					if a.editorsHasHints(eds) {
+						columns(12, mainContent, func() {
+							a.editorsHints(eds)
+						})
+					} else {
+						ui.Column().Style(style.Gap(12)).Children(mainContent)
+					}
+				})
 			})
 		})
 	})
@@ -315,10 +355,10 @@ func (a *App) editorsView(c *ui.Context, p page) {
 
 // editorsTable is an editor's group each, its rows of the chosen tab,
 // filtered by the editor's name, command, or installed extension IDs.
-func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
-	pal := Colors(c.Theme())
+func (a *App) editorsTable(eds []inventory.Editor) {
+	c := ui.Current()
 	filter := strings.ToLower(strings.TrimSpace(a.editorsFilter))
-	cands := a.candidates(c)
+	cands := a.candidates()
 	shown := 0
 	type editorGroup struct {
 		ed            inventory.Editor
@@ -410,7 +450,7 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 		}
 		actionSlotW += 24
 	}
-	ui.Column(c).Gap(12).Children(func() {
+	ui.Column().Style(style.Gap(12)).Children(func() {
 		for _, g := range groups {
 			ed := g.ed
 			editorMatch := g.editorMatch
@@ -418,191 +458,221 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 			rows := g.rows
 			size := g.size
 			rowCleanCands := g.rowCleanCands
-			groupIsland(c, "editor-group:"+ed.ID, func() {
-				groupIslandHeader(c, func() {
-					editorIconTile(c, ed, 20)
-				}, editorTitle(ed), func() {
-					if ed.ConfigFile != "" && a.canOpenFile() {
-						cfgPath := ed.ConfigFile
-						cfgLabel := filepath.Base(cfgPath)
-						b := ui.ButtonBase(c.Key("open-cfg:"+ed.ID)).Row().Gap(4).Padding(2, 6).Radius(5).AlignItems(ui.Center).Shrink(0).
-							Label(locales.OpenFile(cfgLabel)).Tooltip(tilde(cfgPath, a.Home)).OnClick(func() {
-							a.openFile(c, cfgPath)
-						})
-						if b.Hovered() {
-							b.Background(pal.Muted)
-						}
-						b.Children(func() {
-							ui.Text(c, cfgLabel+" ↗").Font(FontMono).FontSize(11).TextColor(Accent).SingleLine()
-						})
+			titledGroupIsland("editor-group:"+ed.ID, func() {
+				editorIconTile(ed, 20)
+			}, editorTitle(ed), func() {
+				if ed.ConfigFile != "" && a.canOpenFile() {
+					cfgPath := ed.ConfigFile
+					cfgLabel := filepath.Base(cfgPath)
+					ui.ButtonBase().Key("open-cfg:"+ed.ID).Style(
+						style.Direction(style.Horizontal), style.Gap(4), style.Padding(2, 6),
+						style.Radius(5), style.Align(style.Center), style.NoShrink(true),
+						style.Hover(style.Background(pal.Muted)), colorFade,
+					).Label(locales.OpenFile(cfgLabel)).Tooltip(tilde(cfgPath, a.Home)).OnClick(func() {
+						a.openFile(cfgPath)
+					}).Children(func() {
+						ui.Text(cfgLabel+" ↗").Style(style.Font(FontMono), style.FontSize(11), style.TextColor(Accent), style.SingleLine(true))
+					})
+				}
+				if size > 0 {
+					ui.Text(formatBytes(size)).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.NoShrink(true), style.SingleLine(true))
+					if actionSlotW > 0 {
+						ui.Box().Style(style.Width(actionSlotW+15), style.NoShrink(true))
 					}
-					if size > 0 {
-						ui.Text(c, formatBytes(size)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Shrink(0).SingleLine()
-						if actionSlotW > 0 {
-							ui.Box(c).Width(actionSlotW).Shrink(0)
-						}
-					}
-				})
+				}
+			}, func() {
 				for idx, r := range rows {
+					row := r
 					right := "…"
-					switch s, ok := a.editorSize(r); {
-					case r.command && r.onPath:
+					switch sz, ok := a.editorSize(row); {
+					case row.command && row.onPath:
 						right = locales.EditorsOnPath()
-					case r.command && r.stale:
+					case row.command && row.stale:
 						right = locales.EditorsCommandStale()
-					case r.command:
+					case row.command:
 						right = locales.EditorsNo()
 					case ok:
-						right = formatBytes(s)
+						right = formatBytes(sz)
 					}
-					rowKey := ed.ID + ":" + r.name
+					rowKey := ed.ID + ":" + row.name
 					expandKey := ""
-					if len(r.installed) > 0 {
+					if len(row.installed) > 0 {
 						expandKey = "ext:" + ed.ID
-					} else if len(r.paths) > 0 {
+					} else if len(row.paths) > 0 {
 						expandKey = "old:" + ed.ID
 					}
-					autoExpand := len(r.installed) > 0 && !editorMatch && len(extMatches) > 0
-					expanded := autoExpand || (expandKey != "" && a.editorsExpanded[expandKey])
+					autoExpand := len(row.installed) > 0 && !editorMatch && len(extMatches) > 0
+					expandedInit := autoExpand || (expandKey != "" && a.editorsExpanded[expandKey])
+					expandedSig := ui.NewSignal(expandedInit)
 					canToggle := expandKey != "" && !autoExpand
 					cleanCand := rowCleanCands[idx]
 
 					var rowEl ui.Element
 					if canToggle {
-						toggleLabel := locales.EditorsShowList()
-						if expanded {
-							toggleLabel = locales.EditorsHideList()
-						}
-						rowEl = ui.ButtonBase(c.Key(rowKey)).Row().Gap(10).Padding(6, 16).MinHeight(44).
-							AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).
-							Label(r.name + " · " + toggleLabel).Transition(colorFade)
-						if rowEl.Hovered() {
-							rowEl.Background(pal.RowHover)
-						}
-					} else {
-						rowEl = ui.Row(c.Key(rowKey)).Gap(10).Padding(6, 16).MinHeight(44).
-							AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
-					}
-					childClicked := false
-					markChild := func() { childClicked = true }
-					rowEl.Children(func() {
-						if expandKey != "" {
-							turn := float32(0)
-							if expanded {
-								turn = 90
+						rowEl = ui.ButtonBase().Key(rowKey).Style(
+							style.Direction(style.Horizontal), style.Gap(10), style.Padding(6, 16),
+							style.MinHeight(44), style.Align(style.Center),
+							style.Hover(style.Background(pal.RowHover)), colorFade,
+						).Label(func() string {
+							toggleLabel := locales.EditorsShowList()
+							if expandedSig.Get() {
+								toggleLabel = locales.EditorsHideList()
 							}
-							box := ui.Box(c).Size(14, 14).Shrink(0).Center()
-							box.Rotate(box.AnimateTo("turn", turn, ui.Animation{Duration: 160 * time.Millisecond})).Children(func() {
-								ui.Icon(c, Icon("chevron-right")).Size(14, 14).TextColor(pal.TextFaint)
-							})
-						}
-						ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-							clipped(c, r.name).FontSize(13)
-							clipped(c, r.about).FontSize(10.5).TextColor(pal.TextFaint)
+							return row.name + " · " + toggleLabel
+						}).OnClick(func() {
+							if a.editorsExpanded == nil {
+								a.editorsExpanded = map[string]bool{}
+							}
+							next := !expandedSig.Peek()
+							a.editorsExpanded[expandKey] = next
+							expandedSig.Set(next)
 						})
-						if r.command && r.stale {
-							if r.addPath != nil && a.BuildPlan != nil {
-								targetEd := *r.addPath
-								pill := ui.ButtonBase(c.Key("stale-pill:"+ed.ID)).Row().Gap(5).Padding(2, 7).Radius(5).
-									AlignItems(ui.Center).Shrink(0).Background(pal.WarningSoft).
-									Label(locales.EditorsCommandStale()).Tooltip(locales.EditorsUpdateCli()).
-									OnClick(func() {
-										markChild()
-										a.addEditorToPath(targetEd)
+					} else {
+						rowEl = ui.Row().Key(rowKey).Style(style.Gap(10), style.Padding(6, 16), style.MinHeight(44), style.Align(style.Center))
+					}
+					if idx > 0 {
+						rowEl.Style(style.BorderWidth(1, 0, 0, 0), style.BorderColor(pal.Line))
+					}
+					rowEl.Children(func() {
+						ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+							if expandKey != "" {
+								ui.Row().Style(style.Gap(5), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+									clipped(row.name).Style(style.FontSize(13), style.Shrink(1))
+									ui.Box().Style(
+										style.Width(13), style.Height(13), style.NoShrink(true),
+										style.Align(style.Center), style.Justify(style.Center),
+										style.Rotate(func() float32 {
+											if expandedSig.Get() {
+												return 90
+											}
+											return 0
+										}),
+										ui.Animate(&ui.Transition{Pose: true, Animation: ui.Animation{Duration: 160 * time.Millisecond}}),
+									).Children(func() {
+										ui.Icon(Icon("chevron-right")).Style(style.Width(13), style.Height(13), style.TextColor(pal.TextFaint))
 									})
-								if pill.Hovered() {
-									pill.Background(c.Theme().Warning.Alpha(0.22))
-								}
-								pill.Children(func() {
-									ui.Text(c, right).FontSize(10.5).FontWeight(500).TextColor(pal.WarningText).SingleLine()
 								})
 							} else {
-								aiTag(c, right, pal.WarningSoft, pal.WarningText).Shrink(0)
+								clipped(row.name).Style(style.FontSize(13))
+							}
+							clipped(row.about).Style(style.FontSize(10.5), style.TextColor(pal.TextFaint))
+						})
+						if row.command && row.stale {
+							if row.addPath != nil && a.BuildPlan != nil {
+								targetEd := *row.addPath
+								ui.ButtonBase().Key("stale-pill:"+ed.ID).Style(
+									style.Direction(style.Horizontal), style.Gap(5), style.Padding(2, 7),
+									style.Radius(5), style.Align(style.Center), style.NoShrink(true),
+									style.Background(pal.WarningSoft),
+									style.Hover(style.Background(style.Palette.Warning.Alpha(0.22))),
+									colorFade,
+								).Label(locales.EditorsCommandStale()).Tooltip(locales.EditorsUpdateCli()).
+									OnClick(func() {
+										a.addEditorToPath(targetEd)
+									}).Children(func() {
+									ui.Text(right).Style(style.FontSize(10.5), style.FontWeight(500), style.TextColor(pal.WarningText), style.SingleLine(true))
+								})
+							} else {
+								aiTag(right, pal.WarningSoft, pal.WarningText).Style(style.NoShrink(true))
 							}
 						} else {
-							ui.Text(c, right).Font(FontMono).FontSize(12).Shrink(0).SingleLine()
+							ui.Text(right).Style(style.Font(FontMono), style.FontSize(12), style.NoShrink(true), style.SingleLine(true))
 						}
 						if actionSlotW > 0 {
-							ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-								a.pathActionsOn(c, rowKey, r.path, markChild)
+							ui.Row().Style(style.Gap(2), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+								a.pathActions(rowKey, row.path)
 								if hasExtraAction {
 									switch {
-									case r.addPath != nil && a.BuildPlan != nil:
-										targetEd := *r.addPath
+									case row.addPath != nil && a.BuildPlan != nil:
+										targetEd := *row.addPath
 										iconName, btnLabel := "download", locales.EditorsInstallCli()
-										if r.stale {
+										if row.stale {
 											iconName, btnLabel = "refresh-cw", locales.EditorsUpdateCli()
 										}
-										b := ui.ButtonBase(c.Key("add-path:"+ed.ID)).Size(24, 24).Shrink(0).Radius(6).Center().
-											Background(pal.AccentSoft).Label(btnLabel).Tooltip(btnLabel).OnClick(func() {
-											markChild()
+										ui.ButtonBase().Key("add-path:"+ed.ID).Style(
+											style.Width(24), style.Height(24), style.NoShrink(true),
+											style.Radius(6), style.Align(style.Center), style.Justify(style.Center),
+											style.Background(pal.AccentSoft),
+											style.Hover(style.Background(Accent.Alpha(0.22))),
+											colorFade,
+										).Label(btnLabel).Tooltip(btnLabel).OnClick(func() {
 											a.addEditorToPath(targetEd)
-										})
-										if b.Hovered() {
-											b.Background(Accent.Alpha(0.22))
-										}
-										b.Children(func() {
-											ui.Icon(c, Icon(iconName)).Size(14, 14).TextColor(Accent)
+										}).Children(func() {
+											ui.Icon(Icon(iconName)).Style(style.Width(14), style.Height(14), style.TextColor(Accent))
 										})
 									case cleanCand != nil:
 										cand := *cleanCand
 										title := a.candidateTitle(cand)
-										hoverDangerIconButton(c.Key("clean:"+rowKey), "trash-2", locales.RemoveEllipsis(), func() {
-											markChild()
+										hoverDangerIconButton("trash-2", locales.RemoveEllipsis(), func() {
 											snap, target := a.Snapshot, a.dockerTarget()
 											a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 												return ops.CleanupPlan([]cleanup.Candidate{cand}, []string{title}, snap, env, target, nil)
 											}, a.proposeOrSay)
 										})
 									default:
-										ui.Box(c).Size(24, 24).Shrink(0)
+										ui.Box().Style(style.Width(24), style.Height(24), style.NoShrink(true))
 									}
 								}
 							})
 						}
 					})
-					if canToggle && rowEl.Clicked() && !childClicked {
-						if a.editorsExpanded == nil {
-							a.editorsExpanded = map[string]bool{}
-						}
-						a.editorsExpanded[expandKey] = !a.editorsExpanded[expandKey]
-					}
-					if expanded && len(r.installed) > 0 {
-						list := slices.Clone(r.installed)
-						if !editorMatch && len(extMatches) > 0 {
-							list = extMatches
-						}
-						ui.Column(c.Key("ext-list:"+ed.ID)).Gap(6).Padding(8, 16, 10, 28).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-							ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
-								ui.Text(c, r.name).FontSize(11).TextColor(pal.TextFaint).Grow(1)
-								ui.Button(c.Key("copy-ext:"+ed.ID), locales.EditorsCopyList()).Height(rowControlHeight).FontSize(11.5).Shrink(0).OnClick(func() {
-									c.WriteClipboard(strings.Join(list, "\n"))
-									c.Toast(locales.EditorsListCopied())
+					if len(row.installed) > 0 {
+						ui.Show(expandedSig.Get, func() {
+							list := slices.Clone(row.installed)
+							filtered := !editorMatch && len(extMatches) > 0
+							if filtered {
+								list = extMatches
+							}
+							ui.Column().Key("ext-list:"+ed.ID).Style(style.Gap(8), style.Padding(10, 16, 12, 16), style.Background(style.Palette.Background), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+								a.containScroll("ext-scroll:"+ed.ID, ui.ScrollView().Key("ext-scroll:"+ed.ID)).Style(style.MaxHeight(220), style.Width(style.Fill)).Children(func() {
+									ui.Row().Style(style.Wrap(true), style.Gap(6), style.Width(style.Fill)).Children(func() {
+										for _, id := range list {
+											ui.Box().Style(style.Padding(3, 8), style.Radius(6), style.Background(pal.Subtle), style.BorderWidth(1), style.BorderColor(pal.Line), style.MaxWidth(260)).Children(func() {
+												clipped(id).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.MonoText))
+											})
+										}
+									})
+								})
+								ui.Row().Style(style.Align(style.Center), style.Gap(8)).Children(func() {
+									if filtered {
+										ui.Text(strconv.Itoa(len(list))+" / "+strconv.Itoa(len(row.installed))).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint))
+									}
+									ui.Box().Style(style.Grow(1), style.Height(1))
+									ui.ButtonBase().Key("copy-ext:"+ed.ID).Style(
+										style.Direction(style.Horizontal), style.Gap(5), style.Padding(3, 8),
+										style.Radius(6), style.Align(style.Center), style.NoShrink(true),
+										style.Hover(style.Background(pal.Muted)), colorFade,
+									).Label(locales.EditorsCopyList()).OnClick(func() {
+										c.WriteClipboard(strings.Join(list, "\n"))
+										c.Toast(locales.EditorsListCopied())
+									}).Children(func() {
+										ui.Icon(Icon("copy")).Style(style.Width(12), style.Height(12), style.TextColor(style.Palette.TextMuted))
+										ui.Text(locales.EditorsCopyList()).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
+									})
 								})
 							})
-							for _, id := range list {
-								clipped(c, id).Font(FontMono).FontSize(11).TextColor(pal.MonoText)
-							}
 						})
 					}
-					if expanded && len(r.paths) > 0 {
-						ui.Column(c.Key("old-list:"+ed.ID)).Gap(4).Padding(6, 16, 8, 28).Background(pal.Subtle).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-							for _, p := range r.paths {
-								dir := p
-								label := filepath.Base(dir)
-								if r.jetbrainsOld {
-									label = tilde(dir, a.Home)
-								}
-								ui.Row(c.Key("old:" + dir)).Gap(8).AlignItems(ui.Center).Children(func() {
-									clipped(c, label).Font(FontMono).FontSize(11).TextColor(pal.MonoText).Grow(1).MinWidth(0)
-									if r.jetbrainsOld {
-										if sz, ok := a.pathSize(dir); ok && sz > 0 {
-											ui.Text(c, formatBytes(sz)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Shrink(0).SingleLine()
-										}
+					if len(row.paths) > 0 {
+						ui.Show(expandedSig.Get, func() {
+							ui.Column().Key("old-list:"+ed.ID).Style(style.Gap(4), style.Padding(8, 16, 10, 16), style.Background(pal.Subtle), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+								for _, p := range row.paths {
+									dir := p
+									label := filepath.Base(dir)
+									if row.jetbrainsOld {
+										label = tilde(dir, a.Home)
 									}
-									a.pathActions(c, "old:"+dir, dir)
-								})
-							}
+									ui.Row().Key("old:"+dir).Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+										clipped(label).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.MonoText), style.Grow(1), style.MinWidth(0))
+										if row.jetbrainsOld {
+											if sz, ok := a.pathSize(dir); ok && sz > 0 {
+												ui.Text(formatBytes(sz)).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.NoShrink(true), style.SingleLine(true))
+											}
+										}
+										a.pathActions("old:"+dir, dir)
+									})
+								}
+							})
 						})
 					}
 				}
@@ -610,8 +680,8 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 			shown += len(rows)
 		}
 		if shown == 0 {
-			groupIsland(c, "editors-none", func() {
-				cardNote(c, locales.NothingMatches())
+			groupIsland("editors-none", func() {
+				cardNote(locales.NothingMatches())
 			})
 		}
 	})
@@ -619,13 +689,13 @@ func (a *App) editorsTable(c *ui.Context, eds []inventory.Editor) {
 
 // editorsHasHints reports whether the Editors side panel has actionable hints
 // (missing or stale CLI commands, removable old extensions, or JetBrains caches/old versions).
-func (a *App) editorsHasHints(c *ui.Context, eds []inventory.Editor) bool {
+func (a *App) editorsHasHints(eds []inventory.Editor) bool {
 	for _, e := range eds {
 		if e.App != "" && (e.CommandPath == "" || e.CommandStale) {
 			return true
 		}
 	}
-	for _, cand := range a.candidates(c) {
+	for _, cand := range a.candidates() {
 		if cand.Kind == cleanup.OldExtensions || (cand.Kind == cleanup.Cache && (cand.ID == "jetbrains" || cand.ID == "jetbrains-old")) {
 			return true
 		}
@@ -635,12 +705,10 @@ func (a *App) editorsHasHints(c *ui.Context, eds []inventory.Editor) bool {
 
 // editorsHints are the editors' commands missing or stale on PATH, their
 // extensions' old versions, old JetBrains IDE versions, and the way to Cleanup.
-func (a *App) editorsHints(c *ui.Context, eds []inventory.Editor) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) editorsHints(eds []inventory.Editor) {
 	var old, oldJB int64
 	cleanable := false
-	for _, cand := range a.candidates(c) {
+	for _, cand := range a.candidates() {
 		if cand.Kind == cleanup.OldExtensions {
 			old += cand.Frees()
 		}
@@ -651,7 +719,7 @@ func (a *App) editorsHints(c *ui.Context, eds []inventory.Editor) {
 			cleanable = true
 		}
 	}
-	listCard(c, locales.EditorsHints(), "", func() {
+	listCard(locales.EditorsHints(), "", func() {
 		shown := 0
 		for _, e := range eds {
 			if e.App != "" && (e.CommandPath == "" || e.CommandStale) {
@@ -665,44 +733,37 @@ func (a *App) editorsHints(c *ui.Context, eds []inventory.Editor) {
 					btnLabel = locales.EditorsUpdateCli()
 				}
 				if ed.CommandSource != "" && a.BuildPlan != nil {
-					ui.Column(c.Key("hint:"+ed.ID)).Gap(8).Padding(10, 12, 10, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Start).Children(func() {
-						ui.Column(c).Gap(2).Children(func() {
-							ui.Text(c, title).FontSize(12.5)
-							ui.Text(c, caption).FontSize(11).TextColor(pal.TextFaint)
+					ui.Column().Key("hint:"+ed.ID).Style(style.Gap(8), style.Padding(10, 12, 10, 14), style.BorderColor(pal.Line), style.Align(style.Start), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+						ui.Column().Style(style.Gap(2)).Children(func() {
+							ui.Text(title).Style(style.FontSize(12.5))
+							ui.Text(caption).Style(style.FontSize(11), style.TextColor(pal.TextFaint))
 						})
-						ui.Button(c.Key("hint-add-path:"+ed.ID), btnLabel).Height(rowControlHeight).OnClick(func() { a.addEditorToPath(ed) })
+						ui.Button(btnLabel).Key("hint-add-path:" + ed.ID).Style(style.Height(rowControlHeight)).OnClick(func() { a.addEditorToPath(ed) })
 					})
 				} else {
-					listRow(c, title, false, caption, func() {})
+					listRow(title, false, caption, func() {})
 				}
 				shown++
 			}
 		}
 		if old > 0 {
-			listRow(c, locales.EditorsOld(), false, locales.EditorsRemovable(formatBytes(old)), func() {})
+			listRow(locales.EditorsOld(), false, locales.EditorsRemovable(formatBytes(old)), func() {})
 			shown++
 		}
 		if oldJB > 0 {
-			listRow(c, locales.EditorsOldVersions(), false, locales.EditorsRemovable(formatBytes(oldJB)), func() {})
+			listRow(locales.EditorsOldVersions(), false, locales.EditorsRemovable(formatBytes(oldJB)), func() {})
 			shown++
 		}
 		if !cleanable {
 			if shown == 0 {
-				cardNote(c, locales.EditorsNoHints())
+				cardNote(locales.EditorsNoHints())
 			}
 			return
 		}
-		b := ui.ButtonBase(c.Key("editors-cleanup")).Column().AlignItems(ui.Start).Gap(1).Padding(9, 12, 9, 14).BorderWidth(1, 0, 0, 0).BorderColor(Colors(t).Line).
-			Label(locales.MobileOpenCleanup()).OnClick(func() {
+		navListRow("editors-cleanup", locales.MobileOpenCleanup(), locales.MobileOpenCleanupCaption(), locales.MobileOpenCleanup(), func() {
 			a.cleanupTab = 0
+			a.Notify()
 			a.router.Push(cleanupPage)
-		})
-		if b.Hovered() {
-			b.Background(Colors(t).Subtle)
-		}
-		b.Children(func() {
-			ui.Text(c, locales.MobileOpenCleanup()).FontSize(13).TextColor(Accent).SingleLine()
-			ui.Text(c, locales.MobileOpenCleanupCaption()).FontSize(11.5).TextColor(Colors(t).TextFaint).SingleLine()
 		})
 	})
 }

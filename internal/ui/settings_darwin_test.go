@@ -20,6 +20,7 @@ func TestSettingsDockIconToggleAndInvariant(t *testing.T) {
 
 	a.router.Push(settings.path)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	clickSettingsTab(t, tt, settingsTabTrayLabel())
 
@@ -29,7 +30,7 @@ func TestSettingsDockIconToggleAndInvariant(t *testing.T) {
 		if !ok {
 			t.Fatalf("missing switch %q", name)
 		}
-		tt.ClickAt(info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2)
+		tt.ClickAt(ui.Point{X: info.Bounds.X + info.Bounds.W/2, Y: info.Bounds.Y + info.Bounds.H/2})
 		tt.Frame()
 	}
 

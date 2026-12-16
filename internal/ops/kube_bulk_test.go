@@ -104,3 +104,83 @@ func TestPlanKubeBulk(t *testing.T) {
 		})
 	}
 }
+
+func TestPlanKubeBulkMixedKindsOrderAndCascade(t *testing.T) {
+	t.Parallel()
+	// Pass targets in reverse dependency order to verify PlanKubeBulk sorts them.
+	refs := []KubeResource{
+		{Kubectl: "kubectl", Context: "prod", Kind: "Secret", Namespace: "digital", Name: "stories-secret", UID: "u-sec"},
+		{Kubectl: "kubectl", Context: "prod", Kind: "Service", Namespace: "digital", Name: "stories-api", UID: "u-svc"},
+		{Kubectl: "kubectl", Context: "prod", Kind: "VerticalPodAutoscaler", APIGroup: "autoscaling.k8s.io", APIVersion: "v1", Plural: "verticalpodautoscalers", Namespace: "digital", Name: "stories-api", UID: "u-vpa"},
+		{Kubectl: "kubectl", Context: "prod", Kind: "HorizontalPodAutoscaler", Namespace: "digital", Name: "stories-api", UID: "u-hpa"},
+		{Kubectl: "kubectl", Context: "prod", Kind: "Job", Namespace: "digital", Name: "stories-cron-1", UID: "u-job"},
+		{Kubectl: "kubectl", Context: "prod", Kind: "CronJob", Namespace: "digital", Name: "stories-cron", UID: "u-cj"},
+		{Kubectl: "kubectl", Context: "prod", Kind: "Deployment", Namespace: "digital", Name: "stories-api", UID: "u-dep"},
+	}
+
+	// Reject Node/Namespace in bulk delete.
+	if _, err := PlanKubeBulk(t.Context(), nil, nil, []KubeResource{{Kubectl: "kubectl", Context: "prod", Kind: "Namespace", Name: "digital", UID: "u-ns"}}, false); err == nil {
+		t.Fatal("PlanKubeBulk allowed deleting Namespace")
+	}
+
+	bodies := map[string]string{
+		"/apis/apps/v1/namespaces/digital/deployments/stories-api":                          `{"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"stories-api","namespace":"digital","uid":"u-dep","resourceVersion":"1"}}`,
+		"/apis/batch/v1/namespaces/digital/cronjobs/stories-cron":                           `{"apiVersion":"batch/v1","kind":"CronJob","metadata":{"name":"stories-cron","namespace":"digital","uid":"u-cj","resourceVersion":"2"}}`,
+		"/apis/batch/v1/namespaces/digital/jobs/stories-cron-1":                             `{"apiVersion":"batch/v1","kind":"Job","metadata":{"name":"stories-cron-1","namespace":"digital","uid":"u-job","resourceVersion":"3"}}`,
+		"/apis/autoscaling/v2/namespaces/digital/horizontalpodautoscalers/stories-api":      `{"apiVersion":"autoscaling/v2","kind":"HorizontalPodAutoscaler","metadata":{"name":"stories-api","namespace":"digital","uid":"u-hpa","resourceVersion":"4"}}`,
+		"/apis/autoscaling.k8s.io/v1/namespaces/digital/verticalpodautoscalers/stories-api": `{"apiVersion":"autoscaling.k8s.io/v1","kind":"VerticalPodAutoscaler","metadata":{"name":"stories-api","namespace":"digital","uid":"u-vpa","resourceVersion":"5"}}`,
+		"/api/v1/namespaces/digital/services/stories-api":                                   `{"apiVersion":"v1","kind":"Service","metadata":{"name":"stories-api","namespace":"digital","uid":"u-svc","resourceVersion":"6"}}`,
+		"/api/v1/namespaces/digital/secrets/stories-secret":                                 `{"apiVersion":"v1","kind":"Secret","metadata":{"name":"stories-secret","namespace":"digital","uid":"u-sec","resourceVersion":"7"}}`,
+	}
+	deleted := map[string]bool{}
+	executing := false
+	r := resourceRunner(func(_ context.Context, cmd run.Cmd) (run.Result, error) {
+		if slices.Contains(cmd.Args, "config") {
+			return run.Result{Stdout: []byte("prod")}, nil
+		}
+		for path, body := range bodies {
+			if !slices.Contains(cmd.Args, path) {
+				continue
+			}
+			if slices.Contains(cmd.Args, "get") {
+				if deleted[path] {
+					return run.Result{ExitCode: 1, Stderr: []byte("Error from server (NotFound): gone")}, nil
+				}
+				return run.Result{Stdout: []byte(body)}, nil
+			}
+			var opts struct{ DryRun []string }
+			if err := json.NewDecoder(cmd.Stdin).Decode(&opts); err != nil {
+				t.Fatal(err)
+			}
+			if !executing && slices.Equal(opts.DryRun, []string{"All"}) {
+				return run.Result{}, nil
+			}
+			deleted[path] = true
+			// Simulate CronJob cascade-deleting its Job before the Job step runs.
+			if path == "/apis/batch/v1/namespaces/digital/cronjobs/stories-cron" {
+				deleted["/apis/batch/v1/namespaces/digital/jobs/stories-cron-1"] = true
+			}
+			return run.Result{}, nil
+		}
+		t.Fatalf("unexpected command: %v", cmd.Args)
+		return run.Result{}, nil
+	})
+
+	p, err := PlanKubeBulk(t.Context(), r, nil, refs, false)
+	if err != nil {
+		t.Fatalf("PlanKubeBulk mixed: %v", err)
+	}
+	wantOrder := []string{"Deployment", "CronJob", "Job", "HorizontalPodAutoscaler", "VerticalPodAutoscaler", "Service", "Secret"}
+	gotOrder := make([]string, len(p.Steps))
+	for i, st := range p.Steps {
+		gotOrder[i] = st.Kube.draft.Ref.Kind
+	}
+	if !slices.Equal(gotOrder, wantOrder) {
+		t.Fatalf("delete order = %v, want %v", gotOrder, wantOrder)
+	}
+	executing = true
+	res := Execute(t.Context(), r, p, io.Discard, func(State) {})
+	if res.Phase != Succeeded {
+		t.Fatalf("mixed bulk delete failed: %+v", res)
+	}
+}

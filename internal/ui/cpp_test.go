@@ -23,7 +23,7 @@ func TestCppPage(t *testing.T) {
 		return inventory.Installation{Tool: name, Version: version, Path: path, RealPath: path, Source: src, OnPath: rank, InGUI: rank}
 	}
 	cache := home + "/Library/Caches/ccache"
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{
 		{Tool: "cpp", Installations: []inventory.Installation{tool("cpp", "17.0.0", "/usr/bin/cc", system, 1)},
 			Vars: map[string]string{"CMAKE_C_COMPILER_LAUNCHER": "ccache"},
 			Cpp: &inventory.CppState{Command: "cc", Compiler: "clang", AppleClang: true, GCCIsClang: true,
@@ -36,7 +36,7 @@ func TestCppPage(t *testing.T) {
 					tool("ccache", "4.10.2", "/opt/homebrew/bin/ccache", brew("ccache", "4.10.2"), 2),
 				}}},
 	}}
-	a.Sizes = &inventory.Sizes{Taken: time.Now(), Caches: []inventory.Cache{{ID: "ccache", Path: cache}},
+	a.Sizes = &inventory.Sizes{Taken: time.Unix(1_000_000, 0), Caches: []inventory.Cache{{ID: "ccache", Path: cache}},
 		Paths: map[string]inventory.Usage{cache: {Bytes: 1_200_000_000}}}
 	a.router.Push(cppPage)
 	tt := ui.NewTester(a.View, 1280, 820)
@@ -59,7 +59,7 @@ func TestCppPage(t *testing.T) {
 // offers the OS's compiler.
 func TestCppPageEmpty(t *testing.T) {
 	a := NewApp()
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{
 		{Tool: "cpp", Cpp: &inventory.CppState{Command: "cc"}},
 		{Tool: "packages", PackageManagers: []inventory.PackageManager{{ID: "apt", Name: "APT", Path: "/usr/bin/apt"}, {ID: "winget", Name: "WinGet", Path: "winget"}}},
 	}}

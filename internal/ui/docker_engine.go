@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/docker"
@@ -72,6 +73,27 @@ type dockerEngineState struct {
 // engineTarget is the engine of the context name, or why Hearth cannot
 // read it.
 func (a *App) engineTarget(name string) (docker.Target, string) {
+	if srvName, ok := strings.CutPrefix(name, "ssh:"); ok {
+		for _, tun := range a.SSHTunnels {
+			if tun.RemoteSocket != "" && tun.ServerName == srvName {
+				cli := ""
+				if st, found := a.Snapshot.Tool("docker"); found {
+					if active := inventory.TerminalCopy(st.Installations); active >= 0 {
+						cli = st.Installations[active].Path
+					}
+				}
+				if cli == "" {
+					return docker.Target{}, locales.DockerEngineNoCli()
+				}
+				return docker.Target{
+					Docker:   cli,
+					Context:  name,
+					Endpoint: fmt.Sprintf("tcp://127.0.0.1:%d", tun.LocalPort),
+					Provider: "SSH",
+				}, ""
+			}
+		}
+	}
 	st, ok := a.Snapshot.Tool("docker")
 	if !ok || st.Docker == nil {
 		return docker.Target{}, locales.DockerEngineMissing(name)
@@ -174,12 +196,14 @@ func (a *App) syncDocker() {
 		s.reading = false
 		if err != nil {
 			s.err = err
+			a.NotifyDocker()
 			return
 		}
 		if overview {
 			s.problemCount = len(e.Overview.Problems)
 		}
 		s.data, s.err = &e, nil
+		a.NotifyDocker()
 	})
 }
 
@@ -200,90 +224,141 @@ func (a *App) StopDocker() {
 	}
 }
 
-func (a *App) dockerEngineView(c *ui.Context, name string) {
+func (a *App) dockerEngineView(name string) {
 	s := &a.engine
-	pal := Colors(c.Theme())
-	ui.Column(c).Fill().Children(func() {
-		a.dockerEngineHeader(c, name)
-		ui.Column(c).Grow(1).MinHeight(0).Gap(14).Padding(20, 28, 24, 28).Children(func() {
-			ui.Row(c).Gap(6).Wrap().Shrink(0).Children(func() {
-				for i, v := range dockerViews() {
-					count := 0
-					if i == dockerContainers {
-						switch {
-						case s.containers.loaded:
-							for _, item := range s.containers.items {
-								if item.Problem() {
-									count++
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		a.dockerEngineHeader(name)
+		ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Gap(14), style.Padding(20, 28, 24, 28)).Children(func() {
+			ui.Dynamic(func() {
+				a.readDocker()
+				ui.Row().Style(style.Gap(6), style.Wrap(true), style.NoShrink(true)).Children(func() {
+					for i, v := range dockerViews() {
+						count := 0
+						if i == dockerContainers {
+							switch {
+							case s.containers.loaded:
+								for _, item := range s.containers.items {
+									if item.Problem() {
+										count++
+									}
 								}
+							case s.view == dockerOverview && s.data != nil:
+								count = len(s.data.Overview.Problems)
+							default:
+								count = s.problemCount
 							}
-						case s.view == dockerOverview && s.data != nil:
-							count = len(s.data.Overview.Problems)
-						default:
-							count = s.problemCount
 						}
+						kindChip(&s.view, i, v.icon, v.label, count, func() { a.NotifyDocker() })
 					}
-					kindChip(c, &s.view, i, v.icon, v.label, count, nil)
+				})
+			})
+			type dockerEngineMode struct {
+				state int // 0=waiting, 1=problem, 2=down, 3=reading, 4=ready
+				view  int
+			}
+			mode := ui.NewMemo(func() dockerEngineMode {
+				a.readSnap()
+				a.readDocker()
+				_, problem := a.engineTarget(name)
+				switch {
+				case a.Snapshot == nil:
+					return dockerEngineMode{state: 0}
+				case problem != "":
+					return dockerEngineMode{state: 1}
+				case s.data == nil && s.err != nil:
+					return dockerEngineMode{state: 2}
+				case s.data == nil:
+					return dockerEngineMode{state: 3}
+				default:
+					return dockerEngineMode{state: 4, view: s.view}
 				}
 			})
-			_, problem := a.engineTarget(name)
-			switch {
-			case a.Snapshot == nil:
-				toolNote(c, locales.CleanupWaiting())
-			case problem != "":
-				warningRow(c, problem)
-			case s.data == nil && s.err != nil:
-				a.dockerEngineDown(c, name, s.err)
-			case s.data == nil:
-				tableSkeleton(c, locales.DockerEngineReading(name))
-			default:
-				if s.err != nil {
-					ui.Row(c).Gap(10).Padding(10, 14).Radius(10).AlignItems(ui.Center).Background(pal.WarningSoft).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-						ui.Icon(c, Icon("triangle-alert")).Size(15, 15).Shrink(0).TextColor(c.Theme().Warning)
-						ui.Text(c, locales.KubeClusterStale(s.err.Error())).FontSize(12).TextColor(pal.WarningText).Grow(1).MinWidth(0).Wrap()
-						st, _ := a.Snapshot.Tool("docker")
-						if profile, ok := dockerColimaProfile(st.Docker, name); ok && (profile.Status == "stopped" || profile.Status == "") {
-							ui.Button(c.Key("engine-stale-start-colima"), locales.TrayColimaStart()).Height(controlHeight).Shrink(0).Disabled(a.BuildPlan == nil).
-								OnClick(func() { a.changeColima(*st.Docker.Colima, profile, ops.ColimaStart, ops.ColimaLimits{}) })
-						} else if plan, ok := a.engineStartPlan(); ok && st.Docker != nil && st.Docker.Selected == name {
-							ui.Button(c.Key("engine-stale-start"), plan.Title+"…").Height(controlHeight).Shrink(0).OnClick(func() { a.Propose(plan) })
+			ui.Dynamic(func() {
+				m := mode.Get()
+				switch m.state {
+				case 0:
+					toolNote(locales.CleanupWaiting())
+				case 1:
+					ui.Dynamic(func() {
+						a.readSnap()
+						_, problem := a.engineTarget(name)
+						if problem != "" {
+							warningRow(problem)
 						}
 					})
-				}
-				switch s.view {
-				case dockerOverview:
-					a.canvasScroll(c, "docker-overview-scroll", func() {
-						ui.Column(c).Gap(14).Children(func() {
-							a.dockerOverviewView(c, name, *s.data)
+				case 2:
+					ui.Dynamic(func() {
+						a.readDocker()
+						a.readSnap()
+						if s.err != nil {
+							a.dockerEngineDown(name, s.err)
+						}
+					})
+				case 3:
+					tableSkeleton(locales.DockerEngineReading(name))
+				default:
+					ui.Dynamic(func() {
+						a.readDocker()
+						a.readSnap()
+						a.readOps()
+						if s.err == nil {
+							return
+						}
+						ui.Row().Style(style.Gap(10), style.Padding(10, 14), style.Radius(10), style.Align(style.Center), style.Background(pal.WarningSoft), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
+							ui.Icon(Icon("triangle-alert")).Style(style.Width(15), style.Height(15), style.NoShrink(true), style.TextColor(style.Palette.Warning))
+							ui.Text(locales.KubeClusterStale(s.err.Error())).Style(style.FontSize(12), style.TextColor(pal.WarningText), style.Grow(1), style.MinWidth(0))
+							st, _ := a.Snapshot.Tool("docker")
+							if profile, ok := dockerColimaProfile(st.Docker, name); ok && (profile.Status == "stopped" || profile.Status == "") {
+								ui.Button(locales.TrayColimaStart()).Key("engine-stale-start-colima").Style(style.Height(controlHeight), style.NoShrink(true)).Disabled(a.BuildPlan == nil).
+									OnClick(func() { a.changeColima(*st.Docker.Colima, profile, ops.ColimaStart, ops.ColimaLimits{}) })
+							} else if plan, ok := a.engineStartPlan(); ok && st.Docker != nil && st.Docker.Selected == name {
+								ui.Button(plan.Title+"…").Key("engine-stale-start").Style(style.Height(controlHeight), style.NoShrink(true)).OnClick(func() { a.Propose(plan) })
+							}
 						})
 					})
-				case dockerContainers:
-					a.dockerContainersView(c)
-				case dockerImages:
-					a.dockerImagesView(c)
-				case dockerVolumes, dockerNetworks:
-					a.dockerResourcesView(c)
+					switch m.view {
+					case dockerOverview:
+						a.canvasScroll("docker-overview-scroll", func() {
+							ui.Column().Style(style.Gap(14)).Children(func() {
+								ui.Dynamic(func() {
+									a.readDocker()
+									a.readSnap()
+									a.readOps()
+									if s.data != nil {
+										a.dockerOverviewView(name, *s.data)
+									}
+								})
+							})
+						})
+					case dockerContainers:
+						a.dockerContainersView()
+					case dockerImages:
+						a.dockerImagesView()
+					case dockerVolumes, dockerNetworks:
+						a.dockerResourcesView()
+					}
 				}
-			}
+			})
 		})
-		a.dockerLogsDrawer(c)
-		a.dockerTerminalDrawer(c)
+		a.dockerLogsDrawer()
+		a.dockerTerminalDrawer()
 	})
 }
 
 // dockerEngineHeader is the page's path: the context and the view, each a
 // select; how fresh the data is, and a button reading it again.
-func (a *App) dockerEngineHeader(c *ui.Context, name string) {
+func (a *App) dockerEngineHeader(name string) {
 	s := &a.engine
-	right := float32(28)
-	if bar := c.TitleBar(); bar.Right > 0 {
-		right = bar.Right + 12
-	}
-	ui.Row(c).Height(56).Shrink(0).AlignItems(ui.Center).Gap(6).Padding(0, right, 0, 20).
-		DragWindow().Children(func() {
-		a.historyNav(c)
-		breadcrumbRoot(c, "docker-root", "brand/docker", "Docker", locales.BackToDocker(), func() { a.router.Push(dockerPage) })
-		pathSlash(c)
+	contextOpen := boundSignal(func() bool {
+		a.readDocker()
+		return s.contextOpen
+	}, func(v bool) {
+		s.contextOpen = v
+		a.NotifyDocker()
+	})
+	a.liveHeader(func() {
+		breadcrumbRoot("docker-root", "brand/docker", "Docker", locales.BackToDocker(), func() { a.router.Push(dockerPage) })
+		pathSlash()
 		ctxIcon := "brand/docker"
 		if st, _ := a.Snapshot.Tool("docker"); st.Docker != nil {
 			for _, ctx := range st.Docker.Contexts {
@@ -293,117 +368,141 @@ func (a *App) dockerEngineHeader(c *ui.Context, name string) {
 				}
 			}
 		}
-		anchor := pathButton(c, "engine-context", ctxIcon, name, 0)
-		if anchor.Clicked() {
-			s.contextOpen = !s.contextOpen
-		}
-		styledPopover(c, anchor, &s.contextOpen, func() { a.dockerContextPopover(c, name) })
-		ui.Box(c).Grow(1).Height(1)
-		a.dockerFreshness(c)
-		headerRefreshButton(c, "docker-engine-refresh", locales.KubeClusterRefresh(), s.reading, false, func() { s.refresh++ })
+		anchor := pathButton("engine-context", ctxIcon, name, 0)
+		anchor.OnClick(func() {
+			contextOpen.Set(!contextOpen.Peek())
+		})
+		styledPopover(anchor, contextOpen, func() { a.dockerContextPopover(name, contextOpen) })
+		ui.Box().Style(style.Grow(1), style.Height(1))
+		a.dockerFreshness()
+		headerRefreshButton("docker-engine-refresh", locales.KubeClusterRefresh(), func() bool {
+			a.readDocker()
+			return s.reading
+		}, false, func() {
+			s.refresh++
+			a.NotifyDocker()
+		})
 	})
 }
 
 // dockerFreshness says when the engine was read: how long ago while reads
 // keep coming, and why after one failed.
-func (a *App) dockerFreshness(c *ui.Context) {
+func (a *App) dockerFreshness() {
 	s := &a.engine
-	t := c.Theme()
-	dot, text := Colors(t).TextFaint, locales.KubeClusterConnecting()
-	switch {
-	case s.err != nil:
-		dot, text = t.Warning, locales.DockerUnavailable()
-	case s.data != nil:
-		dot, text = t.Success, liveFreshness(c, s.data.Taken, a.WindowHidden)
-	}
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Padding(0, 4).Children(func() {
-		ui.Box(c).Size(6, 6).Radius(3).Background(dot)
-		ui.Text(c, text).FontSize(11.5).TextColor(t.TextMuted).SingleLine().MaxWidth(260)
+	ui.Row().Style(style.Gap(6), style.Align(style.Center), style.NoShrink(true), style.Padding(0, 4)).Children(func() {
+		ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(func() style.Color {
+			a.readDocker()
+			switch {
+			case s.err != nil:
+				return style.Palette.Warning
+			case s.data != nil:
+				return style.Palette.Success
+			default:
+				return pal.TextFaint
+			}
+		}))
+		ui.Text(func() string {
+			a.readDocker()
+			switch {
+			case s.err != nil:
+				return locales.DockerUnavailable()
+			case s.data != nil:
+				return liveFreshness(s.data.Taken, a.WindowHidden)
+			default:
+				return locales.KubeClusterConnecting()
+			}
+		}).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.SingleLine(true), style.MaxWidth(260))
 	})
 }
 
 // dockerContextPopover chooses the local engine the page shows; it does
 // not change the CLI's context.
-func (a *App) dockerContextPopover(c *ui.Context, name string) {
-	t := c.Theme()
-	pal := Colors(t)
-	st, _ := a.Snapshot.Tool("docker")
-	ui.Column(c).Width(280).Gap(2).Padding(6).Children(func() {
-		if st.Docker != nil {
+func (a *App) dockerContextPopover(name string, contextOpen *ui.Signal[bool]) {
+	ui.Column().Style(style.Width(280), style.Gap(2), style.Padding(6)).Children(func() {
+		ui.Dynamic(func() {
+			a.readSnap()
+			st, _ := a.Snapshot.Tool("docker")
+			if st.Docker == nil {
+				return
+			}
 			for _, k := range st.Docker.Contexts {
 				if !k.Local {
 					continue
 				}
 				active := k.Name == name
-				row := ui.ButtonBase(c.Key("engine-context-"+k.Name)).Row().Padding(6, 8).Radius(7).AlignItems(ui.Center).Gap(8).Label(k.Name)
-				if active {
-					row.Background(pal.ActiveRow)
-				} else if row.Hovered() {
-					row.Background(menuHoverBg(t))
-				}
+				row := ui.ButtonBase().Key("engine-context-"+k.Name).Style(
+					style.Direction(style.Horizontal),
+					style.Padding(6, 8),
+					style.Radius(7),
+					style.Align(style.Center),
+					style.Gap(8),
+					style.When(active, style.Background(pal.ActiveRow)),
+					style.When(!active, style.Hover(style.Background(colorMenuHoverBg))),
+				).Label(k.Name)
 				row.OnClick(func() {
-					a.engine.contextOpen = false
+					contextOpen.Set(false)
 					if !active {
 						a.router.Replace(dockerEnginePath(k.Name))
 					}
 				}).Children(func() {
-					entityTile(c, dockerContextIcon(st.Docker, k), 24)
+					entityTile(dockerContextIcon(st.Docker, k), 24)
 					engine := dockerContextEngine(st.Docker, k)
-					ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-						ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-							clipped(c, k.Name).FontSize(12.5).FontWeight(500)
+					ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+						ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+							clipped(k.Name).Style(style.FontSize(12.5), style.FontWeight(500))
 							if k.Name == st.Docker.Selected {
-								aiTag(c, locales.DockerInCli(), pal.InfoSoft, pal.InfoText)
+								aiTag(locales.DockerInCli(), pal.InfoSoft, pal.InfoText)
 							}
 						})
 						if caption := dockerContextPopoverCaption(k, engine, a.Home); caption != "" {
-							clipped(c, caption).FontSize(10.5).TextColor(pal.TextFaint)
+							clipped(caption).Style(style.FontSize(10.5), style.TextColor(pal.TextFaint))
 						}
 					})
 					if active {
-						ui.Icon(c, Icon("check")).Size(13, 13).TextColor(t.Accent).Shrink(0)
+						ui.Icon(Icon("check")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.Accent), style.NoShrink(true))
 					}
 				})
 			}
-		}
-		ui.Text(c, locales.DockerPickNote()).FontSize(10.5).TextColor(pal.TextFaint).Wrap().Padding(4, 8, 2, 8)
-		ui.Box(c).Height(1).Background(pal.Line).Margin(4, 2)
-		allRow := ui.ButtonBase(c.Key("engine-all")).Row().Padding(6, 8).Radius(7).
-			AlignItems(ui.Center).Gap(6).Label(locales.KubeClusterAllContexts())
-		if allRow.Hovered() {
-			allRow.Background(menuHoverBg(t))
-		}
+		})
+		ui.Text(locales.DockerPickNote()).Style(style.FontSize(10.5), style.TextColor(pal.TextFaint), style.Padding(4, 8, 2, 8))
+		ui.Box().Style(style.Height(1), style.Background(pal.Line), style.Margin(4, 2))
+		allRow := ui.ButtonBase().Key("engine-all").Style(
+			style.Direction(style.Horizontal),
+			style.Padding(6, 8),
+			style.Radius(7),
+			style.Align(style.Center),
+			style.Gap(6),
+			style.Hover(style.Background(colorMenuHoverBg)),
+		).Label(locales.KubeClusterAllContexts())
 		allRow.OnClick(func() {
-			a.engine.contextOpen = false
+			contextOpen.Set(false)
 			a.router.Push(dockerPage)
 		}).Children(func() {
-			ui.Text(c, locales.KubeClusterAllContexts()).FontSize(12.5).FontWeight(500).TextColor(t.TextMuted).Grow(1).SingleLine()
-			ui.Icon(c, Icon("chevron-right")).Size(13, 13).TextColor(pal.TextFaint).Shrink(0)
+			ui.Text(locales.KubeClusterAllContexts()).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.SingleLine(true))
+			ui.Icon(Icon("chevron-right")).Style(style.Width(13), style.Height(13), style.TextColor(pal.TextFaint), style.NoShrink(true))
 		})
 	})
 }
 
 // dockerEngineDown is an engine that did not answer: what Docker said, and
 // the plan that starts it when it is the selected context's.
-func (a *App) dockerEngineDown(c *ui.Context, name string, err error) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c).Gap(8).Padding(14, 16).Radius(12).Background(pal.WarningSoft).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, Icon("triangle-alert")).Size(15, 15).TextColor(t.Warning)
-			ui.Text(c, locales.DockerEngineDown(name)).FontSize(13.5).FontWeight(600).TextColor(pal.WarningText)
+func (a *App) dockerEngineDown(name string, err error) {
+	ui.Column().Style(style.Gap(8), style.Padding(14, 16), style.Radius(12), style.Background(pal.WarningSoft), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Icon(Icon("triangle-alert")).Style(style.Width(15), style.Height(15), style.TextColor(style.Palette.Warning))
+			ui.Text(locales.DockerEngineDown(name)).Style(style.FontSize(13.5), style.FontWeight(600), style.TextColor(pal.WarningText))
 		})
-		ui.Text(c, err.Error()).Font(FontMono).FontSize(11).TextColor(pal.WarningText).Wrap()
-		ui.Text(c, locales.DockerEngineDownHint()).FontSize(12).TextColor(t.TextMuted).Wrap()
-		ui.Row(c).Gap(8).Padding(4, 0, 0, 0).Children(func() {
+		ui.Text(err.Error()).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.WarningText))
+		ui.Text(locales.DockerEngineDownHint()).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+		ui.Row().Style(style.Gap(8), style.Padding(4, 0, 0, 0)).Children(func() {
 			st, _ := a.Snapshot.Tool("docker")
 			if profile, ok := dockerColimaProfile(st.Docker, name); ok && profile.Status == "stopped" {
-				ui.PrimaryButton(c.Key("engine-start-colima"), locales.TrayColimaStart()).Height(controlHeight).Disabled(a.BuildPlan == nil).
+				ui.PrimaryButton(locales.TrayColimaStart()).Key("engine-start-colima").Style(style.Height(controlHeight)).Disabled(a.BuildPlan == nil).
 					OnClick(func() { a.changeColima(*st.Docker.Colima, profile, ops.ColimaStart, ops.ColimaLimits{}) })
 			} else if plan, ok := a.engineStartPlan(); ok && st.Docker != nil && st.Docker.Selected == name {
-				ui.PrimaryButton(c.Key("engine-start"), plan.Title+"…").Height(controlHeight).OnClick(func() { a.Propose(plan) })
+				ui.PrimaryButton(plan.Title + "…").Key("engine-start").Style(style.Height(controlHeight)).OnClick(func() { a.Propose(plan) })
 			}
-			ui.Button(c.Key("engine-contexts"), locales.KubeClusterAllContexts()).Height(controlHeight).OnClick(func() { a.router.Push(dockerPage) })
+			ui.Button(locales.KubeClusterAllContexts()).Key("engine-contexts").Style(style.Height(controlHeight)).OnClick(func() { a.router.Push(dockerPage) })
 		})
 	})
 }

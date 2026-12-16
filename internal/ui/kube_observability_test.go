@@ -61,6 +61,7 @@ func TestKubeOverviewMetricsCharts(t *testing.T) {
 func TestKubeEventsView(t *testing.T) {
 	a, tt, w := openShop(t)
 	a.cluster.kind = kindEvents
+	a.NotifyKube()
 	tt.Frame()
 	tt.Advance(time.Second)
 
@@ -153,14 +154,17 @@ func TestKubeSmartLogs(t *testing.T) {
 	// Regex mode: valid pattern matches, invalid pattern shows warning cleanly.
 	a.cluster.logs.regexMode = true
 	a.cluster.logs.query = "timeout|upstream"
+	a.NotifyDrawers()
 	tt.Frame()
 	hasTexts(t, tt, "1 of 2")
 
 	a.cluster.logs.query = "[unclosed"
+	a.NotifyDrawers()
 	tt.Frame()
 	hasTexts(t, tt, "Invalid regular expression")
 	a.cluster.logs.query = ""
 	a.cluster.logs.regexMode = false
+	a.NotifyDrawers()
 	tt.Frame()
 
 	// Expand drawer and enable JSON mode to inspect structured log lines and clickable key=value filter chips.

@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/kube"
@@ -140,6 +141,7 @@ func (a *App) toggleClusterKinds() {
 		s.contextOpen, s.namespaceOpen = false, false
 		a.loadCustomDefinitions(a.router.Query("context"))
 	}
+	a.NotifyKube()
 }
 
 func clusterKindAllowed(access *kube.ListAccess, kind int) bool {
@@ -202,102 +204,100 @@ func clusterKindAllowed(access *kube.ListAccess, kind int) bool {
 	return true
 }
 
-func (a *App) clusterKindPicker(c *ui.Context) {
+func (a *App) clusterKindPicker() {
 	s := &a.cluster
-	t := c.Theme()
-	pal := Colors(t)
 	options := clusterKindOptions()
-	query := strings.ToLower(strings.TrimSpace(s.kindQuery))
-	var access *kube.ListAccess
-	if catalog := s.custom.catalog; catalog != nil && catalog.result != nil {
-		access = catalog.result.Access
-	}
-	hasAccessibleCRD := true
-	if catalog := s.custom.catalog; catalog != nil && catalog.result != nil && catalog.result.Err == nil && access != nil && len(catalog.result.Items) > 0 {
-		hasAccessibleCRD = false
-		for i := range catalog.result.Items {
-			d := &catalog.result.Items[i]
-			if access.CanList(d.Group, d.Names.Plural) {
-				hasAccessibleCRD = true
-				break
-			}
-		}
-	}
 	type entry struct {
 		id    int
 		kind  clusterKind
 		group string
 		def   *kube.CustomDefinition
 	}
-	var exact, partial []entry
-	add := func(e entry, aliases ...string) {
-		terms := append(aliases, strings.ToLower(e.kind.label), e.kind.alias, strings.ToLower(e.group))
-		for _, term := range terms {
-			if term == query && query != "" {
-				exact = append(exact, e)
-				return
+	compute := func() (results []entry, selected int, hidden, hiddenEmpty int, access *kube.ListAccess, query string) {
+		query = strings.ToLower(strings.TrimSpace(s.kindQuery))
+		if catalog := s.custom.catalog; catalog != nil && catalog.result != nil {
+			access = catalog.result.Access
+		}
+		hasAccessibleCRD := true
+		if catalog := s.custom.catalog; catalog != nil && catalog.result != nil && catalog.result.Err == nil && access != nil && len(catalog.result.Items) > 0 {
+			hasAccessibleCRD = false
+			for i := range catalog.result.Items {
+				d := &catalog.result.Items[i]
+				if access.CanList(d.Group, d.Names.Plural) {
+					hasAccessibleCRD = true
+					break
+				}
 			}
 		}
-		for _, term := range terms {
-			if strings.Contains(term, query) {
-				partial = append(partial, e)
-				return
+		var exact, partial []entry
+		add := func(e entry, aliases ...string) {
+			terms := append(aliases, strings.ToLower(e.kind.label), e.kind.alias, strings.ToLower(e.group))
+			for _, term := range terms {
+				if term == query && query != "" {
+					exact = append(exact, e)
+					return
+				}
+			}
+			for _, term := range terms {
+				if strings.Contains(term, query) {
+					partial = append(partial, e)
+					return
+				}
 			}
 		}
-	}
-	hidden := 0
-	for _, i := range []int{kindOverview, kindEvents, kindPods, kindDeployments, kindStatefulSets, kindDaemonSets, kindReplicaSets,
-		kindJobs, kindCronJobs, kindServices, kindIngresses, kindEndpoints, kindNetworkPolicies, kindSecrets, kindConfigMaps, kindHelm,
-		kindPVCs, kindPVs, kindStorageClasses, kindNodes, kindNamespaces, kindPolicies, kindServiceAccounts, kindAccess, kindCustom} {
-		allowed := clusterKindAllowed(access, i) && (i != kindCustom || hasAccessibleCRD)
-		if !allowed {
-			hidden++
-			if !s.kindShowAll {
-				continue
-			}
-		}
-		group := ""
-		switch i {
-		case kindPVCs, kindPVs, kindStorageClasses:
-			group = locales.KubeCustomStorage()
-		case kindNodes, kindNamespaces, kindPolicies, kindServiceAccounts, kindAccess, kindCustom:
-			group = locales.KubeCustomCluster()
-		}
-		switch i {
-		case kindPolicies:
-			add(entry{id: i, kind: options[i], group: group}, "horizontalpodautoscalers", "pdb", "poddisruptionbudgets", "resourcequota", "resourcequotas", "quota", "limitrange", "limitranges", "limits")
-		case kindAccess:
-			add(entry{id: i, kind: options[i], group: group}, "roles", "clusterroles", "rolebindings", "clusterrolebindings", "bindings", "can-i")
-		case kindEvents:
-			add(entry{id: i, kind: options[i], group: group}, "events", "warnings", "audit")
-		default:
-			add(entry{id: i, kind: options[i], group: group})
-		}
-	}
-	hiddenEmpty := 0
-	if catalog := s.custom.catalog; catalog != nil && catalog.result != nil {
-		for i := range catalog.result.Items {
-			d := &catalog.result.Items[i]
-			if access != nil && !access.CanList(d.Group, d.Names.Plural) {
+		for _, i := range []int{kindOverview, kindEvents, kindPods, kindDeployments, kindStatefulSets, kindDaemonSets, kindReplicaSets,
+			kindJobs, kindCronJobs, kindServices, kindIngresses, kindEndpoints, kindNetworkPolicies, kindSecrets, kindConfigMaps, kindHelm,
+			kindPVCs, kindPVs, kindStorageClasses, kindNodes, kindNamespaces, kindPolicies, kindServiceAccounts, kindAccess, kindCustom} {
+			allowed := clusterKindAllowed(access, i) && (i != kindCustom || hasAccessibleCRD)
+			if !allowed {
 				hidden++
 				if !s.kindShowAll {
 					continue
 				}
-			} else if !s.kindShowEmpty && query == "" && catalog.isEmpty(d.Name()) {
-				hiddenEmpty++
-				continue
 			}
-			alias := d.Names.Singular
-			if len(d.Names.ShortNames) > 0 {
-				alias = d.Names.ShortNames[0]
+			group := ""
+			switch i {
+			case kindPVCs, kindPVs, kindStorageClasses:
+				group = locales.KubeCustomStorage()
+			case kindNodes, kindNamespaces, kindPolicies, kindServiceAccounts, kindAccess, kindCustom:
+				group = locales.KubeCustomCluster()
 			}
-			kind := clusterKind{d.Names.Plural, "boxes", alias}
-			add(entry{id: kindCustom, kind: kind, group: d.Group, def: d}, append([]string{d.Name(), d.Names.Singular}, d.Names.ShortNames...)...)
+			switch i {
+			case kindPolicies:
+				add(entry{id: i, kind: options[i], group: group}, "horizontalpodautoscalers", "pdb", "poddisruptionbudgets", "resourcequota", "resourcequotas", "quota", "limitrange", "limitranges", "limits")
+			case kindAccess:
+				add(entry{id: i, kind: options[i], group: group}, "roles", "clusterroles", "rolebindings", "clusterrolebindings", "bindings", "can-i")
+			case kindEvents:
+				add(entry{id: i, kind: options[i], group: group}, "events", "warnings", "audit")
+			default:
+				add(entry{id: i, kind: options[i], group: group})
+			}
 		}
+		if catalog := s.custom.catalog; catalog != nil && catalog.result != nil {
+			for i := range catalog.result.Items {
+				d := &catalog.result.Items[i]
+				if access != nil && !access.CanList(d.Group, d.Names.Plural) {
+					hidden++
+					if !s.kindShowAll {
+						continue
+					}
+				} else if !s.kindShowEmpty && query == "" && catalog.isEmpty(d.Name()) {
+					hiddenEmpty++
+					continue
+				}
+				alias := d.Names.Singular
+				if len(d.Names.ShortNames) > 0 {
+					alias = d.Names.ShortNames[0]
+				}
+				kind := clusterKind{d.Names.Plural, "boxes", alias}
+				add(entry{id: kindCustom, kind: kind, group: d.Group, def: d}, append([]string{d.Name(), d.Names.Singular}, d.Names.ShortNames...)...)
+			}
+		}
+		results = append(exact, partial...)
+		selected = min(s.kindSelected, max(len(results)-1, 0))
+		return
 	}
-	results := append(exact, partial...)
-	selected := min(s.kindSelected, max(len(results)-1, 0))
-	choose := func(e entry) {
+	choose := func(e entry, query string) {
 		if e.id == kindPolicies {
 			switch query {
 			case "hpa", "horizontalpodautoscalers":
@@ -323,129 +323,156 @@ func (a *App) clusterKindPicker(c *ui.Context) {
 		a.selectClusterKind(e.id, e.def)
 	}
 	move := func(by int) {
+		results, selected, _, _, _, _ := compute()
 		if n := len(results); n > 0 {
 			s.kindSelected = (selected + by + n) % n
 			s.kindScroll = true
+			a.NotifyKube()
 		}
 	}
-	ui.Column(c).Width(365).Padding(6).Gap(2).Children(func() {
-		ui.SearchField(c.Key("kind-query"), &s.kindQuery).Placeholder(locales.KubeKindSearch()).Label(locales.KubeKindSearch()).AutoFocus().Margin(0, 0, 5, 0).
-			OnChange(func() { s.kindSelected, s.kindScroll = 0, true }).OnSubmit(func() {
-			if len(results) > 0 {
-				choose(results[selected])
+	kindQuerySig := boundSignal(func() string {
+		a.readKube()
+		return s.kindQuery
+	}, func(v string) {
+		s.kindQuery = v
+		s.kindSelected, s.kindScroll = 0, true
+		a.NotifyKube()
+	})
+	ui.Shortcut(0, ui.KeyDown, func() { move(1) })
+	ui.Shortcut(0, ui.KeyUp, func() { move(-1) })
+	ui.Column().Style(style.Width(365), style.Padding(6), style.Gap(2)).Children(func() {
+		ui.SearchField(kindQuerySig).Placeholder(locales.KubeKindSearch()).
+			OnSubmit(func() {
+				results, selected, _, _, _, query := compute()
+				if len(results) > 0 {
+					choose(results[selected], query)
+				}
+			}).
+			AutoFocus().
+			Key("kind-query").Label(locales.KubeKindSearch()).Style(style.Margin(0, 0, 5, 0))
+
+		ui.Dynamic(func() {
+			a.readKube()
+			a.readGeneral()
+			results, selected, hidden, hiddenEmpty, access, query := compute()
+			if catalog := s.custom.catalog; catalog != nil && catalog.result != nil && len(catalog.result.Items) > 0 && (a.ProbeCustomPresence != nil || catalog.presence != nil) {
+				a.nonEmptyCRDToggleRow("kind-non-empty", catalog, hiddenEmpty)
 			}
-		})
-		if catalog := s.custom.catalog; catalog != nil && catalog.result != nil && len(catalog.result.Items) > 0 && (a.ProbeCustomPresence != nil || catalog.presence != nil) {
-			a.nonEmptyCRDToggleRow(c, "kind-non-empty", catalog, hiddenEmpty)
-		}
-		c.OnShortcut(0, ui.KeyDown, func() { move(1) })
-		c.OnShortcut(0, ui.KeyUp, func() { move(-1) })
-		if len(results) == 0 {
-			overviewMessage(c, locales.SearchNoResults(s.kindQuery))
-		}
-		ui.Scroll(c.Key("kind-results")).MaxHeight(435).Children(func() {
-			group := ""
-			for index, entry := range results {
-				id, kind := entry.id, entry.kind
-				if entry.group != group && entry.group != "" {
-					ui.Text(c, strings.ToUpper(entry.group)).FontSize(10.5).TextColor(pal.TextFaint).Margin(8, 0, 4, 10)
-				}
-				group = entry.group
-				key := kind.label
-				if entry.def != nil {
-					key = entry.def.Name()
-				}
-				row := ui.ButtonBase(c.Key("pick-kind-"+key)).Height(32).Radius(7).Padding(0, 10).Gap(9).AlignItems(ui.Center).
-					Label(kind.label).OnClick(func() { choose(entry) })
-				if index == selected {
-					row.Background(pal.AccentSoft)
-					if s.kindScroll {
-						row.ScrollIntoView()
+			if len(results) == 0 {
+				overviewMessage(locales.SearchNoResults(s.kindQuery))
+			}
+			ui.ScrollView().Key("kind-results").Style(style.MaxHeight(435)).Children(func() {
+				group := ""
+				for index, entry := range results {
+					id, kind := entry.id, entry.kind
+					if entry.group != group && entry.group != "" {
+						ui.Text(strings.ToUpper(entry.group)).Style(style.FontSize(10.5), style.TextColor(pal.TextFaint), style.Margin(8, 0, 4, 10))
+					}
+					group = entry.group
+					key := kind.label
+					if entry.def != nil {
+						key = entry.def.Name()
+					}
+					rowStyle := style.Of(
+						style.Height(32), style.Radius(7), style.Padding(0, 10), style.Gap(9), style.Align(style.Center),
+						style.Hover(style.Background(colorMenuHoverBg)),
+					)
+					if index == selected {
+						rowStyle = style.Of(rowStyle, style.Background(pal.AccentSoft), style.Hover(style.Background(pal.AccentSoft)))
+					}
+					row := ui.ButtonBase().Key("pick-kind-" + key).Style(rowStyle).
+						Label(kind.label).OnClick(func() { choose(entry, query) })
+					if index == selected && s.kindScroll {
+						row.ScrollIntoView(ui.ScrollIntoViewOptions{})
 						s.kindScroll = false
 					}
-				} else if row.Hovered() {
-					row.Background(menuHoverBg(t))
-				}
-				row.Children(func() {
-					fg := t.TextMuted
-					if id == s.kind && (id != kindCustom || s.custom.name == "" && entry.def == nil || entry.def != nil && entry.def.Name() == s.custom.name) {
-						fg = pal.AccentInk
-					}
-					ui.Icon(c, Icon(kind.icon)).Size(15, 15).TextColor(fg)
-					clipped(c, kind.label).FontSize(13).FontWeight(500).MinWidth(0)
-					if id != kindOverview {
-						ui.Text(c, kind.alias).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint)
-					}
-					ui.Box(c).Grow(1)
-					if entry.def != nil {
-						if list := s.custom.list(s.data); id == s.kind && entry.def.Name() == s.custom.name {
-							if s.err != nil {
-								clipped(c, a.accessWords(s.err)).FontSize(11).TextColor(pal.TextFaint)
-							} else if list != nil {
-								ui.Text(c, strconv.Itoa(len(list.Items))).FontSize(11).TextColor(pal.TextFaint)
-							}
+					row.Children(func() {
+						fg := style.Palette.TextMuted
+						if id == s.kind && (id != kindCustom || s.custom.name == "" && entry.def == nil || entry.def != nil && entry.def.Name() == s.custom.name) {
+							fg = pal.AccentInk
 						}
-						return
+						ui.Icon(Icon(kind.icon)).Style(style.Width(15), style.Height(15), style.TextColor(fg))
+						clipped(kind.label).Style(style.FontSize(13), style.FontWeight(500), style.MinWidth(0))
+						if id != kindOverview {
+							ui.Text(kind.alias).Style(style.Font(FontMono), style.FontSize(10.5), style.TextColor(pal.TextFaint))
+						}
+						ui.Box().Style(style.Grow(1))
+						if entry.def != nil {
+							if list := s.custom.list(s.data); id == s.kind && entry.def.Name() == s.custom.name {
+								if s.err != nil {
+									clipped(a.accessWords(s.err)).Style(style.FontSize(11), style.TextColor(pal.TextFaint))
+								} else if list != nil {
+									ui.Text(strconv.Itoa(len(list.Items))).Style(style.FontSize(11), style.TextColor(pal.TextFaint))
+								}
+							}
+							return
+						}
+						count, trouble, known := clusterKindCounts(s.data, id)
+						if trouble > 0 {
+							aiTag(strconv.Itoa(trouble), pal.DangerSoft, pal.DangerText)
+						}
+						if known && ((!s.batchData && s.data.Services == nil) || id != kindPods && id != kindDeployments) {
+							ui.Text(strconv.Itoa(count)).Style(style.FontSize(11), style.TextColor(pal.TextFaint))
+						}
+						if id != kindOverview {
+							a.pinButton(id)
+						}
+					})
+				}
+			})
+			if catalog := s.custom.catalog; catalog != nil && (catalog.result == nil || (catalog.result.Err != nil && (access == nil || s.kindShowAll))) {
+				a.customCatalogNotice()
+			}
+			if hidden > 0 {
+				ui.Row().Style(style.Align(style.Center), style.Gap(8), style.Padding(6, 10, 4, 10), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+					ui.Text(locales.KubeKindHiddenNoAccess(hidden)).Style(style.FontSize(11), style.TextColor(pal.TextFaint), style.Grow(1), style.MinWidth(0))
+					toggleLabel := locales.KubeKindShowHidden()
+					if s.kindShowAll {
+						toggleLabel = locales.KubeKindHideNoAccess()
 					}
-					count, trouble, known := clusterKindCounts(s.data, id)
-					if trouble > 0 {
-						aiTag(c, strconv.Itoa(trouble), pal.DangerSoft, pal.DangerText)
-					}
-					if known && ((!s.batchData && s.data.Services == nil) || id != kindPods && id != kindDeployments) {
-						ui.Text(c, strconv.Itoa(count)).FontSize(11).TextColor(pal.TextFaint)
-					}
-					if id != kindOverview {
-						a.pinButton(c, id)
-					}
+					b := ui.ButtonBase().Key("kind-toggle-hidden").Style(style.Padding(2, 6), style.Radius(5), style.Hover(style.Background(pal.Muted))).Label(toggleLabel).
+						OnClick(func() {
+							s.kindShowAll = !s.kindShowAll
+							s.kindSelected = 0
+							a.NotifyKube()
+						})
+					b.Children(func() {
+						ui.Text(toggleLabel).Style(style.FontSize(11), style.FontWeight(500), style.TextColor(style.Palette.TextMuted))
+					})
 				})
 			}
 		})
-		if catalog := s.custom.catalog; catalog != nil && (catalog.result == nil || (catalog.result.Err != nil && (access == nil || s.kindShowAll))) {
-			a.customCatalogNotice(c)
-		}
-		if hidden > 0 {
-			ui.Row(c).AlignItems(ui.Center).Gap(8).Padding(6, 10, 4, 10).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, locales.KubeKindHiddenNoAccess(hidden)).FontSize(11).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
-				toggleLabel := locales.KubeKindShowHidden()
-				if s.kindShowAll {
-					toggleLabel = locales.KubeKindHideNoAccess()
-				}
-				b := ui.ButtonBase(c.Key("kind-toggle-hidden")).Padding(2, 6).Radius(5).Label(toggleLabel).
-					OnClick(func() { s.kindShowAll = !s.kindShowAll; s.kindSelected = 0 })
-				if b.Hovered() {
-					b.Background(pal.Muted)
-				}
-				b.Children(func() {
-					ui.Text(c, toggleLabel).FontSize(11).FontWeight(500).TextColor(t.TextMuted)
-				})
-			})
-		}
-		ui.Row(c).Gap(14).Padding(8, 10, 4, 10).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+		ui.Row().Style(style.Gap(14), style.Padding(8, 10, 4, 10), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 			for _, hint := range []string{locales.KubeKindHintMove(), locales.KubeKindHintOpen(), locales.KubeKindHintPin()} {
-				ui.Text(c, hint).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+				ui.Text(hint).Style(style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
 			}
 		})
 	})
 }
 
 // pinButton pins the kind above the cluster's tables, or unpins it.
-func (a *App) pinButton(c *ui.Context, kind int) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) pinButton(kind int) {
 	pinned := slices.Contains(a.pinnedKinds(), kind)
 	label := locales.KubeKindPin(clusterKindOptions()[kind].label)
 	icon, color := "star", pal.TextFaint
+	hoverStyle := style.Hover(style.Background(pal.Muted), style.TextColor(style.Palette.TextMuted))
 	if pinned {
 		label = locales.KubeKindUnpin(clusterKindOptions()[kind].label)
-		icon, color = "star-filled", t.Accent
+		icon, color = "star-filled", style.Palette.Accent
+		hoverStyle = style.Hover(style.Background(pal.Muted))
 	}
-	b := ui.ButtonBase(c.Key("pin-kind-"+strconv.Itoa(kind))).Size(22, 22).Radius(5).Center().Label(label).Tooltip(label).
-		OnClick(func() { a.togglePin(kind) })
-	if b.Hovered() {
-		b.Background(pal.Muted)
-		if !pinned {
-			color = t.TextMuted
-		}
-	}
-	b.Children(func() { ui.Icon(c, Icon(icon)).Size(14, 14).TextColor(color) })
+	b := ui.ButtonBase().Key("pin-kind-"+strconv.Itoa(kind)).
+		Style(
+			style.Width(22), style.Height(22), style.Radius(5),
+			style.Align(style.Center), style.Justify(style.Center),
+			style.TextColor(color), hoverStyle,
+		).
+		Label(label).Tooltip(label).
+		OnClick(func() {
+			a.togglePin(kind)
+			a.NotifyKube()
+		})
+	b.Children(func() {
+		ui.Icon(Icon(icon)).Style(style.Width(14), style.Height(14))
+	})
 }

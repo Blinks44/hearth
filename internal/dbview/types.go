@@ -1,5 +1,6 @@
 // Package dbview implements Hearth's on-demand database viewer and query runner
-// for PostgreSQL, MySQL/MariaDB, SQLite, and Redis/Valkey.
+// for PostgreSQL, MySQL/MariaDB, SQLite, SQL Server, ClickHouse, Redis/Valkey,
+// MongoDB, and Elasticsearch/OpenSearch/Meilisearch.
 //
 // Connections open only on explicit user action and close when leaving the view.
 // Table row counts are estimated strictly from system catalogs (never SELECT COUNT(*)).
@@ -19,17 +20,23 @@ import (
 type Engine string
 
 const (
-	EnginePostgres Engine = "postgres"
-	EngineMySQL    Engine = "mysql"
-	EngineMariaDB  Engine = "mariadb"
-	EngineSQLite   Engine = "sqlite"
-	EngineRedis    Engine = "redis"
+	EnginePostgres    Engine = "postgres"
+	EngineMySQL       Engine = "mysql"
+	EngineMariaDB     Engine = "mariadb"
+	EngineSQLite      Engine = "sqlite"
+	EngineMSSQL       Engine = "mssql"
+	EngineClickHouse  Engine = "clickhouse"
+	EngineRedis       Engine = "redis"
+	EngineMongo       Engine = "mongodb"
+	EngineElastic     Engine = "elasticsearch"
+	EngineOpenSearch  Engine = "opensearch"
+	EngineMeilisearch Engine = "meilisearch"
 )
 
 // NormalizeEngine converts user or inventory engine names into a canonical Engine.
 func NormalizeEngine(s string) Engine {
 	switch strings.ToLower(strings.TrimSpace(s)) {
-	case "postgres", "postgresql", "pg":
+	case "postgres", "postgresql", "pg", "timescaledb", "cockroachdb", "cockroach":
 		return EnginePostgres
 	case "mysql":
 		return EngineMySQL
@@ -37,8 +44,20 @@ func NormalizeEngine(s string) Engine {
 		return EngineMariaDB
 	case "sqlite", "sqlite3":
 		return EngineSQLite
-	case "redis", "valkey":
+	case "mssql", "sqlserver", "sql server", "sql-server", "azure-sql-edge":
+		return EngineMSSQL
+	case "clickhouse", "clickhouse-server":
+		return EngineClickHouse
+	case "redis", "valkey", "dragonfly", "dragonflydb":
 		return EngineRedis
+	case "mongo", "mongodb":
+		return EngineMongo
+	case "elastic", "elasticsearch", "es":
+		return EngineElastic
+	case "opensearch":
+		return EngineOpenSearch
+	case "meilisearch", "meili":
+		return EngineMeilisearch
 	default:
 		return ""
 	}
@@ -55,8 +74,20 @@ func (e Engine) DisplayName() string {
 		return "MariaDB"
 	case EngineSQLite:
 		return "SQLite"
+	case EngineMSSQL:
+		return "SQL Server"
+	case EngineClickHouse:
+		return "ClickHouse"
 	case EngineRedis:
 		return "Redis"
+	case EngineMongo:
+		return "MongoDB"
+	case EngineElastic:
+		return "Elasticsearch"
+	case EngineOpenSearch:
+		return "OpenSearch"
+	case EngineMeilisearch:
+		return "Meilisearch"
 	default:
 		return string(e)
 	}
@@ -64,7 +95,17 @@ func (e Engine) DisplayName() string {
 
 // IsSQL reports whether e uses SQL tables and queries.
 func (e Engine) IsSQL() bool {
-	return e == EnginePostgres || e == EngineMySQL || e == EngineMariaDB || e == EngineSQLite
+	return e == EnginePostgres || e == EngineMySQL || e == EngineMariaDB || e == EngineSQLite || e == EngineMSSQL || e == EngineClickHouse
+}
+
+// IsMongo reports whether e is MongoDB.
+func (e Engine) IsMongo() bool {
+	return e == EngineMongo
+}
+
+// IsSearch reports whether e is a search engine (Elasticsearch, OpenSearch, or Meilisearch).
+func (e Engine) IsSearch() bool {
+	return e == EngineElastic || e == EngineOpenSearch || e == EngineMeilisearch
 }
 
 // DefaultPort returns the standard TCP port for e (0 for SQLite).
@@ -74,8 +115,18 @@ func (e Engine) DefaultPort() int {
 		return 5432
 	case EngineMySQL, EngineMariaDB:
 		return 3306
+	case EngineMSSQL:
+		return 1433
+	case EngineClickHouse:
+		return 8123
 	case EngineRedis:
 		return 6379
+	case EngineMongo:
+		return 27017
+	case EngineElastic, EngineOpenSearch:
+		return 9200
+	case EngineMeilisearch:
+		return 7700
 	default:
 		return 0
 	}
@@ -144,10 +195,14 @@ func IsLocalHost(host string) bool {
 
 // EffectiveReadOnly returns true when a profile should default to Read-Only.
 func EffectiveReadOnly(p store.DatabaseProfile) bool {
+	eng := NormalizeEngine(p.Engine)
+	if eng == EngineClickHouse {
+		return true
+	}
 	if p.ReadOnly || strings.EqualFold(p.Env, string(EnvProd)) {
 		return true
 	}
-	if NormalizeEngine(p.Engine) == EngineSQLite {
+	if eng == EngineSQLite {
 		return false
 	}
 	if strings.EqualFold(p.Env, string(EnvLocal)) || strings.EqualFold(p.Env, string(EnvStaging)) {
@@ -496,4 +551,112 @@ type RedisSession interface {
 	DeleteKey(ctx context.Context, key string) error
 	FlushDB(ctx context.Context) error
 	RunCommand(ctx context.Context, args []string) (RedisCommandResult, error)
+}
+
+// MongoCollectionInfo describes a MongoDB collection with catalog estimates.
+type MongoCollectionInfo struct {
+	Name        string
+	Type        string // "collection" or "view"
+	DocEstimate int64  // EstimatedDocumentCount (-1 when unknown)
+	SizeBytes   int64  // -1 when unknown
+	StorageSize int64  // -1 when unknown
+	IndexCount  int
+}
+
+// MongoIndexInfo describes one index on a MongoDB collection.
+type MongoIndexInfo struct {
+	Name    string
+	Keys    string // JSON representation of key spec
+	Unique  bool
+	Sparse  bool
+	TTLSecs int32
+}
+
+// MongoDocument holds one MongoDB document for table and JSON views.
+type MongoDocument struct {
+	ID     string            // human-readable _id string
+	IDJSON string            // Extended JSON for exact _id round-trip
+	JSON   string            // pretty-printed Extended JSON document
+	Fields map[string]string // top-level preview values for table mode
+}
+
+// MongoFindRequest configures a MongoDB Find query.
+type MongoFindRequest struct {
+	Collection     string
+	FilterJSON     string
+	SortJSON       string
+	ProjectionJSON string
+	Limit          int
+	Skip           int
+	Explain        bool
+}
+
+// MongoFindResult holds documents returned by Find or read-only Aggregate.
+type MongoFindResult struct {
+	Columns     []string
+	Documents   []MongoDocument
+	Duration    time.Duration
+	HasMore     bool
+	ExplainJSON string
+}
+
+// MongoSession extends Session with MongoDB collection browsing, Find, Aggregate, and document CRUD.
+type MongoSession interface {
+	Session
+	SwitchDatabase(ctx context.Context, dbName string) error
+	Collections(ctx context.Context) ([]MongoCollectionInfo, error)
+	Find(ctx context.Context, req MongoFindRequest) (MongoFindResult, error)
+	Indexes(ctx context.Context, collection string) ([]MongoIndexInfo, error)
+	Aggregate(ctx context.Context, collection, pipelineJSON string, explain bool) (MongoFindResult, error)
+	InsertDocument(ctx context.Context, collection, docJSON string) (string, error)
+	ReplaceDocument(ctx context.Context, collection, idJSON, docJSON string) error
+	DeleteDocument(ctx context.Context, collection, idJSON string) error
+}
+
+// SearchIndexInfo describes an index in Elasticsearch, OpenSearch, or Meilisearch.
+type SearchIndexInfo struct {
+	Name          string
+	Health        string // "green", "yellow", "red", or ""
+	Status        string // "open", "close", or ""
+	DocCount      int64  // -1 when unknown
+	SizeBytes     int64  // -1 when unknown
+	PrimaryShards int
+	Replicas      int
+}
+
+// SearchHit represents one document returned by a search query.
+type SearchHit struct {
+	ID         string
+	Index      string
+	Score      float64
+	SourceJSON string
+	Fields     map[string]string
+}
+
+// SearchQueryRequest configures a search query against an index.
+type SearchQueryRequest struct {
+	Index     string
+	QueryText string // simple query string
+	BodyJSON  string // optional raw JSON DSL body
+	Limit     int
+	Offset    int
+}
+
+// SearchQueryResult holds hits returned by Search.
+type SearchQueryResult struct {
+	Total    int64
+	Columns  []string
+	Hits     []SearchHit
+	Duration time.Duration
+	HasMore  bool
+}
+
+// SearchSession extends Session with Elasticsearch/OpenSearch/Meilisearch index and document inspection.
+type SearchSession interface {
+	Session
+	Indices(ctx context.Context) ([]SearchIndexInfo, error)
+	Mapping(ctx context.Context, index string) (string, error)
+	Search(ctx context.Context, req SearchQueryRequest) (SearchQueryResult, error)
+	UpsertDocument(ctx context.Context, index, id, docJSON string) (string, error)
+	DeleteDocument(ctx context.Context, index, id string) error
 }

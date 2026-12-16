@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/cleanup"
@@ -138,14 +139,17 @@ func (a *App) refreshMobileDevices(m inventory.MobileState) {
 	a.mobileDevicesSnap = snap
 	a.mobileDevicesBusy = true
 	a.mobileDevicesErr = ""
+	a.Notify()
 	a.ProbeMobileDevices(m, func(res detect.MobileDevicesResult) {
 		a.mobileDevicesBusy = false
 		if a.Snapshot != snap {
+			a.Notify()
 			return
 		}
 		a.mobileDevices = res.Devices
 		a.mobileDevicesProbed = true
 		a.mobileDevicesErr = res.Err
+		a.Notify()
 	})
 }
 
@@ -256,95 +260,167 @@ func (a *App) mobileGroups(m inventory.MobileState) []mobileGroup {
 	return groups
 }
 
-func (a *App) mobileView(c *ui.Context, p page) {
-	m := a.mobileState()
-	if a.Snapshot != nil && a.ProbeMobileDevices != nil && a.mobileDevicesSnap != a.Snapshot && !a.mobileDevicesBusy && (len(m.Xcodes) > 0 || m.Android != nil) {
-		a.refreshMobileDevices(m)
-	}
-	devices := a.currentMobileDevices(m)
-	groups := a.mobileGroups(m)
-	var total int64
-	totalKnown := a.Sizes != nil
-	for _, g := range groups {
-		for _, r := range g.rows {
-			if r.path != "" && !r.sized {
-				totalKnown = false
-			}
-			total += r.size
+func (a *App) mobileView(p page) {
+	tabSig := boundSignal(
+		func() int { a.readGeneral(); return a.mobileTab },
+		func(v int) { a.mobileTab = v; a.Notify() },
+	)
+	filterSig := boundSignal(
+		func() string { a.readGeneral(); return a.mobileFilter },
+		func(v string) { a.mobileFilter = v; a.Notify() },
+	)
+	isNarrow := narrowReader()
+
+	ui.Effect(func() {
+		a.readSnap()
+		m := a.mobileState()
+		if a.Snapshot != nil && a.ProbeMobileDevices != nil && a.mobileDevicesSnap != a.Snapshot && !a.mobileDevicesBusy && (len(m.Xcodes) > 0 || m.Android != nil) {
+			a.refreshMobileDevices(m)
 		}
-	}
-	sub := p.subtitle()
-	if totalKnown && total > 0 {
-		sub += " · " + formatBytes(total)
-	}
-	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, p.title(), sub, headerExtras{
-			after: func() {
-				if a.ProbeMobileDevices != nil && a.Snapshot != nil && (len(m.Xcodes) > 0 || m.Android != nil) {
-					headerRefreshButton(c, "mobile-refresh-devices", locales.MobileDeviceRefresh(), a.mobileDevicesBusy, false, func() {
-						a.refreshMobileDevices(m)
+	})
+
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		ui.DynamicOn(func() string {
+			a.readSnap()
+			a.readGeneral()
+			m := a.mobileState()
+			groups := a.mobileGroups(m)
+			var total int64
+			totalKnown := a.Sizes != nil
+			for _, g := range groups {
+				for _, r := range g.rows {
+					if r.path != "" && !r.sized {
+						totalKnown = false
+					}
+					total += r.size
+				}
+			}
+			sub := p.subtitle()
+			if totalKnown && total > 0 {
+				sub += " · " + formatBytes(total)
+			}
+			return sub
+		}, func(sub string) {
+			a.headerWith(p.title(), sub, headerExtras{
+				after: func() {
+					ui.Show(func() bool {
+						a.readSnap()
+						m := a.mobileState()
+						return a.ProbeMobileDevices != nil && a.Snapshot != nil && (len(m.Xcodes) > 0 || m.Android != nil)
+					}, func() {
+						headerRefreshButton(
+							"mobile-refresh-devices",
+							locales.MobileDeviceRefresh(),
+							func() bool { a.readGeneral(); return a.mobileDevicesBusy },
+							false,
+							func() { a.refreshMobileDevices(a.mobileState()) },
+						)
 					})
-				}
-			},
-			help: func() {
-				helpSection(c, locales.MobileHelpReadOnly(), "", true, func() {
-					helpRow(c, locales.MobileHelpReadOnly(), locales.MobileHelpReadOnlyCaption(), true)
-				})
-			},
-		})
-		var removable []cleanup.Candidate
-		for _, cand := range a.candidates(c) {
-			if cand.Kind == cleanup.Cache && slices.Contains(mobileCaches, cand.ID) {
-				removable = append(removable, cand)
-			}
-		}
-		showDevicesGroup := len(devices) > 0 || len(m.Xcodes) > 0 || m.Android != nil
-		ui.Column(c).Shrink(0).Padding(20, 28, 10, 28).Children(func() {
-			toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
-			if narrow(c) {
-				toolbar.Wrap()
-			}
-			toolbar.Children(func() {
-				n := len(devices)
-				segs := []segment{{locales.TabAll(), ""}}
-				if showDevicesGroup {
-					segs = append(segs, segment{locales.MobileDevicesTab(), strconv.Itoa(len(devices))})
-				}
-				for _, g := range groups {
-					n += len(g.rows)
-					segs = append(segs, segment{strings.Split(g.title, " · ")[0], strconv.Itoa(len(g.rows))})
-				}
-				segs[0].count = strconv.Itoa(n)
-				if a.mobileTab >= len(segs) {
-					a.mobileTab = 0
-				}
-				segments(c, "mobile-tabs", &a.mobileTab, segs)
-				ui.Box(c).Grow(1).Height(1)
-				ui.SearchField(c.Key("mobile-filter"), &a.mobileFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
+				},
+				help: func() {
+					helpSection(locales.MobileHelpReadOnly(), "", true, func() {
+						helpRow(locales.MobileHelpReadOnly(), locales.MobileHelpReadOnlyCaption(), true)
+					})
+				},
 			})
 		})
-		a.canvasScroll(c, "mobile-scroll", func() {
-			ui.Column(c).Gap(18).Padding(4, 28, 24, 28).Children(func() {
-				columns(c, 12, func() {
-					switch {
-					case a.Snapshot == nil:
-						if a.Scanning {
-							toolNote(c, locales.Checking())
-						} else {
-							toolNote(c, locales.NotChecked())
+		ui.Column().Style(s.NoShrink(true), s.Padding(20, 28, 10, 28)).Children(func() {
+			ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Wrap(isNarrow)).Children(func() {
+				ui.Watch(func() [2]int {
+					a.readSnap()
+					a.readGeneral()
+					m := a.mobileState()
+					devices := a.currentMobileDevices(m)
+					groups := a.mobileGroups(m)
+					n := 1 + len(groups)
+					if len(devices) > 0 || len(m.Xcodes) > 0 || m.Android != nil {
+						n++
+					}
+					return [2]int{n, a.mobileTab}
+				}, func(v, _ [2]int) {
+					if v[1] >= v[0] {
+						a.mobileTab = 0
+						tabSig.Set(0)
+					}
+				})
+				ui.DynamicOn(func() string {
+					a.readSnap()
+					a.readGeneral()
+					m := a.mobileState()
+					devices := a.currentMobileDevices(m)
+					groups := a.mobileGroups(m)
+					showDevicesGroup := len(devices) > 0 || len(m.Xcodes) > 0 || m.Android != nil
+					var b strings.Builder
+					if showDevicesGroup {
+						b.WriteString("dev:")
+						b.WriteString(strconv.Itoa(len(devices)))
+					}
+					for _, g := range groups {
+						b.WriteByte('|')
+						b.WriteString(g.title)
+						b.WriteByte(':')
+						b.WriteString(strconv.Itoa(len(g.rows)))
+					}
+					return b.String()
+				}, func(_ string) {
+					m := a.mobileState()
+					devices := a.currentMobileDevices(m)
+					groups := a.mobileGroups(m)
+					showDevicesGroup := len(devices) > 0 || len(m.Xcodes) > 0 || m.Android != nil
+					n := len(devices)
+					segs := []segment{{locales.TabAll(), ""}}
+					if showDevicesGroup {
+						segs = append(segs, segment{locales.MobileDevicesTab(), strconv.Itoa(len(devices))})
+					}
+					for _, g := range groups {
+						n += len(g.rows)
+						segs = append(segs, segment{strings.Split(g.title, " · ")[0], strconv.Itoa(len(g.rows))})
+					}
+					segs[0].count = strconv.Itoa(n)
+					segments("mobile-tabs", tabSig, segs)
+				})
+				ui.Box().Style(s.Grow(1), s.Height(1))
+				ui.SearchField(filterSig).Placeholder(locales.CleanupFilter()).
+					Key("mobile-filter").Ref(&a.filterField).Style(s.Height(controlHeight), s.Width(200))
+			})
+		})
+		a.canvasScroll("mobile-scroll", func() {
+			ui.Column().Style(s.Gap(18), s.Padding(4, 28, 24, 28)).Children(func() {
+				ui.Dynamic(func() {
+					a.readSnap()
+					a.readGeneral()
+					a.readOps()
+					m := a.mobileState()
+					devices := a.currentMobileDevices(m)
+					groups := a.mobileGroups(m)
+					showDevicesGroup := len(devices) > 0 || len(m.Xcodes) > 0 || m.Android != nil
+					var removable []cleanup.Candidate
+					for _, cand := range a.candidates() {
+						if cand.Kind == cleanup.Cache && slices.Contains(mobileCaches, cand.ID) {
+							removable = append(removable, cand)
 						}
-					case len(groups) == 0 && len(devices) == 0:
-						toolNote(c, locales.MobileNone())
-					default:
-						a.mobileTable(c, m, devices, showDevicesGroup, groups)
 					}
-				}, func() {
-					if a.Snapshot != nil {
-						mobileInstall(c, m)
-					}
-					a.mobileDiagnostics(c, m)
-					a.mobileEnv(c, m)
-					a.mobileRemovable(c, m, removable)
+					columns(12, func() {
+						switch {
+						case a.Snapshot == nil:
+							if a.Scanning {
+								toolNote(locales.Checking())
+							} else {
+								toolNote(locales.NotChecked())
+							}
+						case len(groups) == 0 && len(devices) == 0:
+							toolNote(locales.MobileNone())
+						default:
+							a.mobileTable(m, devices, showDevicesGroup, groups)
+						}
+					}, func() {
+						if a.Snapshot != nil {
+							mobileInstall(m)
+						}
+						a.mobileDiagnostics(m)
+						a.mobileEnv(m)
+						a.mobileRemovable(m, removable)
+					})
 				})
 			})
 		})
@@ -352,33 +428,31 @@ func (a *App) mobileView(c *ui.Context, p page) {
 }
 
 // mobileTable renders the Devices & simulators group followed by the SDK groups.
-func (a *App) mobileTable(c *ui.Context, m inventory.MobileState, devices []detect.MobileDevice, showDevicesGroup bool, groups []mobileGroup) {
-	pal := Colors(c.Theme())
+func (a *App) mobileTable(m inventory.MobileState, devices []detect.MobileDevice, showDevicesGroup bool, groups []mobileGroup) {
 	filter := strings.ToLower(strings.TrimSpace(a.mobileFilter))
 	shown := 0
 	groupTabOffset := 1
 	if showDevicesGroup {
 		groupTabOffset = 2
 	}
-	ui.Column(c).Gap(12).Children(func() {
+	ui.Column().Style(s.Gap(12)).Children(func() {
 		if showDevicesGroup && (a.mobileTab == 0 || a.mobileTab == 1) {
 			filtered := slices.DeleteFunc(slices.Clone(devices), func(d detect.MobileDevice) bool {
 				return filter != "" && !strings.Contains(strings.ToLower(d.Name+" "+d.Runtime+" "+d.Platform+" "+d.ID), filter)
 			})
 			if len(filtered) > 0 || a.mobileTab == 1 {
-				groupIsland(c, "mobile-devices", func() {
-					groupIslandHeader(c, nil, locales.MobileDevicesGroup(), func() {
-						ui.Text(c, strconv.Itoa(len(filtered))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-					})
+				titledGroupIsland("mobile-devices", nil, locales.MobileDevicesGroup(), func() {
+					ui.Text(strconv.Itoa(len(filtered))).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
+				}, func() {
 					if a.mobileDevicesErr != "" {
-						cardNote(c, a.mobileDevicesErr)
+						cardNote(a.mobileDevicesErr)
 					}
 					if len(filtered) == 0 {
-						cardNote(c, locales.MobileDevicesNone())
+						cardNote(locales.MobileDevicesNone())
 					}
 					for _, dev := range filtered {
 						d := dev
-						a.mobileDeviceRow(c, m, d)
+						a.mobileDeviceRow(m, d)
 						shown++
 					}
 				})
@@ -414,13 +488,12 @@ func (a *App) mobileTable(c *ui.Context, m inventory.MobileState, devices []dete
 				groupSize = formatBytes(size)
 			}
 			grp, grpRows, grpSize := g, rows, groupSize
-			groupIsland(c, "mobile-group:"+grp.title, func() {
-				groupIslandHeader(c, nil, grp.title, func() {
-					ui.Text(c, grpSize).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-					if a.Shell != nil {
-						ui.Box(c).Width(50).Shrink(0)
-					}
-				})
+			titledGroupIsland("mobile-group:"+grp.title, nil, grp.title, func() {
+				ui.Text(grpSize).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
+				if a.Shell != nil {
+					ui.Box().Style(s.Width(50), s.NoShrink(true))
+				}
+			}, func() {
 				for _, r := range grpRows {
 					size := "—" // nothing on disk to count
 					switch {
@@ -430,35 +503,34 @@ func (a *App) mobileTable(c *ui.Context, m inventory.MobileState, devices []dete
 						size = "…"
 					}
 					rowKey := grp.title + ":" + r.name + ":" + r.path
-					ui.Row(c.Key(rowKey)).Gap(12).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-						ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-							clipped(c, r.name).FontSize(13)
-							clipped(c, r.about).FontSize(10.5).TextColor(pal.TextFaint)
+					ui.Row().Key(rowKey).Style(s.Gap(12), s.Padding(6, 16), s.MinHeight(44), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+						ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+							clipped(r.name).Style(s.FontSize(13))
+							clipped(r.about).Style(s.FontSize(10.5), s.TextColor(pal.TextFaint))
 						})
 						if r.xcode != nil && !r.xcode.Selected {
 							if plan, ok := ops.SwitchXcodePlan(*r.xcode, a.detect("mobile")); ok {
-								ui.Button(c.Key("xcode-use:"+r.xcode.Path), locales.MobileXcodeUse()).Height(rowControlHeight).Shrink(0).OnClick(func() {
+								ui.Button(locales.MobileXcodeUse()).Key("xcode-use:"+r.xcode.Path).Style(s.Height(rowControlHeight), s.NoShrink(true)).OnClick(func() {
 									a.Propose(plan)
 								})
 							}
 						}
-						ui.Text(c, size).Font(FontMono).FontSize(12).Shrink(0).SingleLine()
-						a.pathActions(c, rowKey, r.path)
+						ui.Text(size).Style(s.Font(FontMono), s.FontSize(12), s.NoShrink(true), s.SingleLine(true))
+						a.pathActions(rowKey, r.path)
 					})
 				}
 			})
 			shown += len(rows)
 		}
 		if shown == 0 && a.mobileTab != 1 {
-			groupIsland(c, "mobile-none", func() {
-				cardNote(c, locales.NothingMatches())
+			groupIsland("mobile-none", func() {
+				cardNote(locales.NothingMatches())
 			})
 		}
 	})
 }
 
-func (a *App) mobileDeviceRow(c *ui.Context, m inventory.MobileState, d detect.MobileDevice) {
-	pal := Colors(c.Theme())
+func (a *App) mobileDeviceRow(m inventory.MobileState, d detect.MobileDevice) {
 	kindLabel := locales.MobileDeviceAndroidAvd()
 	switch d.Kind {
 	case "physical":
@@ -484,24 +556,24 @@ func (a *App) mobileDeviceRow(c *ui.Context, m inventory.MobileState, d detect.M
 		sdkRoot = m.Android.Root
 	}
 	busy := a.mobileDeviceBusy[d.ID]
-	ui.Row(c.Key("mdev:"+d.Kind+":"+d.ID)).Gap(10).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			clipped(c, d.Name).FontSize(13)
-			clipped(c, about).FontSize(10.5).TextColor(pal.TextFaint)
+	ui.Row().Key("mdev:"+d.Kind+":"+d.ID).Style(s.Gap(10), s.Padding(6, 16), s.MinHeight(44), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			clipped(d.Name).Style(s.FontSize(13))
+			clipped(about).Style(s.FontSize(10.5), s.TextColor(pal.TextFaint))
 		})
-		aiTag(c, statusText, statusBg, statusFg).Shrink(0)
+		aiTag(statusText, statusBg, statusFg).Style(s.NoShrink(true))
 		if a.ControlMobileDevice != nil && (d.Kind == "ios-sim" || d.Kind == "android-avd") {
 			switch {
 			case busy == "starting":
-				ui.Button(c.Key("mdev-act:"+d.ID), locales.MobileDeviceStarting()).Height(rowControlHeight).Shrink(0).Disabled(true)
+				ui.Button(locales.MobileDeviceStarting()).Key("mdev-act:"+d.ID).Style(s.Height(rowControlHeight), s.NoShrink(true)).Disabled(true)
 			case busy == "stopping":
-				ui.Button(c.Key("mdev-act:"+d.ID), locales.MobileDeviceStopping()).Height(rowControlHeight).Shrink(0).Disabled(true)
+				ui.Button(locales.MobileDeviceStopping()).Key("mdev-act:"+d.ID).Style(s.Height(rowControlHeight), s.NoShrink(true)).Disabled(true)
 			case d.State == "booted" && (d.Kind == "ios-sim" || d.Serial != ""):
-				ui.Button(c.Key("mdev-act:"+d.ID), locales.MobileDeviceStop()).Height(rowControlHeight).Shrink(0).OnClick(func() {
+				ui.Button(locales.MobileDeviceStop()).Key("mdev-act:"+d.ID).Style(s.Height(rowControlHeight), s.NoShrink(true)).OnClick(func() {
 					a.triggerMobileDevice(m, d.Kind, "stop", d.ID, d.Serial, sdkRoot)
 				})
 			case d.State != "booted":
-				ui.Button(c.Key("mdev-act:"+d.ID), locales.MobileDeviceStart()).Height(rowControlHeight).Shrink(0).OnClick(func() {
+				ui.Button(locales.MobileDeviceStart()).Key("mdev-act:"+d.ID).Style(s.Height(rowControlHeight), s.NoShrink(true)).OnClick(func() {
 					a.triggerMobileDevice(m, d.Kind, "start", d.ID, d.Serial, sdkRoot)
 				})
 			}
@@ -521,12 +593,16 @@ func (a *App) triggerMobileDevice(m inventory.MobileState, kind, action, id, ser
 	} else {
 		a.mobileDeviceBusy[id] = "stopping"
 	}
+	a.Notify()
 	a.ControlMobileDevice(kind, action, id, serial, sdkRoot, func(err error) {
 		delete(a.mobileDeviceBusy, id)
 		if err != nil {
 			a.planErr = err.Error()
+			a.NotifyOps()
+			a.Notify()
 			return
 		}
+		a.Notify()
 		a.refreshMobileDevices(m)
 		if kind == "android-avd" && action == "start" && a.SecretTimer != nil {
 			a.SecretTimer(3*time.Second, func() {
@@ -540,15 +616,13 @@ func (a *App) triggerMobileDevice(m inventory.MobileState, kind, action, id, ser
 
 // mobileDiagnostics shows on-demand Flutter doctor checks and Android SDK
 // license status/acceptance.
-func (a *App) mobileDiagnostics(c *ui.Context, m inventory.MobileState) {
+func (a *App) mobileDiagnostics(m inventory.MobileState) {
 	hasFlutter := m.Flutter != nil
 	hasAndroid := m.Android != nil && !m.Android.Missing
 	if !hasFlutter && !hasAndroid {
 		return
 	}
-	t := c.Theme()
-	pal := Colors(t)
-	listCard(c, locales.MobileDiagnostics(), "", func() {
+	listCard(locales.MobileDiagnostics(), "", func() {
 		if hasFlutter {
 			caption := locales.MobileFlutterDoctorCaption()
 			switch {
@@ -562,31 +636,33 @@ func (a *App) mobileDiagnostics(c *ui.Context, m inventory.MobileState) {
 				caption = locales.MobileFlutterDoctorIssues(a.flutterDoctor.Issues)
 			}
 			flutterBin := m.Flutter.Path
-			listRow(c, locales.MobileFlutterDoctor(), false, caption, func() {
+			listRow(locales.MobileFlutterDoctor(), false, caption, func() {
 				if a.RunFlutterDoctor != nil {
-					ui.Button(c.Key("flutter-doctor-run"), locales.MobileFlutterDoctorRun()).Height(rowControlHeight).Shrink(0).Disabled(a.flutterDoctorBusy).OnClick(func() {
+					ui.Button(locales.MobileFlutterDoctorRun()).Key("flutter-doctor-run").Style(s.Height(rowControlHeight), s.NoShrink(true)).Disabled(a.flutterDoctorBusy).OnClick(func() {
 						a.flutterDoctorBusy = true
+						a.Notify()
 						a.RunFlutterDoctor(flutterBin, func(res detect.FlutterDoctorResult) {
 							a.flutterDoctorBusy = false
 							copyRes := res
 							a.flutterDoctor = &copyRes
+							a.Notify()
 						})
 					})
 				}
 			})
 			if doc := a.flutterDoctor; doc != nil && (len(doc.Checks) > 0 || doc.Output != "") {
-				ui.Column(c.Key("flutter-doctor-results")).Gap(6).Padding(8, 14, 10, 14).Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+				ui.Column().Key("flutter-doctor-results").Style(s.Gap(6), s.Padding(8, 14, 10, 14), s.Background(pal.Subtle), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
 					for i, ch := range doc.Checks {
-						icon, color := "check", t.Success
+						icon, color := "check", s.Palette.Success
 						switch ch.Status {
 						case "warn":
-							icon, color = "triangle-alert", t.Warning
+							icon, color = "triangle-alert", s.Palette.Warning
 						case "fail":
-							icon, color = "x", t.Danger
+							icon, color = "x", s.Palette.Danger
 						}
-						ui.Row(c.Key("fdoc-chk:" + strconv.Itoa(i))).Gap(6).AlignItems(ui.Center).Children(func() {
-							ui.Icon(c, Icon(icon)).Size(12, 12).Shrink(0).TextColor(color)
-							clipped(c, ch.Summary).FontSize(11).TextColor(pal.MonoText).Grow(1).MinWidth(0)
+						ui.Row().Key("fdoc-chk:"+strconv.Itoa(i)).Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+							ui.Icon(Icon(icon)).Style(s.Width(12), s.Height(12), s.NoShrink(true), s.TextColor(color))
+							clipped(ch.Summary).Style(s.FontSize(11), s.TextColor(pal.MonoText), s.Grow(1), s.MinWidth(0))
 						})
 					}
 					if doc.Output != "" {
@@ -594,20 +670,19 @@ func (a *App) mobileDiagnostics(c *ui.Context, m inventory.MobileState) {
 						if a.flutterDoctorExpanded {
 							toggleLabel = locales.MobileFlutterHideOutput()
 						}
-						ui.Row(c).AlignItems(ui.Center).Children(func() {
-							b := ui.ButtonBase(c.Key("flutter-doctor-toggle")).Padding(2, 6).Radius(5).Label(toggleLabel).OnClick(func() {
+						ui.Row().Style(s.Align(s.Center)).Children(func() {
+							ui.ButtonBase().Key("flutter-doctor-toggle").
+								Style(s.Padding(2, 6), s.Radius(5), s.Hover(s.Background(pal.Muted)), colorFade).
+								Label(toggleLabel).OnClick(func() {
 								a.flutterDoctorExpanded = !a.flutterDoctorExpanded
-							})
-							if b.Hovered() {
-								b.Background(pal.Muted)
-							}
-							b.Children(func() {
-								ui.Text(c, toggleLabel).FontSize(11).TextColor(Accent).SingleLine()
+								a.Notify()
+							}).Children(func() {
+								ui.Text(toggleLabel).Style(s.FontSize(11), s.TextColor(Accent), s.SingleLine(true))
 							})
 						})
 						if a.flutterDoctorExpanded {
-							ui.Column(c).Padding(8, 10).Radius(8).Background(t.Background).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-								ui.Text(c, doc.Output).Font(FontMono).FontSize(10.5).TextColor(pal.MonoText).Wrap()
+							ui.Column().Style(s.Padding(8, 10), s.Radius(8), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(pal.Line)).Children(func() {
+								ui.Text(doc.Output).Style(s.Font(FontMono), s.FontSize(10.5), s.TextColor(pal.MonoText))
 							})
 						}
 					}
@@ -617,15 +692,15 @@ func (a *App) mobileDiagnostics(c *ui.Context, m inventory.MobileState) {
 		if hasAndroid {
 			sdk := m.Android
 			caption := tilde(filepath.Join(sdk.Root, "licenses"), a.Home)
-			listRow(c, locales.MobileAndroidLicenses(), false, caption, func() {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+			listRow(locales.MobileAndroidLicenses(), false, caption, func() {
+				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 					if sdk.LicensesAccepted {
-						aiTag(c, locales.MobileAndroidLicensesOk(), pal.SuccessSoft, pal.SuccessText).Shrink(0)
+						aiTag(locales.MobileAndroidLicensesOk(), pal.SuccessSoft, pal.SuccessText).Style(s.NoShrink(true))
 					} else {
-						aiTag(c, locales.MobileAndroidLicensesMissing(), pal.WarningSoft, pal.WarningText).Shrink(0)
+						aiTag(locales.MobileAndroidLicensesMissing(), pal.WarningSoft, pal.WarningText).Style(s.NoShrink(true))
 						if a.BuildPlan != nil {
 							sdkRoot := sdk.Root
-							ui.Button(c.Key("android-accept-licenses"), locales.MobileAndroidLicensesAccept()).Height(rowControlHeight).Shrink(0).OnClick(func() {
+							ui.Button(locales.MobileAndroidLicensesAccept()).Key("android-accept-licenses").Style(s.Height(rowControlHeight), s.NoShrink(true)).OnClick(func() {
 								a.acceptAndroidLicenses(sdkRoot)
 							})
 						}
@@ -639,7 +714,7 @@ func (a *App) mobileDiagnostics(c *ui.Context, m inventory.MobileState) {
 // mobileInstall links the official install pages of the tools not found:
 // their installers are large and ask along the way, so Hearth does not
 // run them.
-func mobileInstall(c *ui.Context, m inventory.MobileState) {
+func mobileInstall(m inventory.MobileState) {
 	type link struct{ name, about, url string }
 	var links []link
 	if xcodeHere && len(m.Xcodes) == 0 {
@@ -654,19 +729,19 @@ func mobileInstall(c *ui.Context, m inventory.MobileState) {
 	if len(links) == 0 {
 		return
 	}
-	listCard(c, locales.MobileInstall(), "", func() {
+	listCard(locales.MobileInstall(), "", func() {
 		for _, l := range links {
-			listRow(c, l.name, false, l.about, func() {
-				ui.Link(c.Key("install:"+l.name), locales.MobileInstallOpen()+" ↗", l.url).FontSize(12.5).Shrink(0)
+			listRow(l.name, false, l.about, func() {
+				ui.Link(locales.MobileInstallOpen()+" ↗", l.url).Key("install:"+l.name).Style(s.FontSize(12.5), s.NoShrink(true))
 			})
 		}
-		cardNote(c, locales.MobileInstallNote())
+		cardNote(locales.MobileInstallNote())
 	})
 }
 
 // mobileEnv is what decides which SDK and JDK the builds take.
-func (a *App) mobileEnv(c *ui.Context, m inventory.MobileState) {
-	listCard(c, locales.MobileEnv(), "", func() {
+func (a *App) mobileEnv(m inventory.MobileState) {
+	listCard(locales.MobileEnv(), "", func() {
 		if sdk := m.Android; sdk != nil {
 			state := locales.MobileDirExists()
 			if sdk.Missing {
@@ -674,21 +749,21 @@ func (a *App) mobileEnv(c *ui.Context, m inventory.MobileState) {
 			}
 			root := sdk.Root
 			if sdk.Var != "" {
-				listRow(c, sdk.Var, true, tilde(root, a.Home)+" · "+state, func() {
+				listRow(sdk.Var, true, tilde(root, a.Home)+" · "+state, func() {
 					if root != "" {
-						a.pathActions(c, "mobile-android", root)
+						a.pathActions("mobile-android", root)
 					}
 				})
 			} else {
-				listRow(c, "ANDROID_HOME", true, locales.MobileUnset()+" · "+tilde(root, a.Home), func() {
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+				listRow("ANDROID_HOME", true, locales.MobileUnset()+" · "+tilde(root, a.Home), func() {
+					ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 						if !sdk.Missing && root != "" && a.BuildPlan != nil {
-							ui.Button(c.Key("mobile-android-set"), locales.EnvVarSetButton()).Height(rowControlHeight).Shrink(0).OnClick(func() {
+							ui.Button(locales.EnvVarSetButton()).Key("mobile-android-set").Style(s.Height(rowControlHeight), s.NoShrink(true)).OnClick(func() {
 								a.setEnvVar("ANDROID_HOME", root)
 							})
 						}
 						if root != "" {
-							a.pathActions(c, "mobile-android", root)
+							a.pathActions("mobile-android", root)
 						}
 					})
 				})
@@ -705,21 +780,21 @@ func (a *App) mobileEnv(c *ui.Context, m inventory.MobileState) {
 			}
 		}
 		activeJava := a.activeJavaHome()
-		listRow(c, locales.MobileJavaHome(), false, javaHome, func() {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+		listRow(locales.MobileJavaHome(), false, javaHome, func() {
+			ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 				if activeJava != "" && a.BuildPlan != nil {
 					if javaRaw == "" {
-						ui.Button(c.Key("mobile-javahome-set"), locales.EnvVarSetButton()).Height(rowControlHeight).Shrink(0).OnClick(func() {
+						ui.Button(locales.EnvVarSetButton()).Key("mobile-javahome-set").Style(s.Height(rowControlHeight), s.NoShrink(true)).OnClick(func() {
 							a.setEnvVar("JAVA_HOME", activeJava)
 						})
 					} else if activeJava != a.javaHome() {
-						ui.Button(c.Key("mobile-javahome-fix"), locales.EnvVarFixButton()).Height(rowControlHeight).Shrink(0).OnClick(func() {
+						ui.Button(locales.EnvVarFixButton()).Key("mobile-javahome-fix").Style(s.Height(rowControlHeight), s.NoShrink(true)).OnClick(func() {
 							a.setEnvVar("JAVA_HOME", activeJava)
 						})
 					}
 				}
 				if javaRaw != "" {
-					a.pathActions(c, "mobile-javahome", javaRaw)
+					a.pathActions("mobile-javahome", javaRaw)
 				}
 			})
 		})
@@ -730,8 +805,8 @@ func (a *App) mobileEnv(c *ui.Context, m inventory.MobileState) {
 			}
 		}
 		if devDir != "" {
-			listRow(c, "xcode-select", true, devDir, func() {
-				a.pathActions(c, "mobile-xcode-select", devDir)
+			listRow("xcode-select", true, devDir, func() {
+				a.pathActions("mobile-xcode-select", devDir)
 			})
 		}
 	})
@@ -740,9 +815,8 @@ func (a *App) mobileEnv(c *ui.Context, m inventory.MobileState) {
 // mobileRemovable is what Cleanup offers of mobile development, the older
 // simulators, unused Android system images, direct DerivedData cleanup, and
 // the way to Cleanup.
-func (a *App) mobileRemovable(c *ui.Context, m inventory.MobileState, caches []cleanup.Candidate) {
-	t := c.Theme()
-	listCard(c, locales.MobileStorageCleanup(), "", func() {
+func (a *App) mobileRemovable(m inventory.MobileState, caches []cleanup.Candidate) {
+	listCard(locales.MobileStorageCleanup(), "", func() {
 		newest := newestRuntimes(m.Runtimes)
 		shown := 0
 		for _, rt := range m.Runtimes {
@@ -754,9 +828,9 @@ func (a *App) mobileRemovable(c *ui.Context, m inventory.MobileState, caches []c
 			if size, ok := a.pathSize(rt.Path); ok {
 				caption = formatBytes(size) + " · " + caption
 			}
-			listRow(c, locales.MobileOldSimulator(), false, caption, func() {
+			listRow(locales.MobileOldSimulator(), false, caption, func() {
 				if a.BuildPlan != nil {
-					ui.Button(c.Key("remove-sim:"+runtime.ID+":"+runtime.Path+":"+runtime.Platform+":"+runtime.Version), locales.RemoveEllipsis()).Height(rowControlHeight).Shrink(0).
+					ui.Button(locales.RemoveEllipsis()).Key("remove-sim:"+runtime.ID+":"+runtime.Path+":"+runtime.Platform+":"+runtime.Version).Style(s.Height(rowControlHeight), s.NoShrink(true)).
 						OnClick(func() { a.removeSimRuntime(runtime) })
 				}
 			})
@@ -772,9 +846,9 @@ func (a *App) mobileRemovable(c *ui.Context, m inventory.MobileState, caches []c
 				if size, ok := a.pathSize(img.Path); ok {
 					caption = formatBytes(size) + " · " + caption
 				}
-				listRow(c, locales.MobileUnusedImage(), false, caption, func() {
+				listRow(locales.MobileUnusedImage(), false, caption, func() {
 					if a.BuildPlan != nil {
-						ui.Button(c.Key("remove-img:"+part.Path), locales.RemoveEllipsis()).Height(rowControlHeight).Shrink(0).
+						ui.Button(locales.RemoveEllipsis()).Key("remove-img:"+part.Path).Style(s.Height(rowControlHeight), s.NoShrink(true)).
 							OnClick(func() { a.removeAndroidImage(sdk.Root, part) })
 					}
 				})
@@ -783,10 +857,10 @@ func (a *App) mobileRemovable(c *ui.Context, m inventory.MobileState, caches []c
 		}
 		for _, cand := range caches {
 			cd := cand
-			listRow(c, cacheName(cd.ID), false, formatBytes(cd.Frees())+" · "+locales.MobileRestorable(), func() {
+			listRow(cacheName(cd.ID), false, formatBytes(cd.Frees())+" · "+locales.MobileRestorable(), func() {
 				if a.BuildPlan != nil && ops.Cleans(cd, a.Snapshot) {
 					title := a.candidateTitle(cd)
-					ui.Button(c.Key("clean-mobile-cache:"+cd.ID), locales.MobileCleanEllipsis()).Height(rowControlHeight).Shrink(0).OnClick(func() {
+					ui.Button(locales.MobileCleanEllipsis()).Key("clean-mobile-cache:"+cd.ID).Style(s.Height(rowControlHeight), s.NoShrink(true)).OnClick(func() {
 						snap, target := a.Snapshot, a.dockerTarget()
 						a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 							return ops.CleanupPlan([]cleanup.Candidate{cd}, []string{title}, snap, env, target, nil)
@@ -797,23 +871,23 @@ func (a *App) mobileRemovable(c *ui.Context, m inventory.MobileState, caches []c
 			shown++
 		}
 		if shown == 0 {
-			cardNote(c, locales.MobileNothing())
+			cardNote(locales.MobileNothing())
 			return
 		}
 		if len(caches) == 0 {
 			return
 		}
-		b := ui.ButtonBase(c.Key("mobile-cleanup")).Column().AlignItems(ui.Start).Gap(1).Padding(9, 12, 9, 14).BorderWidth(1, 0, 0, 0).BorderColor(Colors(t).Line).
-			Label(locales.MobileOpenCleanup()).OnClick(func() {
+		ui.ButtonBase().Key("mobile-cleanup").Style(
+			s.Direction(s.Vertical), s.Align(s.Start), s.Gap(1), s.Padding(9, 12, 9, 14),
+			s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0),
+			s.Hover(s.Background(pal.RowHover)), colorFade,
+		).Label(locales.MobileOpenCleanup()).OnClick(func() {
 			a.cleanupTab = slices.Index(cleanupGroups, cleanup.Caches) + 1
+			a.Notify()
 			a.router.Push(cleanupPage)
-		})
-		if b.Hovered() {
-			b.Background(Colors(t).Subtle)
-		}
-		b.Children(func() {
-			ui.Text(c, locales.MobileOpenCleanup()).FontSize(13).TextColor(Accent).SingleLine()
-			ui.Text(c, locales.MobileOpenCleanupCaption()).FontSize(11.5).TextColor(Colors(t).TextFaint).SingleLine()
+		}).Children(func() {
+			ui.Text(locales.MobileOpenCleanup()).Style(s.FontSize(13), s.TextColor(Accent), s.SingleLine(true))
+			ui.Text(locales.MobileOpenCleanupCaption()).Style(s.FontSize(11.5), s.TextColor(pal.TextFaint), s.SingleLine(true))
 		})
 	})
 }

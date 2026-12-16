@@ -69,7 +69,7 @@ func TestWorkingIslandKeepsHeaderAndToolbarPinned(t *testing.T) {
 			t.Fatal("missing worker-02 row")
 		}
 
-		tt.Scroll(rowBefore.X+20, 500, 0, 320)
+		tt.Scroll(ui.Point{X: rowBefore.X + 20, Y: 500}, 0, 320)
 		tt.Advance(500 * time.Millisecond)
 
 		tabAfter, ok := tt.Find(locales.PortsTabDevServers())
@@ -121,7 +121,7 @@ func TestWorkingIslandKeepsHeaderAndToolbarPinned(t *testing.T) {
 			t.Fatal("missing cleanup cache row")
 		}
 
-		tt.Scroll(rowBefore.X+20, 500, 0, 320)
+		tt.Scroll(ui.Point{X: rowBefore.X + 20, Y: 500}, 0, 320)
 		tt.Advance(500 * time.Millisecond)
 
 		tabAfter, ok := tt.Find(locales.CleanupSortLargest())
@@ -169,7 +169,7 @@ func TestWorkingIslandKeepsHeaderAndToolbarPinned(t *testing.T) {
 			t.Fatal("missing PATH entry-02 row")
 		}
 
-		tt.Scroll(rowBefore.X+20, 500, 0, 320)
+		tt.Scroll(ui.Point{X: rowBefore.X + 20, Y: 500}, 0, 320)
 		tt.Advance(500 * time.Millisecond)
 
 		colAfter, ok := tt.Find(locales.EnvPathDirectory())
@@ -213,7 +213,7 @@ func TestWorkingIslandKeepsHeaderAndToolbarPinned(t *testing.T) {
 			t.Fatal("missing Rust row in setup catalog")
 		}
 
-		tt.Scroll(rowBefore.X+40, 500, 0, 320)
+		tt.Scroll(ui.Point{X: rowBefore.X + 40, Y: 500}, 0, 320)
 		tt.Advance(500 * time.Millisecond)
 
 		filterAfter, ok := tt.Find(locales.InstallFilterMissing())
@@ -259,7 +259,7 @@ func TestWorkingIslandKeepsHeaderAndToolbarPinned(t *testing.T) {
 			t.Fatal("missing skill-item-02 row")
 		}
 
-		tt.Scroll(rowBefore.X+20, 500, 0, 320)
+		tt.Scroll(ui.Point{X: rowBefore.X + 20, Y: 500}, 0, 320)
 		tt.Advance(500 * time.Millisecond)
 
 		tabAfter, ok := tt.Find("Claude Code")
@@ -293,14 +293,14 @@ func TestCanvasScrollTracksOffsetAndPinsTabs(t *testing.T) {
 		if !ok {
 			t.Fatal("missing Settings AutoScan row")
 		}
-		if y := a.pageScrollState("settings-scroll").Y; y > 0.5 {
+		if y := a.pageScrollState("settings-scroll").Y(); y > 0.5 {
 			t.Fatalf("expected settings scroll at top initially, got %.2f", y)
 		}
 
-		tt.Scroll(bodyBefore.X+40, 420, 0, 260)
+		tt.Scroll(ui.Point{X: bodyBefore.X + 40, Y: 420}, 0, 260)
 		tt.Advance(500 * time.Millisecond)
 
-		if y := a.pageScrollState("settings-scroll").Y; y <= 0.5 {
+		if y := a.pageScrollState("settings-scroll").Y(); y <= 0.5 {
 			t.Fatalf("expected settings-scroll Y > 0.5 after scroll, got %.2f", y)
 		}
 		tabAfter, ok := tt.Find(locales.SettingsTabGeneral())
@@ -342,10 +342,10 @@ func TestCanvasScrollTracksOffsetAndPinsTabs(t *testing.T) {
 			t.Fatal("missing Resources processes card title")
 		}
 
-		tt.Scroll(cardBefore.X+40, 500, 0, 320)
+		tt.Scroll(ui.Point{X: cardBefore.X + 40, Y: 500}, 0, 320)
 		tt.Advance(500 * time.Millisecond)
 
-		if y := a.pageScrollState("resources-scroll").Y; y <= 0.5 {
+		if y := a.pageScrollState("resources-scroll").Y(); y <= 0.5 {
 			t.Fatalf("expected resources-scroll Y > 0.5 after scroll, got %.2f", y)
 		}
 		cardAfter, ok := tt.Find(locales.ResourcesProcsTitle())
@@ -359,7 +359,7 @@ func TestCanvasScrollTracksOffsetAndPinsTabs(t *testing.T) {
 	})
 
 	t.Run("Usage", func(t *testing.T) {
-		now := time.Now()
+		now := time.Unix(1_000_000, 0)
 		a := usageApp(now)
 		day := now.Format(time.DateOnly)
 		for i := range 15 {
@@ -385,10 +385,10 @@ func TestCanvasScrollTracksOffsetAndPinsTabs(t *testing.T) {
 			t.Fatal("missing Usage By project card")
 		}
 
-		tt.Scroll(cardBefore.X+40, 420, 0, 320)
+		tt.Scroll(ui.Point{X: cardBefore.X + 40, Y: 420}, 0, 320)
 		tt.Advance(500 * time.Millisecond)
 
-		if y := a.pageScrollState("usage-scroll").Y; y <= 0.5 {
+		if y := a.pageScrollState("usage-scroll").Y(); y <= 0.5 {
 			t.Fatalf("expected usage-scroll Y > 0.5 after scroll, got %.2f", y)
 		}
 		filterAfter, ok := tt.Find(locales.UsageMetricCost())
@@ -555,7 +555,7 @@ func TestHeaderStatusPillStandard(t *testing.T) {
 func scrollAndClick(t *testing.T, tt *ui.Tester, label string) {
 	t.Helper()
 	if r, ok := tt.Find(label); ok && r.Y+r.H > 750 {
-		tt.Scroll(r.X+r.W/2, 400, 0, r.Y-500)
+		tt.Scroll(ui.Point{X: r.X + r.W/2, Y: 400}, 0, r.Y-500)
 		tt.Frame()
 	}
 	if err := tt.Click(label); err != nil {

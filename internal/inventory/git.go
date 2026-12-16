@@ -15,6 +15,8 @@ type GitState struct {
 	Helpers []string `json:",omitempty"`
 	// GitHub is GitHub CLI's copy in the terminal; nil when none.
 	GitHub *GitHubCLI `json:",omitempty"`
+	// GitLab is GitLab CLI (glab)'s copy in the terminal; nil when none.
+	GitLab *GitLabCLI `json:",omitempty"`
 	// Hosts are concrete Host entries parsed from ~/.ssh/config (and included files).
 	Hosts []SSHHost `json:",omitempty"`
 	// Keys are the SSH keys in ~/.ssh, by their public halves.
@@ -34,6 +36,16 @@ type GitHubCLI struct {
 
 // GitHubHost is a host gh is signed in to.
 type GitHubHost struct{ Host, User string }
+
+// GitLabCLI is glab as found, with the hosts it is signed in to.
+type GitLabCLI struct {
+	Path, Version string
+	// Hosts are as "gitlab.com" or self-hosted domains, with the account, never the token.
+	Hosts []GitLabHost `json:",omitempty"`
+}
+
+// GitLabHost is a host glab is signed in to.
+type GitLabHost struct{ Host, User string }
 
 // SSHHost is one concrete Host entry from ~/.ssh/config or its included files.
 type SSHHost struct {

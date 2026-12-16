@@ -1,11 +1,13 @@
 package localproxy
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"errors"
 	"fmt"
 	"html"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -65,6 +67,15 @@ type Server struct {
 	dns       *testDNS
 	transport *http.Transport
 	serveWG   sync.WaitGroup
+	tap       *TrafficBuffer
+}
+
+// SetTrafficTap attaches an optional in-memory TrafficBuffer. When tap is nil
+// or disabled, serveHTTP incurs zero capture overhead.
+func (s *Server) SetTrafficTap(tap *TrafficBuffer) {
+	s.mu.Lock()
+	s.tap = tap
+	s.mu.Unlock()
 }
 
 // NewServer constructs an idle Server. Call Reconcile to start/update routes.
@@ -338,6 +349,40 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		Host:   fmt.Sprintf("127.0.0.1:%d", route.TargetPort),
 	}
 
+	s.mu.RLock()
+	tap := s.tap
+	s.mu.RUnlock()
+
+	capturing := tap != nil && tap.Enabled()
+	var (
+		start       time.Time
+		reqBodyCopy []byte
+		reqTrunc    bool
+		reqHeaders  http.Header
+		respBody    []byte
+		respTrunc   bool
+		respHeaders http.Header
+		statusCode  int
+	)
+	if capturing {
+		start = time.Now()
+		reqHeaders = r.Header.Clone()
+		maxCap := tap.MaxBodyBytes()
+		if r.Body != nil {
+			raw, rerr := io.ReadAll(io.LimitReader(r.Body, int64(maxCap)+1))
+			if rerr == nil && len(raw) > 0 {
+				if len(raw) > maxCap {
+					reqBodyCopy = append([]byte(nil), raw[:maxCap]...)
+					reqTrunc = true
+					r.Body = io.NopCloser(io.MultiReader(bytes.NewReader(raw), r.Body))
+				} else {
+					reqBodyCopy = raw
+					r.Body = io.NopCloser(bytes.NewReader(raw))
+				}
+			}
+		}
+	}
+
 	proxy := &httputil.ReverseProxy{
 		Transport:     s.transport,
 		FlushInterval: -1, // immediate flushing for SSE and streaming dev endpoints
@@ -351,14 +396,66 @@ func (s *Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 				pr.Out.Header.Set("X-Forwarded-Proto", "http")
 			}
 		},
+		ModifyResponse: func(resp *http.Response) error {
+			if !capturing {
+				return nil
+			}
+			statusCode = resp.StatusCode
+			respHeaders = resp.Header.Clone()
+			// Avoid buffering SSE streams; record headers and status immediately.
+			if strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")), "text/event-stream") {
+				return nil
+			}
+			maxCap := tap.MaxBodyBytes()
+			raw, rerr := io.ReadAll(io.LimitReader(resp.Body, int64(maxCap)+1))
+			if rerr == nil {
+				if len(raw) > maxCap {
+					respBody = append([]byte(nil), raw[:maxCap]...)
+					respTrunc = true
+					resp.Body = io.NopCloser(io.MultiReader(bytes.NewReader(raw), resp.Body))
+				} else {
+					respBody = raw
+					resp.Body = io.NopCloser(bytes.NewReader(raw))
+				}
+			}
+			return nil
+		},
 		ErrorHandler: func(rw http.ResponseWriter, req *http.Request, err error) {
 			if errors.Is(err, context.Canceled) {
 				return
+			}
+			if capturing {
+				statusCode = http.StatusBadGateway
 			}
 			writeStoppedTargetPage(rw, route, err)
 		},
 	}
 	proxy.ServeHTTP(w, r)
+
+	if capturing {
+		scheme := "http"
+		if r.TLS != nil {
+			scheme = "https"
+		}
+		tap.Record(TrafficRecord{
+			Timestamp:       start,
+			Source:          detectTrafficSource(r),
+			Method:          r.Method,
+			Scheme:          scheme,
+			Host:            r.Host,
+			Path:            r.URL.Path,
+			Query:           r.URL.RawQuery,
+			TargetAddr:      target.Host,
+			StatusCode:      statusCode,
+			DurationMs:      time.Since(start).Milliseconds(),
+			RequestHeaders:  reqHeaders,
+			ResponseHeaders: respHeaders,
+			RequestBody:     reqBodyCopy,
+			ResponseBody:    respBody,
+			ReqTruncated:    reqTrunc,
+			RespTruncated:   respTrunc,
+		})
+	}
 }
 
 func stripHostPort(host string) string {

@@ -4,9 +4,9 @@ Instructions for AI coding agents working on the Hearth repository (`CLAUDE.md` 
 
 ## Project Overview
 
-Hearth is a free local desktop application (macOS, Windows, Linux) that shows installed dev tools, `PATH` resolution, project version pins, local Docker/Kubernetes/databases, and AI coding agents (skills, MCP, instructions, usage), and applies fixes or installations only after showing a plan and diff.
+Hearth is a free local desktop application (macOS, Windows, Linux) that combines full daily dev tooling in one native app: Docker/Colima/WSL2 and Kubernetes management, a PostgreSQL/MySQL/SQLite/Redis database client (local and remote/prod), an API client and live HTTP/webhook inspector, dev toolchains/`PATH`/project workspaces, system resources, and AI coding agents (skills, MCP, quotas, instructions, usage, plus Hearth MCP 2.0). Discovery stays read-only, and mutating actions run through reviewed plans and diffs.
 
-Stack: **Go 1.27.3+**, [mygo](https://mygo.egoist.dev) v0.11 (native immediate-mode UI, no cgo, no WebView). App dependencies must be pure Go (no cgo) and license-compatible (update `resources/NOTICE.txt` when adding one).
+Stack: **Go 1.27.3+**, [mygo](https://mygo.egoist.dev) v1.0 (native retained signal-based UI, no cgo, no WebView). App dependencies must be pure Go (no cgo) and license-compatible (update `resources/NOTICE.txt` when adding one).
 
 ```
 main.go                 entry point: window, tray, and `hearth mcp` dispatch
@@ -52,6 +52,7 @@ Generated or local paths (do not edit generated files by hand): `locales/catalog
 ## UI & UX Guidelines
 
 - Check [docs/design.md](docs/design.md) for color tokens, window chrome rules, and recurring patterns before changing UI.
+- Reuse shared UI primitives in `internal/ui/` rather than hand-rolling per-screen variants: use `scrollIsland` / `groupIsland` / `groupIslandHeader` (`scroll_layout.go`) for islands, `dialogBase` / `dialogHeader` / `dialogFooter` (`dialog.go`) for dialogs, `styledSelect` / `rowMenu` / `styledPopover` (`menu.go`) for menus and selects, `iconButton` / `headerRefreshButton` / `helpInfoButton` for toolbar and row controls, `warningRow` / `infoBanner` for alerts, and `navListRow` / `projectRow` for list rows. Do not diverge on button styling, island radius/border/padding, or spacing on a single screen; when a pattern appears on 2+ screens, extract a shared helper in `internal/ui/` backed by `theme.go` tokens.
 - Keep action buttons, row heights, icon sizes, and column grids aligned across sibling screens.
 - Never attach unconditional `.Tooltip(x)` that repeats visible text: use `tipIfTruncated` / `clippedTip` for truncated text and `aiTag`s, reserve button/row tooltips for extra context (full path, URL, command, shortcut), and keep tooltips on icon-only controls.
 - Verify long names, localization strings (`en` and `ru` at minimum), empty/loading/error states, scrolling, and both standard (`1280x820`) and narrow (`1000x680`) window sizes. Lock important layout geometry in `ui.NewTester` tests.
@@ -61,6 +62,7 @@ Generated or local paths (do not edit generated files by hand): `locales/catalog
 - Logic (`sources`, `projects`, detectors, parsers, operations): table-driven stdlib tests with fixtures in `testdata/`, fake `run.Runner`, and `t.TempDir()`. Real shell/OS tests use `//go:build integration`.
 - UI: `ui.NewTester` against fake `inventory.Snapshot` fixtures.
 - Test meaningful behavior and invariants rather than chasing coverage percentages.
+- VMPal test VMs: keep only the 3 shared VMs (`macOS 15`, `Windows 11 ARM`, `Ubuntu 24.04`), each with one clean baseline snapshot (`hearth-ready`) taken while shut down (`hasSession: false`). Revert to `hearth-ready` after testing and shut VMs down when finished; do not create VM clones, avoid snapshots on running VMs (saved RAM inflates disk), and delete any temporary snapshots you create.
 
 ## Git & Documentation
 

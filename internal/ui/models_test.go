@@ -20,7 +20,7 @@ func TestModelsPage(t *testing.T) {
 	a.Home = home
 	const gb = 1_000_000_000
 	tt := ui.NewTester(a.View, 1280, 820)
-	now := tt.Now()
+	now := time.Unix(1_000_000, 0)
 	a.Snapshot = &inventory.Snapshot{Taken: now, Tools: []inventory.ToolState{
 		{Tool: "models", Models: &inventory.ModelsState{
 			Ollama: &inventory.ModelApp{Path: "/opt/homebrew/bin/ollama", Version: "0.5.4", Port: "11434", Dir: home + "/.ollama/models",
@@ -38,6 +38,7 @@ func TestModelsPage(t *testing.T) {
 	}, MCP: []inventory.MCPServer{{Name: "memory", Agent: "claude", Args: []string{"--embed-model", "nomic-embed-text"}}}}
 	a.Sizes = &inventory.Sizes{Taken: now}
 	a.router.Push(modelsPage)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "models")
 	hasTexts(t, tt, "Local models", "AI · models on this computer · 28.8 GB",
@@ -68,13 +69,14 @@ func TestModelsOperations(t *testing.T) {
 	a := NewApp()
 	a.Home = home
 	tt := ui.NewTester(a.View, 1280, 820)
-	a.Snapshot = &inventory.Snapshot{Taken: tt.Now(), Tools: []inventory.ToolState{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{
 		{Tool: "models", Models: &inventory.ModelsState{Ollama: &inventory.ModelApp{Path: "/usr/local/bin/ollama", Port: "11434", Models: []inventory.Model{
 			{Name: "llama3.2:3b", Size: 2_000_000_000},
 			{Name: "nomic-embed-text:latest", Size: 274_000_000},
 		}}}},
 	}, MCP: []inventory.MCPServer{{Name: "memory", Agent: "claude", Args: []string{"--embed-model", "nomic-embed-text"}}}}
 	a.router.Push(modelsPage)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if err := tt.Click("Download model…"); err != nil {
 		t.Fatal(err)
@@ -108,7 +110,7 @@ func TestModelsOperations(t *testing.T) {
 	if err := tt.Click("More"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("Remove…"); err != nil {
+	if err := chooseDrawnMenuItem(tt, "Remove…"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -122,10 +124,11 @@ func TestModelsOperations(t *testing.T) {
 func TestModelsNoOllamaCommand(t *testing.T) {
 	a := NewApp()
 	tt := ui.NewTester(a.View, 1280, 820)
-	a.Snapshot = &inventory.Snapshot{Taken: tt.Now(), Tools: []inventory.ToolState{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{
 		{Tool: "models", Models: &inventory.ModelsState{Ollama: &inventory.ModelApp{Port: "11434", Models: []inventory.Model{{Name: "llama3.2:3b"}}}}},
 	}}
 	a.router.Push(modelsPage)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if tt.HasText("Download model…") || tt.HasText("More") {
 		t.Error("offers operations without ollama")
@@ -139,7 +142,7 @@ func TestModelsUnloadAndLMStudioRemove(t *testing.T) {
 	a := NewApp()
 	a.Home = dir
 	tt := ui.NewTester(a.View, 1280, 820)
-	a.Snapshot = &inventory.Snapshot{Taken: tt.Now(), Tools: []inventory.ToolState{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{
 		{Tool: "models", Models: &inventory.ModelsState{
 			Ollama: &inventory.ModelApp{Path: "/usr/local/bin/ollama", Port: "11434", Models: []inventory.Model{
 				{Name: "qwen2.5-coder:32b", Loaded: true, Size: 19_000_000_000},
@@ -150,6 +153,7 @@ func TestModelsUnloadAndLMStudioRemove(t *testing.T) {
 		}},
 	}}
 	a.router.Push(modelsPage)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "LM Studio · localhost:4321")
 	tt.Key(0, ui.KeySlash)
@@ -158,7 +162,7 @@ func TestModelsUnloadAndLMStudioRemove(t *testing.T) {
 	if err := tt.Click("More"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("Unload from memory…"); err != nil {
+	if err := chooseDrawnMenuItem(tt, "Unload from memory…"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -177,7 +181,7 @@ func TestModelsUnloadAndLMStudioRemove(t *testing.T) {
 	if err := tt.Click("More"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("Remove…"); err != nil {
+	if err := chooseDrawnMenuItem(tt, "Remove…"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -193,11 +197,12 @@ func TestModelsPolishControls(t *testing.T) {
 	scans := 0
 	a.OnScan = func() { scans++ }
 	tt := ui.NewTester(a.View, 1280, 820)
-	a.Snapshot = &inventory.Snapshot{Taken: tt.Now(), Tools: []inventory.ToolState{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{
 		{Tool: "models", Models: &inventory.ModelsState{}},
 		{Tool: "packages", PackageManagers: []inventory.PackageManager{{ID: "brew", Name: "Homebrew"}}},
 	}}
 	a.router.Push(modelsPage)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Refresh", "Install Ollama…")
 	if err := tt.Click("Refresh"); err != nil {
@@ -218,6 +223,7 @@ func TestModelsPolishControls(t *testing.T) {
 
 	// Without package manager, empty state falls back to Download Ollama.
 	a.Snapshot.Tools[1].PackageManagers = nil
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "Download Ollama ↗")
 
@@ -229,6 +235,7 @@ func TestModelsPolishControls(t *testing.T) {
 			Models: []inventory.Model{{Name: "llama3.2:3b", Size: 2_000_000_000}},
 		},
 	}
+	a.NotifyAll()
 	tt.Frame()
 	if _, ok := tt.Find("Copy model name"); !ok {
 		t.Fatal("missing Copy model name button")
@@ -242,6 +249,7 @@ func TestModelsPolishControls(t *testing.T) {
 	}
 	a.op = nil
 	a.modelsFilter = "nonexistent-model"
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "Nothing matches")
 }

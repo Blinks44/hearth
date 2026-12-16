@@ -31,7 +31,7 @@ func (h *appHost) wireAI() {
 			defer cancel()
 			skills, err := h.skillCache.FetchWith(ctx, nil, run.Exec{}, env, repo, force)
 			dirs := ai.SkillDirectories(env)
-			h.win.Update(func() { done(skills, dirs, err) })
+			h.updateAI(func() { done(skills, dirs, err) })
 			releaseMemory()
 		}()
 		return cancel
@@ -45,7 +45,7 @@ func (h *appHost) wireAI() {
 			if ctx.Err() != nil {
 				return
 			}
-			h.win.Update(func() { done(results, err) })
+			h.updateAI(func() { done(results, err) })
 		}()
 		return cancel
 	}
@@ -53,35 +53,35 @@ func (h *appHost) wireAI() {
 	a.LoadSkill = func(dir string, done func([]inventory.Entry, string, error)) {
 		go func() {
 			entries, text, err := ai.SkillFolder(dir)
-			h.win.Update(func() { done(entries, text, err) })
+			h.updateAI(func() { done(entries, text, err) })
 		}()
 	}
 
 	a.LoadSkillFiles = func(dir string, done func([]inventory.Entry, error)) {
 		go func() {
 			entries, err := ai.SkillFiles(dir)
-			h.win.Update(func() { done(entries, err) })
+			h.updateAI(func() { done(entries, err) })
 		}()
 	}
 
 	a.ReadSkillFile = func(dir, relPath string, done func(string, bool, error)) {
 		go func() {
 			text, isText, err := ai.SkillFileText(dir, relPath)
-			h.win.Update(func() { done(text, isText, err) })
+			h.updateAI(func() { done(text, isText, err) })
 		}()
 	}
 
 	a.ReadInstruction = func(path string, done func(string, error)) {
 		go func() {
 			text, err := ai.InstructionText(path)
-			h.win.Update(func() { done(text, err) })
+			h.updateAI(func() { done(text, err) })
 		}()
 	}
 
 	a.DiffSkills = func(dirA, dirB string, done func([]ai.SkillFileDiff, error)) {
 		go func() {
 			diffs, err := ai.SkillDiff(dirA, dirB)
-			h.win.Update(func() { done(diffs, err) })
+			h.updateAI(func() { done(diffs, err) })
 		}()
 	}
 
@@ -91,7 +91,7 @@ func (h *appHost) wireAI() {
 			ctx, cancel := context.WithTimeout(context.Background(), ai.MCPCheckTimeout)
 			defer cancel()
 			res, err := ai.CheckMCP(ctx, s, env)
-			h.win.Update(func() { done(res, err) })
+			h.updateAI(func() { done(res, err) })
 		}()
 	}
 
@@ -101,7 +101,7 @@ func (h *appHost) wireAI() {
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 			defer cancel()
 			details, err := detect.InspectOllamaModel(ctx, run.Exec{}, env, ollamaPath, name)
-			h.win.Update(func() { done(details, err) })
+			h.updateAI(func() { done(details, err) })
 		}()
 	}
 
@@ -113,7 +113,7 @@ func (h *appHost) wireAI() {
 		go func() {
 			skills := ai.Skills(env)
 			mcp, mcpErrs := ai.MCP(env)
-			h.win.Update(func() {
+			h.updateAI(func() {
 				a.ApplyAIState(skills, mcp, mcpErrs)
 			})
 		}()
@@ -144,14 +144,14 @@ func (h *appHost) wireAI() {
 			defer cancel()
 			sessions, hooks := h.radar.refresh(ctx, run.Exec{}, env, home, recent, projectRefs)
 			if ctx.Err() != nil {
-				h.win.Update(func() {
+				h.updateAI(func() {
 					if seq == h.radarSeq {
 						a.ClearRadarRefreshing()
 					}
 				})
 				return
 			}
-			h.win.Update(func() {
+			h.updateAI(func() {
 				a.RadarHooksInstalled = hooks
 				done(sessions)
 				if h.tray != nil {
@@ -170,7 +170,7 @@ func (h *appHost) wireAI() {
 		}
 		go func() {
 			p, err := ops.MCPSecretKeychainPlan(s, exe, store, env, names)
-			h.win.Update(func() { done(p, err) })
+			h.updateAI(func() { done(p, err) })
 		}()
 	}
 
@@ -190,18 +190,18 @@ func (h *appHost) wireProposalsAndNotifications() {
 
 	offNotifClick := mygo.App.OnNotificationClick(func(id string) {
 		if strings.HasPrefix(id, "mcp-proposal:") {
-			h.win.Update(h.showMainWindow)
+			h.updateAI(h.showMainWindow)
 			return
 		}
 		if strings.HasPrefix(id, "hearth-quota:") {
-			h.win.Update(func() {
+			h.updateAI(func() {
 				a.OpenQuotas()
 				h.showMainWindow()
 			})
 			return
 		}
 		if strings.HasPrefix(id, "hearth-usage:") {
-			h.win.Update(func() {
+			h.updateAI(func() {
 				a.OpenUsage()
 				h.showMainWindow()
 			})
@@ -211,7 +211,7 @@ func (h *appHost) wireProposalsAndNotifications() {
 		if !ok {
 			return
 		}
-		h.win.Update(func() {
+		h.updateAI(func() {
 			if cwd != "" {
 				cleanCwd := filepath.ToSlash(filepath.Clean(cwd))
 				matched := ""
@@ -239,18 +239,19 @@ func (h *appHost) wireProposalsAndNotifications() {
 	// Authenticated 127.0.0.1 bridge for Hearth MCP 2.0 and opt-in agent hooks.
 	// Secrets and DB credentials never leave the desktop process.
 	stopProposals, err := proposals.ListenWithBridge(h.list.dir, proposals.BridgeHandlers{
-		Propose:          h.mcpHandleProposal,
-		ProposalStatus:   h.mcpProposalStatus,
-		Capabilities:     h.currentMCPCapabilities,
-		ListDBProfiles:   h.mcpListDBProfiles,
-		GetDBSchema:      h.mcpGetDBSchema,
-		RunDBQuery:       h.mcpRunDBQuery,
-		GetRuntimeLogs:   h.mcpGetRuntimeLogs,
-		ListKubeContexts: h.mcpListKubeContexts,
-		InspectKube:      h.mcpInspectKube,
-		InspectDocker:    h.mcpInspectDocker,
-		RuntimeSummary:   h.mcpRuntimeSummary,
-		RecordActivity:   h.publishMCPActivity,
+		Propose:              h.mcpHandleProposal,
+		ProposalStatus:       h.mcpProposalStatus,
+		Capabilities:         h.currentMCPCapabilities,
+		ListDBProfiles:       h.mcpListDBProfiles,
+		GetDBSchema:          h.mcpGetDBSchema,
+		RunDBQuery:           h.mcpRunDBQuery,
+		GetRuntimeLogs:       h.mcpGetRuntimeLogs,
+		GetRecentHTTPTraffic: h.mcpGetRecentHTTPTraffic,
+		ListKubeContexts:     h.mcpListKubeContexts,
+		InspectKube:          h.mcpInspectKube,
+		InspectDocker:        h.mcpInspectDocker,
+		RuntimeSummary:       h.mcpRuntimeSummary,
+		RecordActivity:       h.publishMCPActivity,
 		OnAgentEvent: func(ev proposals.AgentEvent) {
 			notify, notifID, title, body := h.radar.record(time.Now(), ev)
 			if notify && mygo.NotificationsSupported() {
@@ -266,7 +267,7 @@ func (h *appHost) wireProposalsAndNotifications() {
 					}
 				}()
 			}
-			h.win.Update(func() {
+			h.updateAI(func() {
 				a.RefreshRadarNow()
 			})
 		},

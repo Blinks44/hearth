@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -44,6 +45,7 @@ func (a *App) planAgentHooks(agentID string, install bool) {
 	}, func(p ops.Plan, err error) {
 		if err != nil {
 			a.planErr = err.Error()
+			a.Notify()
 			return
 		}
 		a.Propose(p)
@@ -54,18 +56,16 @@ func radarSessionKey(s inventory.ActiveAgentSession) string {
 	return s.Agent + ":" + s.PID + ":" + s.SessionID + ":" + s.Cwd
 }
 
-func radarStatusChip(c *ui.Context, status inventory.AgentSessionStatus) {
-	t := c.Theme()
-	pal := Colors(t)
+func radarStatusChip(status inventory.AgentSessionStatus) {
 	switch status {
 	case inventory.AgentStatusWaiting:
-		chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.RadarStatusWaiting())
+		chip(style.Palette.Warning, pal.WarningSoft, pal.WarningText, locales.RadarStatusWaiting())
 	case inventory.AgentStatusWorking:
-		chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.RadarStatusWorking())
+		chip(style.Palette.Success, pal.SuccessSoft, pal.SuccessText, locales.RadarStatusWorking())
 	case inventory.AgentStatusFinished:
-		chip(c, pal.TextFaint, pal.Muted, t.TextMuted, locales.RadarStatusFinished())
+		chip(pal.TextFaint, pal.Muted, style.Palette.TextMuted, locales.RadarStatusFinished())
 	default:
-		chip(c, pal.TextFaint, pal.Muted, t.TextMuted, locales.RadarStatusQuiet())
+		chip(pal.TextFaint, pal.Muted, style.Palette.TextMuted, locales.RadarStatusQuiet())
 	}
 }
 
@@ -101,192 +101,198 @@ func (a *App) supportedInstalledHookAgents() []inventory.Agent {
 
 // agentRadarCard displays active AI coding sessions (waiting for approval,
 // working, quiet, finished) and opt-in lifecycle hook setup controls.
-func (a *App) agentRadarCard(c *ui.Context) {
+func (a *App) agentRadarCard() {
 	supported := a.supportedInstalledHookAgents()
 	if len(a.RadarSessions) == 0 && len(supported) == 0 {
 		return
 	}
-	t := c.Theme()
-	pal := Colors(t)
 	waiting := a.WaitingAgentsCount()
 	todayCost := a.TodayUsageCostUSD()
 
-	ui.Column(c.Key("agent-radar-card")).Radius(12).Clip().Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		// Card header: title + sessions/waiting summary chip + right today's cost & refresh button.
-		ui.Row(c).Gap(8).Padding(10, 14).MinHeight(42).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.RadarCardTitle()).FontSize(13.5).FontWeight(600).SingleLine()
+	ui.Column().Key("agent-radar-section").Style(style.Gap(6)).Children(func() {
+		// Section header above island: title + sessions/waiting summary chip + right today's cost & refresh button.
+		ui.Row().Style(style.Gap(8), style.Padding(0, 4), style.Align(style.Center)).Children(func() {
+			ui.Text(locales.RadarCardTitle()).Style(style.FontSize(13.5), style.FontWeight(600), style.TextColor(style.Palette.Text), style.SingleLine(true))
 			if len(a.RadarSessions) > 0 {
 				summary := locales.RadarSessionsCount(len(a.RadarSessions))
 				if waiting > 0 {
 					summary += " · " + locales.TrayPopoverWaitingChip(waiting)
-					chip(c, t.Warning, pal.WarningSoft, pal.WarningText, summary)
+					chip(style.Palette.Warning, pal.WarningSoft, pal.WarningText, summary)
 				} else {
-					aiTag(c, summary, pal.Muted, t.TextMuted)
+					aiTag(summary, pal.Muted, style.Palette.TextMuted)
 				}
 			}
-			ui.Box(c).Grow(1).MinWidth(0).Height(1)
+			ui.Box().Style(style.Grow(1), style.MinWidth(0), style.Height(1))
 			if todayCost > 0 {
-				ui.Text(c, locales.TrayPopoverTodayCost(usageAxisCost(todayCost))).
-					Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).SingleLine()
+				ui.Text(locales.TrayPopoverTodayCost(usageAxisCost(todayCost))).
+					Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 			}
 			if a.RefreshRadar != nil {
-				ui.Button(c.Key("radar-refresh"), "").Size(26, 26).Padding(0).Radius(6).
-					Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
+				ui.Button("").Key("radar-refresh").Style(
+					style.Width(26), style.Height(26), style.Padding(0), style.Radius(6),
+					style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider),
+				).
 					Disabled(a.RadarRefreshing).
 					Tooltip(locales.RadarRefresh()).
 					OnClick(func() { a.RefreshRadarNow() }).
 					Children(func() {
-						spinIcon(c, "refresh-cw", 13, t.TextMuted, a.RadarRefreshing)
+						spinIcon("refresh-cw", 13, style.Palette.TextMuted, a.RadarRefreshing)
 					})
 			}
 		})
 
-		if len(a.RadarSessions) == 0 {
-			cardNote(c, locales.RadarEmpty())
-		} else {
-			seenKeys := map[string]int{}
-			for _, sess := range a.RadarSessions {
-				s := sess
-				baseKey := radarSessionKey(s)
-				seenKeys[baseKey]++
-				key := baseKey
-				if seenKeys[baseKey] > 1 {
-					key += "#" + strconv.Itoa(seenKeys[baseKey])
-				}
-				projLabel, projDir := a.radarSessionProject(s)
-				var meta []string
-				if s.Branch != "" {
-					b := s.Branch
-					if s.WorktreePath != "" {
-						b += " (worktree)"
-					}
-					meta = append(meta, b)
-				}
-				if s.Cwd != "" {
-					meta = append(meta, tilde(s.Cwd, a.Home))
-				}
-				if s.Exact {
-					meta = append(meta, locales.RadarExactHint())
+		ui.Column().Key("agent-radar-card").Style(style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
+			ui.Column().Style(style.Margin(-1, 0, 0, 0)).Children(func() {
+				if len(a.RadarSessions) == 0 {
+					cardNote(locales.RadarEmpty())
 				} else {
-					meta = append(meta, locales.RadarPassiveHint())
-				}
-				if s.Model != "" {
-					meta = append(meta, s.Model)
-				}
-				if s.Tokens > 0 {
-					meta = append(meta, usageCompactTokens(s.Tokens))
-				}
-				if s.PID != "" && s.Model == "" && s.Tokens == 0 {
-					meta = append(meta, locales.PortsPID(s.PID))
-				}
-				if !s.UpdatedAt.IsZero() {
-					meta = append(meta, ago(c, s.UpdatedAt))
-				}
-
-				row := ui.Row(c.Key("radar-row:"+key)).
-					Gap(10).Padding(10, 14).MinHeight(54).AlignItems(ui.Center).
-					BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
-				if s.Status == inventory.AgentStatusWaiting {
-					row.Background(pal.WarningSoft.Alpha(0.45))
-				}
-				row.Children(func() {
-					agentTile(c, s.Agent, 28)
-					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-						title := agentTitle(s.Agent)
-						if projLabel != "" {
-							title += " · " + projLabel
+					seenKeys := map[string]int{}
+					for _, sess := range a.RadarSessions {
+						s := sess
+						baseKey := radarSessionKey(s)
+						seenKeys[baseKey]++
+						key := baseKey
+						if seenKeys[baseKey] > 1 {
+							key += "#" + strconv.Itoa(seenKeys[baseKey])
 						}
-						clipped(c, title).FontSize(13).FontWeight(600)
-						if len(meta) > 0 {
-							metaColor := t.TextMuted
-							if s.Status == inventory.AgentStatusWaiting {
-								metaColor = pal.WarningText
+						projLabel, projDir := a.radarSessionProject(s)
+						var meta []string
+						if s.Branch != "" {
+							b := s.Branch
+							if s.WorktreePath != "" {
+								b += " (worktree)"
 							}
-							clipped(c, strings.Join(meta, " · ")).FontSize(11.5).TextColor(metaColor)
+							meta = append(meta, b)
 						}
-					})
-					radarStatusChip(c, s.Status)
-					if s.CostUSD > 0 {
-						ui.Text(c, usageAxisCost(s.CostUSD)).Font(FontMono).FontSize(12).FontWeight(500).TextColor(t.Text).SingleLine()
-					}
-					if s.Cwd != "" && a.OpenTerminalInDir != nil {
-						dir := s.Cwd
-						subtleSquareIconButton(c, "radar-term:"+key, "terminal", locales.ProjectOpenTerminal(), 28, func() {
-							a.OpenTerminalInDir(dir, func(err error) {
-								if err != nil {
-									a.planErr = err.Error()
+						if s.Cwd != "" {
+							meta = append(meta, tilde(s.Cwd, a.Home))
+						}
+						if s.Exact {
+							meta = append(meta, locales.RadarExactHint())
+						} else {
+							meta = append(meta, locales.RadarPassiveHint())
+						}
+						if s.Model != "" {
+							meta = append(meta, s.Model)
+						}
+						if s.Tokens > 0 {
+							meta = append(meta, usageCompactTokens(s.Tokens))
+						}
+						if s.PID != "" && s.Model == "" && s.Tokens == 0 {
+							meta = append(meta, locales.PortsPID(s.PID))
+						}
+						if !s.UpdatedAt.IsZero() {
+							meta = append(meta, ago(s.UpdatedAt))
+						}
+
+						row := ui.Row().Key("radar-row:"+key).
+							Style(style.Gap(10), style.Padding(10, 14), style.MinHeight(54), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0))
+						if s.Status == inventory.AgentStatusWaiting {
+							row.Style(style.Background(pal.WarningSoft.Alpha(0.45)))
+						}
+						row.Children(func() {
+							agentTile(s.Agent, 28)
+							ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+								title := agentTitle(s.Agent)
+								if projLabel != "" {
+									title += " · " + projLabel
+								}
+								clipped(title).Style(style.FontSize(13), style.FontWeight(600))
+								if len(meta) > 0 {
+									metaColor := style.Palette.TextMuted
+									if s.Status == inventory.AgentStatusWaiting {
+										metaColor = pal.WarningText
+									}
+									clipped(strings.Join(meta, " · ")).Style(style.FontSize(11.5), style.TextColor(metaColor))
 								}
 							})
+							radarStatusChip(s.Status)
+							if s.CostUSD > 0 {
+								ui.Text(usageAxisCost(s.CostUSD)).Style(style.Font(FontMono), style.FontSize(12), style.FontWeight(500), style.TextColor(style.Palette.Text), style.SingleLine(true))
+							}
+							if s.Cwd != "" && a.OpenTerminalInDir != nil {
+								dir := s.Cwd
+								subtleSquareIconButton("radar-term:"+key, "terminal", locales.ProjectOpenTerminal(), 28, func() {
+									a.OpenTerminalInDir(dir, func(err error) {
+										if err != nil {
+											a.planErr = err.Error()
+											a.Notify()
+										}
+									})
+								})
+							}
+							var onOpen func()
+							if projDir != "" {
+								dir := projDir
+								onOpen = func() { a.OpenProject(dir) }
+							} else if _, ok := a.agent(s.Agent); ok {
+								id := s.Agent
+								onOpen = func() { a.router.Push(agentPath(id)) }
+							}
+							if onOpen != nil {
+								if s.Status == inventory.AgentStatusWaiting {
+									ui.PrimaryButton(locales.RadarActionGo()).Key("radar-act:" + key).
+										Style(style.Height(28)).OnClick(onOpen)
+								} else {
+									ui.Button(locales.RadarActionDetails()).Key("radar-act:" + key).
+										Style(style.Height(28)).OnClick(onOpen)
+								}
+							}
 						})
 					}
-					var onOpen func()
-					if projDir != "" {
-						dir := projDir
-						onOpen = func() { a.OpenProject(dir) }
-					} else if _, ok := a.agent(s.Agent); ok {
-						id := s.Agent
-						onOpen = func() { a.router.Push(agentPath(id)) }
-					}
-					if onOpen != nil {
-						if s.Status == inventory.AgentStatusWaiting {
-							ui.PrimaryButton(c.Key("radar-act:"+key), locales.RadarActionGo()).
-								Height(28).OnClick(onOpen)
-						} else {
-							ui.Button(c.Key("radar-act:"+key), locales.RadarActionDetails()).
-								Height(28).OnClick(onOpen)
-						}
-					}
-				})
-			}
-		}
+				}
 
-		// Compact privacy & hooks footer strip matching Sketch 07.
-		if len(supported) > 0 && a.BuildPlan != nil {
-			ui.Row(c.Key("radar-hooks-strip")).Gap(10).Padding(9, 14).MinHeight(42).AlignItems(ui.Center).
-				Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-					ui.Text(c, locales.RadarHooksPrivacyLine()).FontSize(12).TextColor(t.TextMuted).Wrap()
-					var installedAgents []inventory.Agent
-					for _, ag := range supported {
-						if a.hasHearthHooks(ag.ID) {
-							installedAgents = append(installedAgents, ag)
-						}
-					}
-					if len(installedAgents) > 0 {
-						ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
-							for _, ag := range installedAgents {
-								aiTag(c, agentTitle(ag.ID)+" · "+locales.RadarHooksInstalled(), pal.SuccessSoft, pal.SuccessText)
+				// Compact privacy & hooks footer strip matching Sketch 07.
+				if len(supported) > 0 && a.BuildPlan != nil {
+					ui.Row().Key("radar-hooks-strip").Style(
+						style.Gap(10), style.Padding(9, 14), style.MinHeight(42), style.Align(style.Center),
+						style.Background(style.Palette.Background), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0),
+					).Children(func() {
+						ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(4)).Children(func() {
+							ui.Text(locales.RadarHooksPrivacyLine()).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+							var installedAgents []inventory.Agent
+							for _, ag := range supported {
+								if a.hasHearthHooks(ag.ID) {
+									installedAgents = append(installedAgents, ag)
+								}
+							}
+							if len(installedAgents) > 0 {
+								ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Wrap(true)).Children(func() {
+									for _, ag := range installedAgents {
+										aiTag(agentTitle(ag.ID)+" · "+locales.RadarHooksInstalled(), pal.SuccessSoft, pal.SuccessText)
+									}
+								})
 							}
 						})
-					}
-				})
-				if len(supported) == 1 && !a.hasHearthHooks(supported[0].ID) {
-					agentID := supported[0].ID
-					ui.Button(c.Key("radar-hook-add:"+agentID), locales.RadarHooksConnect()).
-						Height(28).OnClick(func() { a.planAgentHooks(agentID, true) })
-				} else {
-					btn := ui.Button(c.Key("radar-hooks-menu"), locales.RadarHooksConnect()).Height(28)
-					rowMenu(c, btn, func(m *ui.Menu) {
-						for _, ag := range supported {
-							agentID := ag.ID
-							installed := a.hasHearthHooks(agentID)
-							label := agentTitle(agentID) + " · " + locales.RadarHooksInstall()
-							if installed {
-								label = agentTitle(agentID) + " · " + locales.RadarHooksRemove()
-							}
-							var it *ui.MenuItem
-							if installed {
-								it = dangerItem(m.Item(label)).Icon(menuIcon("circle-x"))
-							} else {
-								it = m.Item(label).Icon(menuIcon("plug"))
-							}
-							if it.Chosen() {
-								a.planAgentHooks(agentID, !installed)
-							}
+						if len(supported) == 1 && !a.hasHearthHooks(supported[0].ID) {
+							agentID := supported[0].ID
+							ui.Button(locales.RadarHooksConnect()).Key("radar-hook-add:" + agentID).
+								Style(style.Height(28)).OnClick(func() { a.planAgentHooks(agentID, true) })
+						} else {
+							btn := ui.Button(locales.RadarHooksConnect()).Key("radar-hooks-menu").Style(style.Height(28))
+							rowMenu(btn, func(m *ui.Menu) {
+								for _, ag := range supported {
+									agentID := ag.ID
+									installed := a.hasHearthHooks(agentID)
+									label := agentTitle(agentID) + " · " + locales.RadarHooksInstall()
+									if installed {
+										label = agentTitle(agentID) + " · " + locales.RadarHooksRemove()
+									}
+									var it *ui.MenuItem
+									if installed {
+										it = dangerItem(m.Item(label)).Icon(menuIcon("circle-x"))
+									} else {
+										it = m.Item(label).Icon(menuIcon("plug"))
+									}
+									it.OnClick(func() {
+										a.planAgentHooks(agentID, !installed)
+									})
+								}
+							})
 						}
 					})
 				}
 			})
-		}
+		})
 	})
 }

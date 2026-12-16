@@ -157,7 +157,7 @@ func TestCanonicalTableColumnOrder(t *testing.T) {
 					a.projectTabDir = home + "/dev/shop"
 					a.projectTab = tc.tab
 				}
-				tt := ui.NewTester(a.View, dims[0], dims[1])
+				tt := ui.NewTester(a.View, float32(dims[0]), float32(dims[1]))
 				tt.Advance(time.Second)
 				assertColumnOrder(t, tt, tc.name, tc.cols)
 			}
@@ -168,7 +168,7 @@ func TestCanonicalTableColumnOrder(t *testing.T) {
 func TestCanonicalKubeAndDockerTableColumnOrder(t *testing.T) {
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
 
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	basePods := shopCluster()
 	svcCluster := kube.Cluster{
 		Taken: now,
@@ -346,7 +346,7 @@ func TestCanonicalKubeAndDockerTableColumnOrder(t *testing.T) {
 				a.ListNamespaces = func(kube.Target, func([]string, error)) func() { return func() {} }
 				a.openCluster("kind-dev")
 				a.cluster.kind = tc.kind
-				tt := ui.NewTester(a.View, dims[0], dims[1])
+				tt := ui.NewTester(a.View, float32(dims[0]), float32(dims[1]))
 				tt.Advance(time.Second)
 				w.got[len(w.got)-1](tc.data, nil)
 				tt.Frame()
@@ -372,7 +372,7 @@ func TestCanonicalKubeAndDockerTableColumnOrder(t *testing.T) {
 			}
 			a.engine.view = dockerContainers
 			a.router.Push(dockerEnginePath("colima"))
-			tt := ui.NewTester(a.View, dims[0], dims[1])
+			tt := ui.NewTester(a.View, float32(dims[0]), float32(dims[1]))
 			tt.Advance(time.Second)
 			a.engine.data = new(colimaEngine())
 			ct := docker.Container{ID: strings.Repeat("a", 64), Name: "shop-web", Image: "nginx", CPU: "1.2%"}
@@ -387,6 +387,7 @@ func TestCanonicalKubeAndDockerTableColumnOrder(t *testing.T) {
 			))
 
 			a.engine.view = dockerImages
+			a.NotifyAll()
 			tt.Frame()
 			tt.Advance(time.Second)
 			recvImages([]docker.Image{{

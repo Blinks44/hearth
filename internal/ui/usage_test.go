@@ -71,7 +71,7 @@ func TestUsageSummary(t *testing.T) {
 // The page shows the period's cost and its projects and models; the
 // arrow of the old sessions opens their tab of Cleanup.
 func TestUsageView(t *testing.T) {
-	a := usageApp(time.Now())
+	a := usageApp(time.Unix(1_000_000, 0))
 	a.router.Push(usagePage)
 	tt := ui.NewTester(a.View, 1280, 820)
 	tt.Advance(time.Second)
@@ -93,7 +93,7 @@ func TestUsageView(t *testing.T) {
 }
 
 func TestUsageTokensFiltersAndUnsupported(t *testing.T) {
-	now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.Local)
+	now := time.Unix(1_000_000, 0)
 	day := func(ago int) string { return now.AddDate(0, 0, -ago).Format(time.DateOnly) }
 	shop := home + "/dev/shop"
 	api := home + "/dev/api"
@@ -151,7 +151,7 @@ func TestUsageTokensFiltersAndUnsupported(t *testing.T) {
 }
 
 func TestUsageBreakdownClickFiltersAndStoreDir(t *testing.T) {
-	now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.Local)
+	now := time.Unix(1_000_000, 0)
 	day := func(ago int) string { return now.AddDate(0, 0, -ago).Format(time.DateOnly) }
 	shop := home + "/dev/shop"
 	a := usageApp(now)
@@ -194,12 +194,12 @@ func TestUsageBreakdownClickFiltersAndStoreDir(t *testing.T) {
 	if !ok {
 		t.Fatal("shop row not found")
 	}
-	tt.ClickAt(shopRow.X+shopRow.W/2, shopRow.Y+shopRow.H/2)
+	tt.ClickAt(ui.Point{X: shopRow.X + shopRow.W/2, Y: shopRow.Y + shopRow.H/2})
 	tt.Advance(time.Second)
 	if a.usageProject != shop {
 		t.Fatalf("usageProject = %q, want %q", a.usageProject, shop)
 	}
-	tt.ClickAt(shopRow.X+shopRow.W/2, shopRow.Y+shopRow.H/2)
+	tt.ClickAt(ui.Point{X: shopRow.X + shopRow.W/2, Y: shopRow.Y + shopRow.H/2})
 	tt.Advance(time.Second)
 	if a.usageProject != "" {
 		t.Fatalf("usageProject after toggle = %q, want empty", a.usageProject)

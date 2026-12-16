@@ -27,7 +27,7 @@ func TestKubeStorageNavigation(t *testing.T) {
 			var watches clusterWatches
 			a.WatchCluster = watches.watch
 			a.openCluster("kind-dev")
-			tt := ui.NewTester(a.View, size[0], size[1])
+			tt := ui.NewTester(a.View, float32(size[0]), float32(size[1]))
 			tt.Advance(time.Second)
 			click := func(label string) {
 				t.Helper()
@@ -36,7 +36,7 @@ func TestKubeStorageNavigation(t *testing.T) {
 				}
 				tt.Advance(time.Second)
 			}
-			now := time.Now()
+			now := time.Unix(1_000_000, 0)
 			show := func(cluster kube.Cluster) {
 				t.Helper()
 				cluster.Taken = now

@@ -27,7 +27,8 @@ func TestKubeNodeDetails(t *testing.T) {
 			a.BuildPlan = func(func(sysenv.Env, ops.Terminal) (ops.Plan, error), func(ops.Plan, error)) {}
 			a.openCluster("kind-dev")
 			a.cluster.kind = kindNodes
-			tt := ui.NewTester(a.View, size[0], size[1])
+			tt := ui.NewTester(a.View, float32(size[0]), float32(size[1]))
+			a.NotifyAll()
 			tt.Advance(time.Second)
 			if running := watches.running(); len(running) != 1 || running[0].Resource != kube.Nodes {
 				t.Fatalf("expected node watch: %+v", running)
@@ -40,7 +41,7 @@ func TestKubeNodeDetails(t *testing.T) {
 			}}
 			list := &kube.ResourceList{Kind: kube.Nodes, Items: []kube.Resource{node}}
 			show := func() {
-				watches.got[len(watches.got)-1](kube.Cluster{Taken: time.Now(), Resources: list,
+				watches.got[len(watches.got)-1](kube.Cluster{Taken: time.Unix(1_000_000, 0), Resources: list,
 					EventsOf: kube.Ref{UID: a.cluster.other.uid}}, nil)
 				tt.Frame()
 

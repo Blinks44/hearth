@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/i18n"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/kube"
@@ -18,9 +19,9 @@ func TestResourceRelationshipRow(t *testing.T) {
 	const detail = "POSTGRES_PASSWORD"
 	name := "postgres-auth-" + strings.Repeat("x", 120)
 	a := kubeApp()
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(360).Children(func() {
-			a.resourceRelationships(c, []kube.Relationship{
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Width(360)).Children(func() {
+			a.resourceRelationships([]kube.Relationship{
 				{Kind: "Secret", Namespace: "shop", Name: name, Detail: detail},
 			}, nil)
 		})
@@ -55,9 +56,9 @@ func TestPodEnvMultipleEnvFromTooltips(t *testing.T) {
 			},
 		}},
 	}
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Column(c).Width(540).Children(func() {
-			a.podEnv(c, pod)
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Width(540)).Children(func() {
+			a.podEnv(pod)
 		})
 	}, 1000, 680)
 	tt.Advance(time.Second)
@@ -68,7 +69,7 @@ func TestPodEnvMultipleEnvFromTooltips(t *testing.T) {
 		t.Fatalf("missing '*' envFrom row: %q", tt.Texts())
 	}
 	beforeStar := countText(tt, "*")
-	tt.Move(star.X+star.W/2, star.Y+star.H/2)
+	tt.MoveTo(ui.Point{X: star.X + star.W/2, Y: star.Y + star.H/2})
 	tt.Advance(time.Second)
 	if got := countText(tt, "*"); got != beforeStar {
 		t.Fatalf("hovering visible '*' changed count from %d to %d (unexpected tooltip)", beforeStar, got)
@@ -81,7 +82,7 @@ func TestPodEnvMultipleEnvFromTooltips(t *testing.T) {
 		t.Fatalf("missing Secret envFrom text %q: %q", wantSecret, tt.Texts())
 	}
 	beforeSec := countText(tt, wantSecret)
-	tt.Move(secBox.X+40, secBox.Y+secBox.H/2)
+	tt.MoveTo(ui.Point{X: secBox.X + 40, Y: secBox.Y + secBox.H/2})
 	tt.Advance(time.Second)
 	if got := countText(tt, wantSecret); got != beforeSec+1 {
 		t.Fatalf("hovering truncated Secret source gave %d copies, want %d (cell + 1 tooltip)", got, beforeSec+1)

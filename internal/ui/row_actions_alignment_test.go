@@ -66,9 +66,9 @@ func TestRowActionsAlignment(t *testing.T) {
 			GUIPath: []inventory.PathEntry{{Dir: "/usr/local/bin"}},
 		}
 		a.router.Push("/system/path")
-		tt := ui.NewTester(a.View, sizes[0][0], sizes[0][1])
+		tt := ui.NewTester(a.View, float32(sizes[0][0]), float32(sizes[0][1]))
 		for _, sz := range sizes {
-			tt.SetSize(sz[0], sz[1])
+			tt.Resize(float32(sz[0]), float32(sz[1]))
 			tt.Advance(time.Second)
 			openX := assertAlignedColumn(t, "path open-source", accessButtonsByName(tt, locales.PathOpenSource()), 3)
 			copyX := assertAlignedColumn(t, "path copy", accessButtonsByName(tt, locales.CopyPath()), 3)
@@ -93,9 +93,9 @@ func TestRowActionsAlignment(t *testing.T) {
 			}},
 		}}}}
 		a.router.Push(packagesManagerPath("/opt/homebrew/bin/brew"))
-		tt := ui.NewTester(a.View, sizes[0][0], sizes[0][1])
+		tt := ui.NewTester(a.View, float32(sizes[0][0]), float32(sizes[0][1]))
 		for _, sz := range sizes {
-			tt.SetSize(sz[0], sz[1])
+			tt.Resize(float32(sz[0]), float32(sz[1]))
 			tt.Advance(time.Second)
 			lastRow, ok := tt.Find("virtual-tool")
 			if !ok {
@@ -137,9 +137,9 @@ func TestRowActionsAlignment(t *testing.T) {
 			},
 		}}}}
 		a.router.Push(portsPage)
-		tt := ui.NewTester(a.View, sizes[0][0], sizes[0][1])
+		tt := ui.NewTester(a.View, float32(sizes[0][0]), float32(sizes[0][1]))
 		for _, sz := range sizes {
-			tt.SetSize(sz[0], sz[1])
+			tt.Resize(float32(sz[0]), float32(sz[1]))
 			tt.Advance(time.Second)
 			moreX := assertAlignedColumn(t, "port more", accessButtonsByName(tt, locales.MoreActions()), 3)
 			stopX := assertAlignedColumn(t, "port stop", accessButtonsByName(tt, locales.PortsStop()), 3)
@@ -173,9 +173,9 @@ func TestRowActionsAlignment(t *testing.T) {
 			},
 		}}}}
 		a.router.Push("/tools/databases")
-		tt := ui.NewTester(a.View, sizes[0][0], sizes[0][1])
+		tt := ui.NewTester(a.View, float32(sizes[0][0]), float32(sizes[0][1]))
 		for _, sz := range sizes {
-			tt.SetSize(sz[0], sz[1])
+			tt.Resize(float32(sz[0]), float32(sz[1]))
 			tt.Advance(time.Second)
 			assertAlignedColumn(t, "db more", accessButtonsByName(tt, locales.MoreActions()), 2)
 			if !tt.HasText("shop") {
@@ -187,8 +187,8 @@ func TestRowActionsAlignment(t *testing.T) {
 	t.Run("models", func(t *testing.T) {
 		a := NewApp()
 		a.Home = home
-		tt := ui.NewTester(a.View, sizes[0][0], sizes[0][1])
-		now := tt.Now()
+		tt := ui.NewTester(a.View, float32(sizes[0][0]), float32(sizes[0][1]))
+		now := time.Unix(1_000_000, 0)
 		a.Snapshot = &inventory.Snapshot{Taken: now, Tools: []inventory.ToolState{
 			{Tool: "models", Models: &inventory.ModelsState{
 				Ollama: &inventory.ModelApp{Path: "/opt/homebrew/bin/ollama", Version: "0.5.4", Port: "11434", Models: []inventory.Model{
@@ -201,7 +201,7 @@ func TestRowActionsAlignment(t *testing.T) {
 		}}
 		a.router.Push(modelsPage)
 		for _, sz := range sizes {
-			tt.SetSize(sz[0], sz[1])
+			tt.Resize(float32(sz[0]), float32(sz[1]))
 			tt.Advance(time.Second)
 			copyX := assertAlignedColumn(t, "model copy", accessButtonsByName(tt, locales.ModelsCopyName()), 2)
 			moreX := assertAlignedColumn(t, "model more", accessButtonsByName(tt, locales.MoreActions()), 2)
@@ -226,7 +226,7 @@ func TestRowActionsAlignment(t *testing.T) {
 		}
 		a.engine.view = dockerContainers
 		a.router.Push(dockerEnginePath("colima"))
-		tt := ui.NewTester(a.View, sizes[0][0], sizes[0][1])
+		tt := ui.NewTester(a.View, float32(sizes[0][0]), float32(sizes[0][1]))
 		tt.Advance(time.Second)
 		eng := colimaEngine()
 		a.engine.data = &eng
@@ -248,7 +248,7 @@ func TestRowActionsAlignment(t *testing.T) {
 		initCt.State.Status = "exited"
 		receive([]docker.Container{web, initCt}, nil, nil)
 		for _, sz := range sizes {
-			tt.SetSize(sz[0], sz[1])
+			tt.Resize(float32(sz[0]), float32(sz[1]))
 			tt.Advance(time.Second)
 
 			// Running Compose stack with an exited one-shot init container shows Stop, never Bring up.
@@ -364,9 +364,9 @@ func TestRowActionsAlignment(t *testing.T) {
 		}
 
 		a.router.Push(projectPath(dir))
-		tt := ui.NewTester(a.View, sizes[0][0], sizes[0][1])
+		tt := ui.NewTester(a.View, float32(sizes[0][0]), float32(sizes[0][1]))
 		for _, sz := range sizes {
-			tt.SetSize(sz[0], sz[1])
+			tt.Resize(float32(sz[0]), float32(sz[1]))
 			tt.Advance(time.Second)
 
 			hasTexts(t, tt,
@@ -412,7 +412,7 @@ func TestRowActionsAlignment(t *testing.T) {
 		a.router.Push(cleanupPage)
 		tt := ui.NewTester(a.View, 1280, 1200)
 		for _, sz := range [][2]int{{1280, 1200}, {1000, 1200}} {
-			tt.SetSize(sz[0], sz[1])
+			tt.Resize(float32(sz[0]), float32(sz[1]))
 			tt.Advance(time.Second)
 
 			// Exclude buttons on project group header and both child folders align on one X.

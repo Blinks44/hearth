@@ -126,6 +126,19 @@ type Settings struct {
 	ActiveMCPProfile string `json:"activeMCPProfile,omitempty"`
 	// HearthMCP controls the built-in hearth mcp server kill-switch and capabilities.
 	HearthMCP HearthMCPSettings `json:"hearthMCP,omitzero"`
+	// APIEnvironments stores API client environments (metadata and non-secret variables only;
+	// secret values live exclusively in internal/secretstore).
+	APIEnvironments []APIEnvironment `json:"apiEnvironments,omitempty"`
+	// APICollections stores user-created API client collections in Hearth.
+	APICollections []APICollection `json:"apiCollections,omitempty"`
+	// APIActiveEnvID remembers the last selected API client environment.
+	APIActiveEnvID string `json:"apiActiveEnvID,omitempty"`
+	// APIProxySettings holds the opt-in forward proxy port and host allowlist (never auto-started).
+	APIProxySettings APIProxySettings `json:"apiProxySettings,omitzero"`
+	// ForgeHosts stores connected GitHub and GitLab hosts (metadata only; PATs live in secretstore or CLI).
+	ForgeHosts []ForgeHost `json:"forgeHosts,omitempty"`
+	// ServerProfiles stores saved remote SSH server profiles (metadata only; passwords and passphrases live in secretstore).
+	ServerProfiles []ServerProfile `json:"serverProfiles,omitempty"`
 }
 
 // LocalDomainRoute persists a local domain mapping for one project.
@@ -205,6 +218,26 @@ func (s Settings) Clone() Settings {
 		}
 	}
 	out.HearthMCP = s.HearthMCP.Clone()
+	if s.APIEnvironments != nil {
+		out.APIEnvironments = make([]APIEnvironment, len(s.APIEnvironments))
+		for i, e := range s.APIEnvironments {
+			out.APIEnvironments[i] = e.Sanitized()
+		}
+	}
+	if s.APICollections != nil {
+		out.APICollections = make([]APICollection, len(s.APICollections))
+		for i, c := range s.APICollections {
+			out.APICollections[i] = c.Clone()
+		}
+	}
+	out.APIProxySettings = s.APIProxySettings.Clone()
+	if len(s.ForgeHosts) > 0 {
+		out.ForgeHosts = make([]ForgeHost, len(s.ForgeHosts))
+		for i, h := range s.ForgeHosts {
+			out.ForgeHosts[i] = h.Clone()
+		}
+	}
+	out.ServerProfiles = slices.Clone(s.ServerProfiles)
 	return out
 }
 
@@ -267,6 +300,7 @@ func LoadSettings(dir string) (Settings, error) {
 
 // SaveSettings keeps s in dir, replacing the file whole.
 func SaveSettings(dir string, s Settings) error {
+	s = s.Clone()
 	s.Format = settingsFormat
 	s.Projects, _ = DeduplicateProjects(s.Projects)
 	data, err := json.MarshalIndent(s, "", "  ")

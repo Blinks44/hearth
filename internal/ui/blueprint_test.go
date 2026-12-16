@@ -25,7 +25,7 @@ func blueprintTestApp(t *testing.T) *App {
 	a := NewApp()
 	a.Home = "/Users/dev"
 	a.Snapshot = &inventory.Snapshot{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Tools: []inventory.ToolState{
 			{
 				Tool: "packages",
@@ -179,6 +179,7 @@ func TestBlueprintExportDialog(t *testing.T) {
 
 	// Toggle MCP section off and verify preview updates.
 	a.blueprint.exportOpts.MCP = false
+	a.NotifyAll()
 	tt.Frame()
 	if strings.Contains(string(a.blueprint.exportYAML), "GITHUB_TOKEN") {
 		t.Fatalf("expected MCP section removed from YAML after unchecking:\n%s", string(a.blueprint.exportYAML))

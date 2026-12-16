@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/kube"
@@ -102,6 +103,7 @@ func (a *App) selectHelm(r kube.HelmRelease) {
 		Helm: helm.Path, Context: a.router.Query("context"), Namespace: r.Namespace, Name: r.Name,
 	}}
 	a.cluster.helmDetail = d
+	a.NotifyKube()
 	d.stop = a.ReadHelmHistory(d.target, func(history []kube.HelmRevision, err error) {
 		if a.cluster.helmDetail != d {
 			return
@@ -110,6 +112,7 @@ func (a *App) selectHelm(r kube.HelmRelease) {
 			err = errors.New(locales.KubeHelmChanged())
 		}
 		d.history, d.readErr = history, err
+		a.NotifyKube()
 	})
 }
 
@@ -121,6 +124,7 @@ func (a *App) syncHelmRelease(releases []kube.HelmRelease) {
 	i := slices.IndexFunc(releases, func(r kube.HelmRelease) bool { return helmKey(r) == helmKey(d.release) })
 	if i == -1 {
 		a.cluster.clearHelmDetails()
+		a.NotifyKube()
 	} else if r := releases[i]; r.Revision != d.release.Revision || r.Status != d.release.Status || r.Updated != d.release.Updated {
 		a.cluster.clearHelmDetails()
 		a.selectHelm(r)
@@ -148,6 +152,7 @@ func (a *App) syncHelmContent() {
 	request.stop = a.ReadHelmContent(d.target, d.history[0].Revision, manifest, func(text string, err error) {
 		if a.cluster.helmDetail == d && d.content == request {
 			request.text, request.err, request.done = text, err, true
+			a.NotifyKube()
 		}
 	})
 }
@@ -158,6 +163,7 @@ func (a *App) planHelm(d *helmDetails, target int) {
 		return
 	}
 	d.busy, d.planErr = true, nil
+	a.NotifyKube()
 	ref, current := d.target, d.history[0]
 	a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
@@ -165,15 +171,19 @@ func (a *App) planHelm(d *helmDetails, target int) {
 		return ops.PlanKubeHelm(ctx, run.Exec{}, env, kubectl.Path, ref, current, target)
 	}, func(p ops.Plan, err error) {
 		d.busy, d.planErr = false, err
+		a.NotifyKube()
 		if err != nil || a.cluster.helmDetail != d || a.op.running() {
 			return
 		}
 		a.Propose(p)
-		a.op.after = func() { a.cluster.refresh++ }
+		a.op.after = func() {
+			a.cluster.refresh++
+			a.NotifyKube()
+		}
 	})
 }
 
-func (a *App) helmDetailsView(c *ui.Context, d *helmDetails) {
+func (a *App) helmDetailsView(d *helmDetails) {
 	r := d.release
 	_, hasKubectl := cliCopy(a.cliState(), "kubectl")
 	blocked := !hasKubectl || a.BuildPlan == nil || a.cluster.err != nil || a.op.running() || d.busy || d.readErr != nil ||
@@ -187,66 +197,78 @@ func (a *App) helmDetailsView(c *ui.Context, d *helmDetails) {
 			}
 		}
 	}
-	label, bg, fg := helmStatusTag(c, r.Status)
+	label, bg, fg := helmStatusTag(r.Status)
 	subtitle := strings.Join([]string{r.Namespace, r.Chart, cmp.Or(r.AppVersion, "—"), locales.KubeResourceVersion(r.Revision)}, " · ")
 	rollbackTip := locales.KubeRollbackOpen()
 	if previous > 0 {
 		rollbackTip = locales.KubeHelmRollbackTo(previous)
 	}
-	detailFrame(c, d.tab, false, func() {
-		kubeDetailHeader(c, kubeDetailHeaderSpec{
+	tabSig := boundSignal(func() int {
+		a.readKube()
+		return d.tab
+	}, func(v int) {
+		d.tab = v
+		a.syncHelmContent()
+		a.NotifyKube()
+	})
+	detailFrame(d.tab, false, func() {
+		kubeDetailHeader(kubeDetailHeaderSpec{
 			icon:     "layers",
 			title:    r.Name,
 			badge:    &kubeDetailBadge{label: label, bg: bg, fg: fg},
 			subtitle: subtitle,
-			onClose:  func() { a.cluster.clearHelmDetails() },
+			onClose: func() {
+				a.cluster.clearHelmDetails()
+				a.NotifyKube()
+			},
 			tabs: func() {
 				count := ""
 				if len(d.history) > 0 {
 					count = strconv.Itoa(len(d.history))
 				}
-				segments(c, "helm-tabs", &d.tab, []segment{
+				segments("helm-tabs", tabSig, []segment{
 					{locales.KubeTabOverview(), ""}, {locales.KubeHelmValues(), ""}, {locales.KubeHelmHistory(), count},
 					{locales.KubeHelmManifest(), ""},
 				})
 			},
 			actions: func() {
-				kubeIconActionTip(c.Key("helm-rollback"), "history", locales.KubeRollbackOpen(), rollbackTip).
+				kubeIconActionTip("history", locales.KubeRollbackOpen(), rollbackTip).
+					Key("helm-rollback").
 					Disabled(blocked || previous == 0).
 					OnClick(func() { a.planHelm(d, previous) })
-				kubeDangerIconAction(c.Key("helm-uninstall"), "trash-2", locales.KubeHelmDeleteOpen()).
+				kubeDangerIconAction("trash-2", locales.KubeHelmDeleteOpen()).
 					Disabled(blocked).
 					OnClick(func() { a.planHelm(d, 0) })
 			},
 		})
 	}, func() {
 		if d.planErr != nil {
-			ui.Column(c).Padding(4, 16).Children(func() { toolNote(c, d.planErr.Error()) })
+			ui.Column().Style(style.Padding(4, 16)).Children(func() { toolNote(d.planErr.Error()) })
 		}
 		switch {
 		case d.readErr != nil:
-			ui.Column(c).Gap(8).Padding(8, 16).Children(func() {
-				toolNote(c, a.helmReadError(d.readErr))
-				ui.Button(c.Key("helm-retry"), locales.KubeResourceReload()).AlignSelf(ui.Start).OnClick(func() {
+			ui.Column().Style(style.Gap(8), style.Padding(8, 16)).Children(func() {
+				toolNote(a.helmReadError(d.readErr))
+				ui.Button(locales.KubeResourceReload()).Key("helm-retry").Style(style.AlignSelf(style.Start)).OnClick(func() {
 					a.cluster.clearHelmDetails()
 					a.selectHelm(r)
 				})
 			})
 		case len(d.history) == 0:
-			ui.Row(c).Padding(12, 16).Children(func() { ui.Spinner(c).Size(16, 16) })
+			ui.Row().Style(style.Padding(12, 16)).Children(func() { ui.Spinner().Style(style.Width(16), style.Height(16)) })
 		case d.tab == helmValues || d.tab == helmManifest:
-			a.helmContentView(c, d)
+			a.helmContentView(d)
 		default:
 			if d.tab == helmOverview {
-				a.helmOverviewView(c, d, previous, blocked)
+				a.helmOverviewView(d, previous, blocked)
 			}
 			revisions := d.history
 			if d.tab == helmOverview {
 				revisions = revisions[:min(3, len(revisions))]
 			}
-			a.helmRevisions(c, d, revisions, blocked)
+			a.helmRevisions(d, revisions, blocked)
 			if d.tab == helmHistory && len(d.history) >= 2 && a.ReadHelmContent != nil {
-				a.helmRevisionDiffView(c, d)
+				a.helmRevisionDiffView(d)
 			}
 		}
 	})
@@ -262,47 +284,45 @@ func (a *App) helmReadError(err error) string {
 	return err.Error()
 }
 
-func (a *App) helmOverviewView(c *ui.Context, d *helmDetails, previous int, blocked bool) {
+func (a *App) helmOverviewView(d *helmDetails, previous int, blocked bool) {
 	current := d.history[0]
-	pal := Colors(c.Theme())
 	if current.Status == "failed" && current.Description != "" {
-		ui.Row(c).Margin(0, 16, 6, 16).Padding(10, 14).Radius(10).Background(pal.DangerSoft).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-			ui.Icon(c, Icon("triangle-alert")).Size(15, 15).Shrink(0).TextColor(pal.DangerText)
-			ui.Text(c, current.Description).FontSize(12).TextColor(pal.DangerText).Grow(1).MinWidth(110).Wrap().Selectable()
+		ui.Row().Style(style.Margin(0, 16, 6, 16), style.Padding(10, 14), style.Radius(10), style.Background(pal.DangerSoft), style.Gap(8), style.Align(style.Center), style.Wrap(true)).Children(func() {
+			ui.Icon(Icon("triangle-alert")).Style(style.Width(15), style.Height(15), style.NoShrink(true), style.TextColor(pal.DangerText))
+			ui.Text(current.Description).Style(style.FontSize(12), style.TextColor(pal.DangerText), style.Grow(1), style.MinWidth(110)).Selectable()
 			if previous != 0 {
-				kubeActionButton(c.Key("helm-previous"), "history", locales.KubeHelmRollbackTo(previous), podActionHeight).
+				kubeActionButton("history", locales.KubeHelmRollbackTo(previous), podActionHeight).
+					Key("helm-overview-rollback").
 					Disabled(blocked).OnClick(func() { a.planHelm(d, previous) })
 			}
 		})
 	}
-	detailSection(c, locales.KubeFacts())
-	factRows(c, [][2]string{
+	detailSection(locales.KubeFacts())
+	factRows([][2]string{
 		{locales.KubeHelmChart(), current.Chart},
 		{locales.KubeHelmAppVersion(), cmp.Or(current.AppVersion, "—")},
 		{locales.KubeHelmUpdated(), helmUpdated(current.Updated)},
 	})
 }
 
-func (a *App) helmRevisions(c *ui.Context, d *helmDetails, rows []kube.HelmRevision, blocked bool) {
-	t := c.Theme()
-	pal := Colors(t)
-	detailSection(c, locales.KubeHelmHistory())
-	ui.Column(c).Margin(0, 16, 6, 16).Radius(9).BorderWidth(1).BorderColor(pal.Line).Clip().Children(func() {
+func (a *App) helmRevisions(d *helmDetails, rows []kube.HelmRevision, blocked bool) {
+	detailSection(locales.KubeHelmHistory())
+	ui.Column().Style(style.Margin(0, 16, 6, 16), style.Radius(9), style.BorderWidth(1), style.BorderColor(pal.Line), style.Overflow(style.Clip)).Children(func() {
 		for i, v := range rows {
-			row := ui.Row(c.Key(strconv.Itoa(v.Revision))).AlignItems(ui.Center).Gap(8).Padding(8, 12)
+			row := ui.Row().Key(strconv.Itoa(v.Revision)).Style(style.Align(style.Center), style.Gap(8), style.Padding(8, 12))
 			if i < len(rows)-1 {
-				row.BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+				row.Style(style.BorderWidth(0, 0, 1, 0), style.BorderColor(pal.Line))
 			}
 			row.Children(func() {
-				ui.Text(c, "#"+strconv.Itoa(v.Revision)).Width(30).Shrink(0).Font(FontMono).FontSize(11).TextColor(t.TextMuted)
-				ui.Column(c).Gap(2).MinWidth(0).Grow(1).Children(func() {
+				ui.Text("#"+strconv.Itoa(v.Revision)).Style(style.Width(30), style.NoShrink(true), style.Font(FontMono), style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+				ui.Column().Style(style.Gap(2), style.MinWidth(0), style.Grow(1)).Children(func() {
 					text := v.Status + " · " + v.Chart
-					clippedTip(c, text, "", 12, 500)
+					clippedTip(text, "", 12, 500)
 					text = strings.Trim(strings.Join([]string{helmUpdated(v.Updated), v.Description}, " · "), " ·")
-					clippedTip(c, text, "", 11, 0).TextColor(t.TextMuted)
+					clippedTip(text, "", 11, 0).Style(style.TextColor(style.Palette.TextMuted))
 				})
 				if v.CanRollback(d.history[0]) {
-					iconButtonTip(c.Key("helm-revision-rollback"), "history", locales.KubeRollbackOpen(), locales.KubeHelmRollbackTo(v.Revision)).
+					iconButtonTip("history", locales.KubeRollbackOpen(), locales.KubeHelmRollbackTo(v.Revision)).
 						Disabled(blocked).OnClick(func() { a.planHelm(d, v.Revision) })
 				}
 			})
@@ -316,6 +336,7 @@ func (a *App) loadHelmDiff(d *helmDetails) {
 	}
 	d.clearDiff()
 	d.diffPending = 2
+	a.NotifyKube()
 	manifest := d.diffTab == 1
 	fromRev, toRev := d.diffFrom, d.diffTo
 	finish := func() {
@@ -323,6 +344,7 @@ func (a *App) loadHelmDiff(d *helmDetails) {
 		if d.diffPending <= 0 {
 			d.diffDone = true
 		}
+		a.NotifyKube()
 	}
 	d.diffStopFrom = a.ReadHelmContent(d.target, fromRev, manifest, func(text string, err error) {
 		if a.cluster.helmDetail != d {
@@ -346,9 +368,7 @@ func (a *App) loadHelmDiff(d *helmDetails) {
 	})
 }
 
-func (a *App) helmRevisionDiffView(c *ui.Context, d *helmDetails) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) helmRevisionDiffView(d *helmDetails) {
 	labels := make([]string, len(d.history))
 	byLabel := make(map[string]int, len(d.history))
 	for i, v := range d.history {
@@ -364,42 +384,61 @@ func (a *App) helmRevisionDiffView(c *ui.Context, d *helmDetails) {
 		d.diffTo = d.history[0].Revision
 		d.diffToLbl = "#" + strconv.Itoa(d.diffTo)
 	}
-	detailSection(c, locales.KubeHelmDiffTitle())
-	ui.Column(c).Margin(0, 16, 6, 16).Gap(10).Padding(10, 12).Radius(9).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-			ui.Text(c, locales.KubeHelmDiffFrom()).FontSize(11.5).TextColor(t.TextMuted)
-			styledSelect(c.Key("helm-diff-from"), &d.diffFromLbl, labels).Width(78).Height(podActionHeight).OnChange(func() {
-				d.diffFrom = byLabel[d.diffFromLbl]
-				d.clearDiff()
-			})
-			ui.Text(c, locales.KubeHelmDiffTo()).FontSize(11.5).TextColor(t.TextMuted)
-			styledSelect(c.Key("helm-diff-to"), &d.diffToLbl, labels).Width(78).Height(podActionHeight).OnChange(func() {
-				d.diffTo = byLabel[d.diffToLbl]
-				d.clearDiff()
-			})
-			prevTab := d.diffTab
-			segments(c, "helm-diff-kind", &d.diffTab, []segment{
+	fromSig := boundSignal(func() string {
+		a.readKube()
+		return d.diffFromLbl
+	}, func(v string) {
+		d.diffFromLbl = v
+		d.diffFrom = byLabel[v]
+		d.clearDiff()
+		a.NotifyKube()
+	})
+	toSig := boundSignal(func() string {
+		a.readKube()
+		return d.diffToLbl
+	}, func(v string) {
+		d.diffToLbl = v
+		d.diffTo = byLabel[v]
+		d.clearDiff()
+		a.NotifyKube()
+	})
+	diffTabSig := boundSignal(func() int {
+		a.readKube()
+		return d.diffTab
+	}, func(v int) {
+		if d.diffTab != v {
+			d.diffTab = v
+			d.clearDiff()
+			a.NotifyKube()
+		}
+	})
+	detailSection(locales.KubeHelmDiffTitle())
+	ui.Column().Style(style.Margin(0, 16, 6, 16), style.Gap(10), style.Padding(10, 12), style.Radius(9), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Wrap(true)).Children(func() {
+			ui.Text(locales.KubeHelmDiffFrom()).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted))
+			styledSelect(fromSig, labels).Style(style.Width(78), style.Height(podActionHeight))
+			ui.Text(locales.KubeHelmDiffTo()).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted))
+			styledSelect(toSig, labels).Style(style.Width(78), style.Height(podActionHeight))
+			segments("helm-diff-kind", diffTabSig, []segment{
 				{locales.KubeHelmValues(), ""},
 				{locales.KubeHelmManifest(), ""},
 			})
-			if d.diffTab != prevTab {
-				d.clearDiff()
-			}
-			kubeActionButton(c.Key("helm-diff-run"), "git-branch", locales.KubeHelmDiffCompare(), podActionHeight).
+			kubeActionButton("git-branch", locales.KubeHelmDiffCompare(), podActionHeight).
+				Key("helm-diff-compare").
 				Disabled(d.diffPending > 0 || d.diffFrom == d.diffTo).
 				OnClick(func() { a.loadHelmDiff(d) })
 		})
 		switch {
 		case d.diffPending > 0:
-			ui.Spinner(c).Size(14, 14)
+			ui.Spinner().Style(style.Width(14), style.Height(14))
 		case d.diffDone && d.diffErr != nil:
-			toolNote(c, a.helmReadError(d.diffErr))
+			toolNote(a.helmReadError(d.diffErr))
 		case d.diffDone:
 			lines := ops.Diff(d.diffFromText, d.diffToText)
 			if len(lines) == 0 {
-				toolNote(c, locales.KubeHelmDiffSame())
+				toolNote(locales.KubeHelmDiffSame())
 			} else {
-				compareDiffCard(c, fmt.Sprintf("#%d → #%d", d.diffFrom, d.diffTo), lines)
+				compareDiffCard(fmt.Sprintf("#%d → #%d", d.diffFrom, d.diffTo), lines)
 			}
 		}
 	})
@@ -412,24 +451,28 @@ func helmUpdated(updated string) string {
 	return cmp.Or(updated, "—")
 }
 
-func (a *App) helmContentView(c *ui.Context, d *helmDetails) {
+func (a *App) helmContentView(d *helmDetails) {
 	part := d.content
-	ui.Column(c).Gap(8).Padding(8, 16).Children(func() {
+	ui.Column().Style(style.Gap(8), style.Padding(8, 16)).Children(func() {
 		switch {
 		case a.ReadHelmContent == nil:
 			return
 		case part == nil || !part.done:
-			ui.Spinner(c).Size(16, 16)
+			ui.Spinner().Style(style.Width(16), style.Height(16))
 		case part.err != nil:
-			toolNote(c, a.helmReadError(part.err))
-			ui.Button(c.Key("helm-content-retry"), locales.KubeResourceReload()).AlignSelf(ui.Start).OnClick(d.clearContent)
+			toolNote(a.helmReadError(part.err))
+			ui.Button(locales.KubeResourceReload()).Key("helm-content-retry").Style(style.AlignSelf(style.Start)).OnClick(func() {
+				d.clearContent()
+				a.syncHelmContent()
+				a.NotifyKube()
+			})
 		default:
 			text := strings.TrimRight(part.text, "\r\n")
 			if text == "" || d.tab == helmValues && (text == "null" || text == "{}") {
-				toolNote(c, locales.KubeHelmContentEmpty())
+				toolNote(locales.KubeHelmContentEmpty())
 				return
 			}
-			ui.Text(c, text).Font(FontMono).FontSize(11.5).Wrap().Selectable()
+			ui.Text(text).Style(style.Font(FontMono), style.FontSize(11.5)).Selectable()
 		}
 	})
 }

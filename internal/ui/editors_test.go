@@ -39,7 +39,7 @@ func TestEditorsPage(t *testing.T) {
 	}
 	idea := home + "/Applications/IntelliJ IDEA Ultimate.app"
 	caches := home + "/Library/Caches/JetBrains/IntelliJIdea2024.3"
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{{Tool: "editors", Editors: &inventory.EditorsState{Editors: []inventory.Editor{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{{Tool: "editors", Editors: &inventory.EditorsState{Editors: []inventory.Editor{
 		{ID: "vscode", Name: "VS Code", Version: "1.96.2", App: "/Applications/Visual Studio Code.app", Command: "code", CommandPath: "/usr/local/bin/code",
 			CommandReal: "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code", Extensions: home + "/.vscode/extensions", Installed: vscodeExt, Superseded: old},
 		{ID: "cursor", Name: "Cursor", Version: "0.44.11", App: "/Applications/Cursor.app", Command: "cursor", Extensions: home + "/.cursor/extensions", Installed: cursorExt},
@@ -55,9 +55,10 @@ func TestEditorsPage(t *testing.T) {
 	for _, p := range old {
 		paths[p] = inventory.Usage{Bytes: 15_000_000}
 	}
-	a.Sizes = &inventory.Sizes{Taken: time.Now(), Caches: []inventory.Cache{{ID: "jetbrains", Path: caches}}, Paths: paths}
+	a.Sizes = &inventory.Sizes{Taken: time.Unix(1_000_000, 0), Caches: []inventory.Cache{{ID: "jetbrains", Path: caches}}, Paths: paths}
 	a.router.Push(editorsPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "editors")
 	hasTexts(t, tt, "Editors", "Tools · editors and IDEs · 4.1 GB", "VS Code 1.96.2", "Command code", "on PATH",
@@ -83,6 +84,7 @@ func TestEditorsPage(t *testing.T) {
 		hasTexts(t, tt, "/usr/local/bin/code → Visual Studio Code.app", "~/Library/Caches/JetBrains · rebuilt by itself")
 	}
 	a.editorsTab = 2 // commands
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if tt.HasText("48 extensions") || !tt.HasText("Command cursor") {
@@ -108,11 +110,12 @@ func TestEditorsPageRussian(t *testing.T) {
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
 	a := NewApp()
 	a.Home = home
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{{Tool: "editors", Editors: &inventory.EditorsState{Editors: []inventory.Editor{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{{Tool: "editors", Editors: &inventory.EditorsState{Editors: []inventory.Editor{
 		{ID: "cursor", Name: "Cursor", Version: "0.44.11", App: "/Applications/Cursor.app", Command: "cursor", Extensions: home + "/.cursor/extensions", Installed: []string{"a", "b", "c"}},
 	}}}}}
 	a.router.Push(editorsPage)
 	tt := ui.NewTester(a.View, 1000, 680)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "editors-ru")
 	hasTexts(t, tt, "Редакторы", "Команда cursor", "не в PATH · ставится из самого Cursor", "3 расширения", "Cursor без команды в PATH")
@@ -141,11 +144,12 @@ func TestEditorsPathActionsAndAddToPath(t *testing.T) {
 		env := sysenv.Env{"HOME=" + tmpHome, "SHELL=/bin/zsh", "PATH=/usr/bin:/bin"}
 		done(build(env, nil))
 	}
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{{Tool: "editors", Editors: &inventory.EditorsState{Editors: []inventory.Editor{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{{Tool: "editors", Editors: &inventory.EditorsState{Editors: []inventory.Editor{
 		{ID: "cursor", Name: "Cursor", Version: "0.44.11", App: filepath.Join(tmpHome, "Cursor.app"), Command: "cursor", CommandSource: cmdFile, Extensions: extDir, Installed: []string{"a"}},
 	}}}}}
 	a.router.Push(editorsPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "editors-actions")
 	ttNarrow := ui.NewTester(a.View, 1000, 680)
@@ -179,12 +183,12 @@ func TestEditorsJetBrainsOldVersions(t *testing.T) {
 	psOldSupport := home + "/Library/Application Support/JetBrains/PhpStorm2025.3"
 	psOldCache := home + "/Library/Caches/JetBrains/PhpStorm2025.3"
 	wsOldCache := home + "/Library/Caches/JetBrains/WebStorm2025.2"
-	a.Snapshot = &inventory.Snapshot{Taken: time.Now(), Tools: []inventory.ToolState{{Tool: "editors", Editors: &inventory.EditorsState{Editors: []inventory.Editor{
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{{Tool: "editors", Editors: &inventory.EditorsState{Editors: []inventory.Editor{
 		{ID: "PS", Name: "PhpStorm", Version: "2026.3", App: "/Applications/PhpStorm.app", Command: "phpstorm", CommandPath: "/opt/homebrew/bin/phpstorm", Config: "PhpStorm2026.3"},
 		{ID: "WS", Name: "WebStorm", Version: "2026.3", App: "/Applications/WebStorm.app", Command: "webstorm", CommandPath: "/opt/homebrew/bin/webstorm", Config: "WebStorm2026.3"},
 	}}}}}
 	a.Sizes = &inventory.Sizes{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Caches: []inventory.Cache{{
 			ID:    "jetbrains-old",
 			Path:  psOldSupport,
@@ -199,6 +203,7 @@ func TestEditorsJetBrainsOldVersions(t *testing.T) {
 	}
 	a.router.Push(editorsPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	hasTexts(t, tt,
@@ -258,5 +263,83 @@ func TestEditorOldJetBrainsVersionComparison(t *testing.T) {
 	}
 	if got := a.editorOldJetBrainsPaths(dup, all); len(got) != 0 {
 		t.Fatalf("duplicate 2026.10 should not double-count old caches: %v", got)
+	}
+}
+
+func TestEditorsRowAlignmentAndExpandedChips(t *testing.T) {
+	a := NewApp()
+	a.Home = home
+	plugins := make([]string, 74)
+	for i := range plugins {
+		plugins[i] = fmt.Sprintf("plugin-%02d", i)
+	}
+	caches := home + "/Library/Caches/JetBrains/PhpStorm2026.3"
+	a.Snapshot = &inventory.Snapshot{Taken: time.Unix(1_000_000, 0), Tools: []inventory.ToolState{{Tool: "editors", Editors: &inventory.EditorsState{Editors: []inventory.Editor{{
+		ID:          "PS",
+		Name:        "PhpStorm",
+		Version:     "2026.3",
+		App:         "/Applications/PhpStorm.app",
+		Command:     "phpstorm",
+		CommandPath: "/opt/homebrew/bin/phpstorm",
+		Config:      "PhpStorm2026.3",
+		Extensions:  home + "/Library/Application Support/JetBrains/PhpStorm2026.3/plugins",
+		Installed:   plugins,
+		Caches:      caches,
+	}}}}}}
+	a.Sizes = &inventory.Sizes{
+		Taken:  time.Unix(1_000_000, 0),
+		Caches: []inventory.Cache{{ID: "jetbrains", Path: caches}},
+		Paths: map[string]inventory.Usage{
+			home + "/Library/Application Support/JetBrains/PhpStorm2026.3/plugins": {Bytes: 1_600_000_000},
+			caches: {Bytes: 357_000_000},
+		},
+	}
+	a.router.Push(editorsPage)
+	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
+	tt.Advance(time.Second)
+
+	// All row titles inside an editor group must share the same left edge (no chevron shift).
+	rCmd, ok1 := tt.Find("Command phpstorm")
+	rPlug, ok2 := tt.Find("74 plugins")
+	rCache, ok3 := tt.Find("Index cache")
+	if !ok1 || !ok2 || !ok3 {
+		t.Fatalf("missing rows: cmd=%v plug=%v cache=%v", ok1, ok2, ok3)
+	}
+	if diff := rPlug.X - rCmd.X; diff < -1 || diff > 1 {
+		t.Errorf("expandable row title shifted horizontally: cmd=%+v plug=%+v", rCmd, rPlug)
+	}
+	if diff := rCache.X - rCmd.X; diff < -1 || diff > 1 {
+		t.Errorf("cache row title shifted horizontally: cmd=%+v cache=%+v", rCmd, rCache)
+	}
+
+	// Expanding a large plugin list wraps chips horizontally and bounds vertical height.
+	if err := tt.Click("74 plugins · " + locales.EditorsShowList()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+
+	rP0, ok0 := tt.Find("plugin-00")
+	rP1, okP1 := tt.Find("plugin-01")
+	if !ok0 || !okP1 {
+		t.Fatalf("missing expanded plugin chips: p0=%v p1=%v", ok0, okP1)
+	}
+	if diff := rP1.Y - rP0.Y; diff < -2 || diff > 2 || rP1.X <= rP0.X {
+		t.Errorf("expanded plugin chips should wrap on the same row: p0=%+v p1=%+v", rP0, rP1)
+	}
+	rCacheAfter, okCacheAfter := tt.Find("Index cache")
+	if !okCacheAfter {
+		t.Fatalf("Index cache row missing after expanding 74 plugins")
+	}
+	if gap := rCacheAfter.Y - rPlug.Y; gap > 340 {
+		t.Errorf("expanded 74-plugin panel is unbounded (gap=%.1f px, want <= 340 px)", gap)
+	}
+
+	if err := tt.Click(locales.EditorsCopyList()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if got := tt.Clipboard(); got == "" || got[:9] != "plugin-00" {
+		t.Errorf("clipboard = %q, want plugin list starting with plugin-00", got)
 	}
 }

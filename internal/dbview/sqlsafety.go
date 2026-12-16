@@ -13,8 +13,10 @@ import (
 // QuoteIdent quotes a SQL identifier safely according to engine dialect.
 func QuoteIdent(engine Engine, ident string) string {
 	switch engine {
-	case EngineMySQL, EngineMariaDB:
+	case EngineMySQL, EngineMariaDB, EngineClickHouse:
 		return "`" + strings.ReplaceAll(ident, "`", "``") + "`"
+	case EngineMSSQL:
+		return "[" + strings.ReplaceAll(ident, "]", "]]") + "]"
 	default:
 		return `"` + strings.ReplaceAll(ident, `"`, `""`) + `"`
 	}
@@ -30,10 +32,16 @@ func QuoteTable(engine Engine, schema, table string) string {
 
 // Placeholder returns the parameter placeholder for 1-based parameter idx.
 func Placeholder(engine Engine, idx int) string {
-	if engine == EnginePostgres {
+	switch engine {
+	case EnginePostgres:
 		return "$" + strconv.Itoa(idx)
+	case EngineMSSQL:
+		return "@p" + strconv.Itoa(idx)
+	case EngineClickHouse:
+		return "{p" + strconv.Itoa(idx) + ":String}"
+	default:
+		return "?"
 	}
-	return "?"
 }
 
 // SQLAnalysis describes the safety classification of one or more SQL statements.
@@ -404,15 +412,25 @@ func BuildSelectQuery(engine Engine, req PageRequest, cols []ColumnInfo, include
 			}
 		} else {
 			castType := "TEXT"
-			if engine == EngineMySQL || engine == EngineMariaDB {
+			switch engine {
+			case EngineMySQL, EngineMariaDB:
 				castType = "CHAR"
+			case EngineMSSQL:
+				castType = "NVARCHAR(MAX)"
+			case EngineClickHouse:
+				castType = "String"
 			}
 			for _, col := range cols {
 				if !isSearchableColumnType(col.Type) {
 					continue
 				}
-				searchParts = append(searchParts, fmt.Sprintf("LOWER(CAST(%s AS %s)) LIKE LOWER(%s) ESCAPE '!'", QuoteIdent(engine, col.Name), castType, Placeholder(engine, argIdx)))
-				args = append(args, pattern)
+				if engine == EngineClickHouse {
+					searchParts = append(searchParts, fmt.Sprintf("positionCaseInsensitive(toString(%s), %s) > 0", QuoteIdent(engine, col.Name), Placeholder(engine, argIdx)))
+					args = append(args, search)
+				} else {
+					searchParts = append(searchParts, fmt.Sprintf("LOWER(CAST(%s AS %s)) LIKE LOWER(%s) ESCAPE '!'", QuoteIdent(engine, col.Name), castType, Placeholder(engine, argIdx)))
+					args = append(args, pattern)
+				}
 				argIdx++
 			}
 		}
@@ -453,10 +471,16 @@ func BuildSelectQuery(engine Engine, req PageRequest, cols []ColumnInfo, include
 		} else {
 			b.WriteString(" ASC")
 		}
+	} else if engine == EngineMSSQL {
+		b.WriteString(" ORDER BY (SELECT NULL)")
 	}
 
 	// Fetch limit+1 rows so the UI knows whether a next page exists without COUNT(*).
-	fmt.Fprintf(&b, " LIMIT %d OFFSET %d", limit+1, offset)
+	if engine == EngineMSSQL {
+		fmt.Fprintf(&b, " OFFSET %d ROWS FETCH NEXT %d ROWS ONLY", offset, limit+1)
+	} else {
+		fmt.Fprintf(&b, " LIMIT %d OFFSET %d", limit+1, offset)
+	}
 	return b.String(), args, nil
 }
 
@@ -466,6 +490,9 @@ func BuildStagedSQL(engine Engine, st TableStructure, edits []RowEdit) (StagedPl
 	var plan StagedPlan
 	if len(edits) == 0 {
 		return plan, nil
+	}
+	if engine == EngineClickHouse {
+		return StagedPlan{}, fmt.Errorf("%w: ClickHouse OLAP tables do not support row-level edits", ErrReadOnly)
 	}
 
 	allowedCols := make(map[string]bool, len(st.Columns))

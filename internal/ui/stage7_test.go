@@ -47,6 +47,7 @@ func TestStage7AgentsInlineDetailAndTerminal(t *testing.T) {
 
 	tt := ui.NewTester(a.View, 1280, 820)
 	a.router.Push("/ai/agents")
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	if err := tt.Click("Claude Code"); err != nil {
@@ -148,6 +149,7 @@ func TestStage7SkillsURLImportTreeAndMoveGlobal(t *testing.T) {
 	hasTexts(t, tt, locales.SkillImportButton())
 	// Close popover before interacting with detail pane.
 	a.skillImportOpen = false
+	a.NotifyAll()
 	tt.Frame()
 
 	if err := tt.Click("scripts/run.sh"); err != nil {
@@ -204,7 +206,7 @@ func TestStage7MCPTogglesCheckTabsAndMaskedForm(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing MCP %q tab", locales.McpTabResources())
 	}
-	tt.ClickAt(resTab.Bounds.X+resTab.Bounds.W/2, resTab.Bounds.Y+resTab.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: resTab.Bounds.X + resTab.Bounds.W/2, Y: resTab.Bounds.Y + resTab.Bounds.H/2})
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "repo-readme", "file:///README.md")
 
@@ -272,7 +274,7 @@ func TestStage7ModelsEnginesLoadedChatAndInspect(t *testing.T) {
 	a := NewApp()
 	a.Home = home
 	tt := ui.NewTester(a.View, 1280, 820)
-	now := tt.Now()
+	now := time.Unix(1_000_000, 0)
 	const gb = 1_000_000_000
 	a.Snapshot = &inventory.Snapshot{
 		Taken: now,
@@ -313,6 +315,7 @@ func TestStage7ModelsEnginesLoadedChatAndInspect(t *testing.T) {
 	}
 
 	a.router.Push(modelsPage)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt,
 		locales.ModelsLoadedSection(),
@@ -345,12 +348,13 @@ func TestStage7ModelsEnginesLoadedChatAndInspect(t *testing.T) {
 }
 
 func TestStage7UsageBudgetAndModelBreakdown(t *testing.T) {
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	a := usageApp(now)
 	a.UsageBudgetDailyUSD = 5.0 // today's spend in usageApp is $6
 
 	tt := ui.NewTester(a.View, 1280, 820)
 	a.router.Push(usagePage)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	hasTexts(t, tt, locales.UsageBudgetButton(), "claude-opus-5-5")
@@ -370,6 +374,7 @@ func TestStage7UsageBudgetAndModelBreakdown(t *testing.T) {
 	aEmpty.Snapshot = calmSnapshot()
 	ttEmpty := ui.NewTester(aEmpty.View, 1280, 820)
 	aEmpty.router.Push(usagePage)
+	aEmpty.NotifyAll()
 	ttEmpty.Advance(time.Second)
 	hasTexts(t, ttEmpty, locales.UsageEmptySupportedTitle(), "Claude Code", "Codex")
 }
@@ -378,7 +383,7 @@ func TestStage7QuotasHideRestoreAuthAndTraySettings(t *testing.T) {
 	a := NewApp()
 	a.Home = home
 	a.Snapshot = calmSnapshot()
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	snap := sampleQuotasSnapshot(now)
 	snap.Providers[0].TokenExpired = true
 	a.Quotas = snap
@@ -393,6 +398,7 @@ func TestStage7QuotasHideRestoreAuthAndTraySettings(t *testing.T) {
 
 	tt := ui.NewTester(a.View, 1280, 820)
 	a.router.Push(quotasPage)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Re-auth banner on expired connected provider + Sign in icon button on signed-out Gemini CLI.
@@ -442,7 +448,7 @@ func TestUsageUnsupportedAgentsSingularAndPlural(t *testing.T) {
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
 	i18n.SetLocaleFunc(func() string { return "en" })
 
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	a := usageApp(now)
 	a.Snapshot.Agents = append(a.Snapshot.Agents, inventory.Agent{
 		ID:  "cursor",
@@ -451,6 +457,7 @@ func TestUsageUnsupportedAgentsSingularAndPlural(t *testing.T) {
 
 	tt := ui.NewTester(a.View, 1280, 820)
 	a.router.Push(usagePage)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	wantOne := "Cursor does not store token counts locally, so Hearth cannot include it here."
@@ -462,6 +469,7 @@ func TestUsageUnsupportedAgentsSingularAndPlural(t *testing.T) {
 		ID:            "aider",
 		Installations: []inventory.Installation{{Tool: "aider", Path: "/opt/homebrew/bin/aider", OnPath: 1}},
 	})
+	a.NotifyAll()
 	tt.Frame()
 
 	wantMany := "Cursor, Aider do not store token counts locally, so Hearth cannot include them here."
@@ -528,7 +536,7 @@ func TestSkillFileSwitchPreservesDetailScroll(t *testing.T) {
 	if !ok {
 		t.Fatal("templates/PLAN.md not rendered")
 	}
-	tt.Scroll(planBefore.X+20, 400, 0, 320)
+	tt.Scroll(ui.Point{X: planBefore.X + 20, Y: 400}, 0, 320)
 	tt.Advance(500 * time.Millisecond)
 
 	planScrolled, ok := tt.Find("templates/PLAN.md")

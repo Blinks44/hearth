@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strconv"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/docker"
@@ -23,7 +24,8 @@ type dockerHealthRow struct {
 	danger             bool
 }
 
-func (a *App) dockerHealthCard(c *ui.Context, st inventory.ToolState, context string, health inventory.DockerHealth, overview bool) {
+func (a *App) dockerHealthCard(st inventory.ToolState, context string, health inventory.DockerHealth, overview bool) {
+	c := ui.Current()
 	d := st.Docker
 	var rows []dockerHealthRow
 	if overview && a.engine.data != nil {
@@ -52,12 +54,12 @@ func (a *App) dockerHealthCard(c *ui.Context, st inventory.ToolState, context st
 			if a.canOpenFile() {
 				path := filepath.Join(d.ConfigDir, "config.json")
 				row.secondaryButton = locales.OpenInEditor()
-				row.secondaryAction = func() { a.openFile(c, path) }
+				row.secondaryAction = func() { a.openFile(path) }
 			}
 		} else if a.canOpenFile() {
 			path := filepath.Join(d.ConfigDir, "config.json")
 			row.button = locales.OpenInEditor()
-			row.action = func() { a.openFile(c, path) }
+			row.action = func() { a.openFile(path) }
 		}
 		rows = append(rows, row)
 	}
@@ -130,7 +132,10 @@ func (a *App) dockerHealthCard(c *ui.Context, st inventory.ToolState, context st
 		}
 		if profile.Status == "running" && profile.CPU > 0 && profile.Memory > 0 && profile.Disk > 0 && a.canPlanDocker() {
 			row.button = locales.ColimaEdit()
-			row.action = func() { a.colimaResize = newColimaResize(*d.Colima, profile) }
+			row.action = func() {
+				a.colimaResize = newColimaResize(*d.Colima, profile)
+				a.NotifyDocker()
+			}
 		}
 		rows = append(rows, row)
 	}
@@ -152,75 +157,74 @@ func (a *App) dockerHealthCard(c *ui.Context, st inventory.ToolState, context st
 	body := func() {
 		if overview {
 			if a.engine.data.Overview.ContainersErr != nil {
-				overviewMessage(c, locales.DockerOverviewContainersUnavailable())
+				overviewMessage(locales.DockerOverviewContainersUnavailable())
 			} else if len(rows) == 0 {
-				overviewMessage(c, locales.DockerOverviewNoProblems())
+				overviewMessage(locales.DockerOverviewNoProblems())
 			}
 		}
 		for i, row := range rows {
-			dockerHealthRowView(c.Key(row.key), row, i > 0 || !overview)
+			dockerHealthRowView(row, i > 0 || !overview)
 		}
 	}
 	if overview {
-		overviewPanel(c, locales.DockerAttention(), strconv.Itoa(len(rows)), body)
+		overviewPanel(locales.DockerAttention(), strconv.Itoa(len(rows)), body)
 	} else {
-		listCard(c, locales.DockerAttention(), strconv.Itoa(len(rows)), body)
+		listCard(locales.DockerAttention(), strconv.Itoa(len(rows)), body)
 	}
 }
 
-func dockerHealthRowView(c *ui.Context, row dockerHealthRow, divider bool) {
-	pal := Colors(c.Theme())
-	box := ui.Column(c).Gap(8).Padding(10, 13)
+func dockerHealthRowView(row dockerHealthRow, divider bool) {
+	box := ui.Column().Key(row.key).Style(s.Gap(8), s.Padding(10, 13))
 	if divider {
-		box.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+		box.Style(s.BorderWidth(1, 0, 0, 0), s.BorderColor(pal.Line))
 	}
 	box.Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Start).Children(func() {
+		ui.Row().Style(s.Gap(8), s.Align(s.Start)).Children(func() {
 			icon, color := "triangle-alert", pal.WarningText
 			if row.danger {
 				icon, color = "circle-alert", pal.DangerText
 			}
-			ui.Box(c).Padding(2, 0, 0, 0).Shrink(0).Children(func() {
-				ui.Icon(c, Icon(icon)).Size(15, 15).TextColor(color)
+			ui.Box().Style(s.Padding(2, 0, 0, 0), s.NoShrink(true)).Children(func() {
+				ui.Icon(Icon(icon)).Style(s.Width(15), s.Height(15), s.TextColor(color))
 			})
-			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				ui.Text(c, row.title).FontSize(13).Wrap()
-				ui.Text(c, row.detail).FontSize(11.5).TextColor(c.Theme().TextMuted).Wrap()
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				ui.Text(row.title).Style(s.FontSize(13))
+				ui.Text(row.detail).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
 			})
 		})
 		if row.action != nil || row.secondaryAction != nil {
-			ui.Row(c).Padding(0, 0, 0, 23).Gap(8).Wrap().Children(func() {
-				dockerHealthButton(c, row)
+			ui.Row().Style(s.Padding(0, 0, 0, 23), s.Gap(8), s.Wrap(true)).Children(func() {
+				dockerHealthButton(row)
 				if row.secondaryAction != nil {
-					ui.Button(c.Key("secondary"), row.secondaryButton).Height(24).Shrink(0).OnClick(row.secondaryAction)
+					ui.Button(row.secondaryButton).Key("secondary").Style(s.Height(24), s.NoShrink(true)).OnClick(row.secondaryAction)
 				}
 			})
 		}
 	})
 }
 
-func dockerHealthButton(c *ui.Context, row dockerHealthRow) {
+func dockerHealthButton(row dockerHealthRow) {
 	if row.action != nil {
-		ui.Button(c.Key("action"), row.button).Height(24).Shrink(0).OnClick(row.action)
+		ui.Button(row.button).Key("action").Style(s.Height(24), s.NoShrink(true)).OnClick(row.action)
 	}
 }
 
-func (a *App) dockerRegistries(c *ui.Context, st inventory.ToolState, active int) {
+func (a *App) dockerRegistries(st inventory.ToolState, active int) {
 	d := st.Docker
 	if len(d.Registries) == 0 {
 		return
 	}
-	listCard(c, locales.DockerRegistries(), strconv.Itoa(len(d.Registries)), func() {
+	listCard(locales.DockerRegistries(), strconv.Itoa(len(d.Registries)), func() {
 		for _, registry := range d.Registries {
 			detail := locales.DockerRegistryConfigured()
 			if registry.MissingHelper {
 				detail = locales.DockerRegistryBlocked()
 			}
-			listRowWrapped(c, registry.Name, detail, func() {
+			listRowWrapped(registry.Name, detail, func() {
 				if a.OpenDockerLogin == nil || active < 0 || st.Installations[active].Source.Shim || !filepath.IsAbs(d.ConfigDir) {
 					return
 				}
-				ui.Button(c.Key("docker-login:"+registry.Name), locales.DockerRegistryLogin()).Height(24).Shrink(0).
+				ui.Button(locales.DockerRegistryLogin()).Key("docker-login:"+registry.Name).Style(s.Height(24), s.NoShrink(true)).
 					Disabled(registry.MissingHelper).OnClick(func() {
 					argv := []string{st.Installations[active].Path, "--config", d.ConfigDir, "login"}
 					if registry.Name != docker.HubRegistry {
@@ -229,6 +233,7 @@ func (a *App) dockerRegistries(c *ui.Context, st inventory.ToolState, active int
 					a.OpenDockerLogin(argv, func(err error) {
 						if err != nil {
 							a.planErr = locales.KubeShellLaunchFailed(err.Error())
+							a.NotifyOps()
 						}
 					})
 				})

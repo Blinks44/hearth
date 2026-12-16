@@ -15301,6 +15301,23 @@
     }
   },
   "catalogGh": "GitHub's command-line interface for pull requests, issues and repositories.",
+  "catalogGlab": "GitLab's command-line interface for merge requests, issues and pipelines.",
+  "forgeCliDetected": "{cli} is installed. Tokens are requested on the fly from your CLI session.",
+  "@forgeCliDetected": {
+    "placeholders": {
+      "cli": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeCliMissing": "{cli} is not installed yet.",
+  "@forgeCliMissing": {
+    "placeholders": {
+      "cli": {
+        "type": "String"
+      }
+    }
+  },
   "rustUpdateChannel": "Update {channel}",
   "@rustUpdateChannel": {
     "placeholders": {
@@ -21916,6 +21933,28 @@
   "projectCreateBuildTool": "Build tool",
   "projectCreateReactCompiler": "React Compiler",
   "projectCreateGitInit": "Initialize Git repository",
+  "projectCreateAuth": "Authentication",
+  "projectCreateAuthBuiltin": "Built-in",
+  "projectCreateTeams": "Teams",
+  "projectCreateLivewireClass": "Class components",
+  "projectCreateInstallNPM": "Install NPM packages",
+  "projectCreatePreset": "Preset",
+  "projectCreatePresetDefault": "Default",
+  "projectCreatePresetEmpty": "Empty",
+  "projectCreatePresetAPI": "API only",
+  "projectCreateSrcDir": "src/ directory",
+  "projectCreateCacheComponents": "Cache Components",
+  "projectCreateAgentsMD": "AGENTS.md",
+  "projectCreateAIFiles": "AI agent files",
+  "projectCreateAdapter": "Adapter",
+  "projectCreateAdapterAuto": "Auto",
+  "projectCreateAdapterStatic": "Static",
+  "projectCreateDeployment": "Deployment",
+  "projectCreateModules": "Official modules",
+  "projectCreateAddOns": "Add-ons",
+  "projectCreateExamples": "Demo examples",
+  "projectCreateTanStackIntent": "TanStack Intent (AI)",
+  "projectCreateDevTools": "Vite DevTools",
   "projectCreateDestination": "Will create {path}",
   "@projectCreateDestination": {
     "placeholders": {
@@ -24134,5 +24173,973 @@
   "updatesPacmanCheckupdatesNotice": "Pacman checks the local database only. Install pacman-contrib (checkupdates) to check for updates online without sudo.",
   "@updatesPacmanCheckupdatesNotice": {
     "description": "Notice on the Updates page when Pacman is installed without pacman-contrib checkupdates"
-  }
+  },
+  "apiTitle": "API",
+  "apiSubtitle": "Project .http files, collections, environments, and HTTP traffic inspector",
+  "apiWorkspaceTitle": "API Workspace",
+  "apiInspectorTitle": "HTTP & Webhook Inspector",
+  "apiInspectorSubtitle": "Live traffic from local domains, tunnels, and optional local proxy",
+  "apiNewCollection": "New collection…",
+  "apiImport": "Import…",
+  "apiFilterAll": "All",
+  "apiFilterProjects": "Projects (.http)",
+  "apiFilterOpenAPI": "OpenAPI",
+  "apiFilterCollections": "Collections",
+  "apiSearchPlaceholder": "Project, file, or URL…",
+  "apiSourcesHeader": "Projects & collections",
+  "apiColEnv": "Environment",
+  "apiColRequests": "Requests",
+  "apiRequestCount": "{n} requests",
+  "@apiRequestCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "apiRouteCount": "{n} routes",
+  "@apiRouteCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "apiEmptyCollections": "No .http files or collections yet. Import a curl command, OpenAPI spec, or Postman collection to get started.",
+  "apiRecentRequests": "Recent requests",
+  "apiRecentSubtitle": "Session history · secrets hidden",
+  "apiRecentEmpty": "Run a request to see recent history here.",
+  "apiEnvironmentsTitle": "Environments & secrets",
+  "apiConfigureEnvs": "Configure environments & variables",
+  "apiQuickStartTitle": "Quick start",
+  "apiPasteCurl": "Import from curl command",
+  "apiImportOpenAPI": "Import OpenAPI / Swagger",
+  "apiImportPostman": "Import Postman Collection v2.1",
+  "apiPersonalCollection": "Personal collection",
+  "apiOpenInspector": "Open HTTP inspector",
+  "apiLocalDomainsActive": "{n} active · localproxy",
+  "@apiLocalDomainsActive": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "apiActiveTunnels": "{n} active tunnels",
+  "@apiActiveTunnels": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "apiForwardProxyLabel": "Local HTTP(S) proxy :{port}",
+  "@apiForwardProxyLabel": {
+    "placeholders": {
+      "port": {
+        "type": "String"
+      }
+    }
+  },
+  "apiForwardProxyHint": "Off by default · decrypts allowlisted hosts with Hearth Local CA",
+  "apiRequestsPicker": "Requests ({n})",
+  "@apiRequestsPicker": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "apiNewRequest": "New request",
+  "apiSend": "Send",
+  "apiSendProd": "Send to Prod…",
+  "apiCancel": "Cancel",
+  "apiConnect": "Connect",
+  "apiDisconnect": "Disconnect",
+  "apiSaveHttpFile": "Save .http…",
+  "apiCopyCurl": "Copy as curl",
+  "apiCopyCurlSecrets": "Copy as curl (with secrets)",
+  "apiCopiedCurl": "Copied curl (secrets masked)",
+  "apiURLPlaceholder": "'{{baseUrl}}'/api/orders",
+  "apiTabParams": "Params",
+  "apiTabHeaders": "Headers",
+  "apiTabAuth": "Auth",
+  "apiTabBody": "Body",
+  "apiTabSettings": "Settings",
+  "apiAddParam": "Add parameter",
+  "apiAddHeader": "Add header",
+  "apiKeyPlaceholder": "Key",
+  "apiValuePlaceholder": "Value",
+  "apiDescPlaceholder": "Description",
+  "apiAuthNone": "No auth",
+  "apiAuthBearer": "Bearer token",
+  "apiAuthBasic": "Basic auth",
+  "apiAuthAPIKey": "API Key",
+  "apiAuthOAuth2": "OAuth2 (Client Credentials)",
+  "apiOAuthTokenURL": "Token URL",
+  "apiOAuthClientID": "Client ID",
+  "apiOAuthClientSecret": "Client Secret (or '{{var}}')",
+  "apiOAuthScope": "Scopes",
+  "apiOAuthFetchToken": "Fetch token",
+  "apiBodyNone": "None",
+  "apiBodyJSON": "JSON",
+  "apiBodyGraphQL": "GraphQL",
+  "apiBodyText": "Raw text",
+  "apiBodyForm": "Form URL-encoded",
+  "apiGraphQLVars": "GraphQL variables (JSON)",
+  "apiTimeoutSec": "Timeout (sec)",
+  "apiCustomCA": "Custom CA certificate (.pem)",
+  "apiProxyURL": "HTTP / SOCKS proxy URL",
+  "apiFollowRedirects": "Follow redirects",
+  "apiProdBanner": "Prod environment: mutating requests (POST, PUT, PATCH, DELETE) require confirmation.",
+  "apiProdUnlockSession": "Allow for session",
+  "apiProdUnlockedBanner": "Prod mutations are unlocked for this session.",
+  "apiProdRelock": "Re-lock",
+  "apiProdConfirmTitle": "Send {method} to Prod?",
+  "@apiProdConfirmTitle": {
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "apiProdConfirmBody": "Send a mutating {method} request to {url} in the Prod environment?",
+  "@apiProdConfirmBody": {
+    "placeholders": {
+      "method": {
+        "type": "String"
+      },
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "apiProdConfirmAction": "Send to Prod",
+  "apiRespPretty": "Pretty",
+  "apiRespRaw": "Raw",
+  "apiRespHeaders": "Headers",
+  "apiRespCookies": "Cookies",
+  "apiRespDiff": "Diff",
+  "apiRespEmpty": "Send a request to inspect status, timings, headers, and response body.",
+  "apiRespTruncated": "Response exceeded preview limit ({size}). Save the response to inspect it in full.",
+  "@apiRespTruncated": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "apiRespSaveFile": "Save to file…",
+  "apiRespSearch": "Search response…",
+  "apiExtractVar": "Extract '{{var}}'…",
+  "apiExtractTitle": "Extract JSON value to variable",
+  "apiExtractPath": "JSONPath (e.g. $.data.token)",
+  "apiExtractVarName": "Variable name",
+  "apiExtractSaveKeychain": "Save as secret in OS Keychain",
+  "apiExtractApply": "Save variable",
+  "apiDiffBase": "Baseline",
+  "apiDiffCurrent": "Current",
+  "apiDiffNoBaseline": "Run the request again or pick a history entry to compare two responses.",
+  "apiDiffSummary": "{added} added · {removed} removed · {headers} header changes",
+  "@apiDiffSummary": {
+    "placeholders": {
+      "added": {
+        "type": "int"
+      },
+      "removed": {
+        "type": "int"
+      },
+      "headers": {
+        "type": "int"
+      }
+    }
+  },
+  "apiTimingsDetail": "DNS {dns} · TLS {tls} · TTFB {ttfb} · Total {total}",
+  "@apiTimingsDetail": {
+    "placeholders": {
+      "dns": {
+        "type": "String"
+      },
+      "tls": {
+        "type": "String"
+      },
+      "ttfb": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "apiStreamPaused": "Paused",
+  "apiStreamResume": "Resume",
+  "apiStreamPause": "Pause",
+  "apiStreamSendPlaceholder": "Message payload…",
+  "apiStreamSend": "Send frame",
+  "apiEnvDialogTitle": "Environments & variables",
+  "apiEnvDialogSubtitle": "Use '{{var}}' in URLs, headers, auth, and bodies. Secrets stay in OS Keychain.",
+  "apiEnvAutoLocal": "Auto-fill Local from active project",
+  "apiEnvAutoLocalHint": "Populates '{{baseUrl}}' and ports from local domains, dev servers, and K8s port-forwards.",
+  "apiEnvSecretBadge": "Keychain",
+  "apiEnvSessionBadge": "Session",
+  "apiEnvPlainBadge": "Plain",
+  "apiEnvAutoBadge": "Auto",
+  "apiEnvSecretToggle": "Secret",
+  "apiEnvAddVar": "Add variable",
+  "apiEnvAddEnv": "New environment",
+  "apiEnvFooterNote": "Secrets are never written to .http files, settings.json, or logs.",
+  "apiImportDialogTitle": "Import API requests",
+  "apiImportTabCurl": "curl",
+  "apiImportTabOpenAPI": "OpenAPI / Swagger",
+  "apiImportTabPostman": "Postman v2.1",
+  "apiImportPastePlaceholder": "Paste a curl command, OpenAPI YAML/JSON, or Postman v2.1 JSON…",
+  "apiImportLoadFile": "Load file…",
+  "apiImportAction": "Import",
+  "apiNewColDialogTitle": "New API collection",
+  "apiNewColNamePlaceholder": "Collection name (e.g. Billing API)",
+  "apiInspRecording": "Recording · {count}/{cap}",
+  "@apiInspRecording": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "cap": {
+        "type": "int"
+      }
+    }
+  },
+  "apiInspPaused": "Paused · {count}/{cap}",
+  "@apiInspPaused": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "cap": {
+        "type": "int"
+      }
+    }
+  },
+  "apiInspClear": "Clear",
+  "apiInspCopyProxyEnv": "Copy HTTP_PROXY",
+  "apiInspAllowlistLabel": "TLS decrypt allowlist",
+  "apiInspFilterLocal": "Localhost",
+  "apiInspFilterTunnels": "Tunnels",
+  "apiInspFilterProxy": "Proxy",
+  "apiInspFilterErrors": "4xx / 5xx",
+  "apiInspSearch": "Filter by URL, host, or method…",
+  "apiInspEmpty": "Waiting for HTTP traffic. Open a *.localhost domain, receive a webhook via a tunnel, or enable the local proxy.",
+  "apiInspReplay": "Replay",
+  "apiInspOpenInClient": "Open in API",
+  "apiInspRevealSecrets": "Reveal secrets",
+  "apiInspHideSecrets": "Hide secrets",
+  "apiInspTabRequest": "Request",
+  "apiInspTabResponse": "Response",
+  "apiInspFooterNote": "In-memory ring buffer only · recording runs while this screen is open · MCP always masks secrets.",
+  "apiProjectAPIFiles": "API & specs",
+  "apiOpenTraffic": "Traffic",
+  "apiVarCount": "{n, plural, one {# var} other {# vars}}",
+  "@apiVarCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "apiInspEmptyDetail": "Select a captured request on the left to inspect headers, body, and replay it.",
+  "apiDeleteColTitle": "Delete collection?",
+  "apiDeleteColBody": "Remove collection \"{name}\" and its saved requests from Hearth? Files on disk are not affected.",
+  "@apiDeleteColBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "apiDeleteColAction": "Delete",
+  "apiEnvColType": "TYPE",
+  "apiEnvProdConfirm": "Confirm mutating requests (POST, PUT, PATCH, DELETE)",
+  "apiSaveToCollection": "Save to collection…",
+  "apiTabRequests": "Requests & collections",
+  "apiTabInspector": "Traffic inspector",
+  "hearthMCPPathDiffers": "points to another Hearth binary",
+  "hearthMCPUpdatePath": "Update path",
+  "hearthMCPUpdatePathTip": "Update this agent's config to launch {path}",
+  "@hearthMCPUpdatePathTip": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "hearthMCPUpdatePathTitle": "Update Hearth MCP path for {agent}",
+  "@hearthMCPUpdatePathTitle": {
+    "placeholders": {
+      "agent": {
+        "type": "String"
+      }
+    }
+  },
+  "hearthMCPUpdatePathWhy": "Point this agent's MCP entry to the currently running Hearth binary so it connects to this window.",
+  "kubeCleanupOpen": "Clean up resources by filter…",
+  "kubeCleanupTitle": "Clean up namespace resources",
+  "kubeCleanupRelatedTitle": "Delete workload with related resources",
+  "kubeCleanupRelatedMenu": "Delete with related…",
+  "kubeCleanupQueryLabel": "Name prefix or label selector",
+  "kubeCleanupQueryPlaceholder": "checkout or app=checkout",
+  "kubeCleanupSearch": "Find",
+  "kubeCleanupSwitchFilter": "Search by filter…",
+  "kubeCleanupSharedWarning": "Review carefully before deleting: shared Secrets, ConfigMaps, or Services may be used by other workloads.",
+  "kubeCleanupSkippedKinds": "Some resource types could not be read: {kinds}",
+  "@kubeCleanupSkippedKinds": {
+    "placeholders": {
+      "kinds": {
+        "type": "String"
+      }
+    }
+  },
+  "kubeCleanupScanning": "Scanning namespace resources…",
+  "kubeCleanupHint": "Enter part of a resource name (e.g. checkout) or a label (e.g. app=checkout) to find matching workloads, autoscalers, services, config maps, and secrets across the namespace.",
+  "kubeCleanupEmpty": "No matching deletable resources found in this namespace.",
+  "kubeCleanupFound": "Selected {selected} of {total}",
+  "@kubeCleanupFound": {
+    "placeholders": {
+      "selected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "kubeCleanupSelectAll": "Select all",
+  "kubeCleanupClearSelection": "Deselect all",
+  "kubeCleanupDeleteButton": "Delete selected ({count})…",
+  "@kubeCleanupDeleteButton": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "kubeCleanupGroupWorkloads": "Workloads",
+  "kubeCleanupGroupPolicies": "Autoscalers & policies",
+  "kubeCleanupGroupNetwork": "Network",
+  "kubeCleanupGroupConfig": "Storage, config & secrets",
+  "kubeCleanupGroupCustom": "Custom resources",
+  "forgeSectionTitle": "GitHub & GitLab",
+  "forgeSectionSubtitle": "Connected hosts · on-demand (no background requests)",
+  "forgeConnectHost": "Connect host…",
+  "forgeAddHost": "Add host",
+  "forgeEditHost": "Edit host",
+  "forgeRemoveHost": "Disconnect host",
+  "forgeOpenHost": "Open",
+  "forgeNoHostsTitle": "No GitHub or GitLab hosts connected",
+  "forgeNoHostsHint": "Connect github.com, gitlab.com, or a self-hosted instance to review PRs/MRs, inspect pipelines, and view job logs right in Hearth.",
+  "forgeDetectedCLIHint": "Detected in {cli}: {host} (@{user})",
+  "@forgeDetectedCLIHint": {
+    "placeholders": {
+      "cli": {
+        "type": "String"
+      },
+      "host": {
+        "type": "String"
+      },
+      "user": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeConnectDetected": "Connect",
+  "forgeTokensNote": "Tokens stay in OS Keychain or are read on demand from gh / glab. Linked projects automatically show a GitHub / GitLab tab.",
+  "forgeHostCount": "{count} hosts",
+  "@forgeHostCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "forgeConnected": "Connected",
+  "forgeAuthGH": "gh CLI",
+  "forgeAuthGLab": "glab CLI",
+  "forgeAuthKeychain": "Keychain",
+  "forgeAuthSession": "Session",
+  "forgeAuthCorpCA": "Corp CA",
+  "forgeDialogConnectTitle": "Connect GitHub or GitLab",
+  "forgeDialogEditTitle": "Edit host connection",
+  "forgeProviderLabel": "Provider",
+  "forgeHostURLLabel": "Host URL",
+  "forgeHostNameLabel": "Display name (optional)",
+  "forgeAuthModeLabel": "Authentication",
+  "forgeAuthModeToken": "Personal Access Token",
+  "forgeTokenLabel": "Personal Access Token",
+  "forgeTokenPlaceholder": "ghp_… or glpat-…",
+  "forgeTokenKeepPlaceholder": "Leave empty to keep saved token",
+  "forgeRememberToken": "Save token in OS Keychain",
+  "forgeSessionOnlyNote": "Session only (cleared when Hearth exits)",
+  "forgeCAPathLabel": "Corporate CA certificate (.pem, optional)",
+  "forgePickFile": "Choose…",
+  "forgeTestConnection": "Test connection",
+  "forgeTesting": "Checking…",
+  "forgeTestOK": "Connected as @{user}",
+  "@forgeTestOK": {
+    "placeholders": {
+      "user": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeSaveHost": "Save host",
+  "forgeTabInbox": "Inbox",
+  "forgeTabGroupsRepos": "Groups & Repos",
+  "forgeTabPRs": "Pull Requests",
+  "forgeTabMRs": "Merge Requests",
+  "forgeTabPipelines": "Pipelines",
+  "forgeSearchInboxPlaceholder": "Filter by title, branch, or repo…",
+  "forgeSearchReposPlaceholder": "Search repositories…",
+  "forgeReviewRequested": "Review requested",
+  "forgeMyPRs": "My Pull Requests",
+  "forgeMyMRs": "My Merge Requests",
+  "forgeInboxEmpty": "No open requests here.",
+  "forgeAllRepos": "All repositories",
+  "forgeGroupsTitle": "Groups & namespaces",
+  "forgeFilterAll": "All",
+  "forgeFilterLocalOnly": "Local",
+  "forgeFilterOpen": "Open",
+  "forgeFilterMine": "Mine",
+  "forgeFilterReview": "Review",
+  "forgeFilterMerged": "Merged",
+  "forgeColRepo": "Repository",
+  "forgeColStatus": "Status",
+  "forgeColActions": "Actions",
+  "forgeBadgeLocal": "Local",
+  "forgeBadgeRemote": "Remote",
+  "forgeBadgeDraft": "Draft",
+  "forgeOpenProject": "Open project",
+  "forgeCloneRepo": "Clone",
+  "forgeOpenRepo": "Open",
+  "forgeOpenInBrowser": "Open in browser",
+  "forgeNewPR": "New PR",
+  "forgeNewMR": "New MR",
+  "forgeNewPRFromBranch": "Create PR from {branch}",
+  "@forgeNewPRFromBranch": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeNewMRFromBranch": "Create MR from {branch}",
+  "@forgeNewMRFromBranch": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeEditPR": "Edit",
+  "forgeApprove": "Approve",
+  "forgeMerge": "Merge",
+  "forgeClosePR": "Close",
+  "forgeMarkReady": "Mark ready",
+  "forgeSubtabOverview": "Overview",
+  "forgeSubtabDiff": "Diff ({count})",
+  "@forgeSubtabDiff": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "forgeSubtabComments": "Comments ({count})",
+  "@forgeSubtabComments": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "forgeNoDescription": "No description provided.",
+  "forgeNoComments": "No comments yet.",
+  "forgeNoFiles": "No diff files available.",
+  "forgeOpenBrowserForReview": "For line-by-line review comments, open in browser.",
+  "forgeSelectPRPrompt": "Select a request from the list.",
+  "forgeNoPRsEmpty": "No requests match this filter.",
+  "forgePRPickerLabel": "Requests ({count})",
+  "@forgePRPickerLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "forgeApprovalsCount": "{count} approvals",
+  "@forgeApprovalsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "forgePipelineNone": "No pipelines found for this repository.",
+  "forgePipelineJobsTitle": "Stages & jobs",
+  "forgePipelineLivePoll": "Live polling",
+  "forgeJobViewLog": "Log",
+  "forgeJobLogOpen": "Log open",
+  "forgeJobTrigger": "Run",
+  "forgeJobRetry": "Retry job",
+  "forgeCancelPipeline": "Cancel pipeline",
+  "forgeJobLogSelectHint": "Click any job above to view its ANSI log.",
+  "forgeJobLogLoading": "Loading job log…",
+  "forgeJobLogEmpty": "Job log is empty.",
+  "forgeCreatePRTitle": "Create Pull Request",
+  "forgeCreateMRTitle": "Create Merge Request",
+  "forgeEditPRTitle": "Edit Pull Request",
+  "forgeEditMRTitle": "Edit Merge Request",
+  "forgePRTitleLabel": "Title",
+  "forgePRDescLabel": "Description",
+  "forgeSourceBranchLabel": "Source branch",
+  "forgeTargetBranchLabel": "Target branch",
+  "forgeLabelsLabel": "Labels (comma-separated)",
+  "forgeReviewersLabel": "Reviewers (comma-separated)",
+  "forgeDraftToggle": "Draft",
+  "forgeConfirmTitle": "Confirm action",
+  "forgeConfirmTarget": "Target: {host} · {repo} · {branch}",
+  "@forgeConfirmTarget": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      },
+      "repo": {
+        "type": "String"
+      },
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeConfirmApproveBody": "Submit an approval for #{number} ({title})?",
+  "@forgeConfirmApproveBody": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeConfirmMergeBody": "Merge #{number} ({title}) into {target}?",
+  "@forgeConfirmMergeBody": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeMergeMethodLabel": "Merge method",
+  "forgeMergeDeleteBranch": "Delete source branch after merge",
+  "forgeConfirmCloseBody": "Close #{number} ({title}) without merging?",
+  "@forgeConfirmCloseBody": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeConfirmRetryBody": "Retry job \"{job}\" in pipeline #{pipeline}?",
+  "@forgeConfirmRetryBody": {
+    "placeholders": {
+      "job": {
+        "type": "String"
+      },
+      "pipeline": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeConfirmCancelBody": "Cancel running pipeline #{pipeline} on branch {branch}?",
+  "@forgeConfirmCancelBody": {
+    "placeholders": {
+      "pipeline": {
+        "type": "String"
+      },
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeConfirmManualBody": "Trigger manual job \"{job}\" in stage \"{stage}\"?",
+  "@forgeConfirmManualBody": {
+    "placeholders": {
+      "job": {
+        "type": "String"
+      },
+      "stage": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeConfirmProdWarning": "This looks like a production or deploy job. Double-check the host, repository, and branch before running.",
+  "forgeConfirmDisconnectBody": "Disconnect {host}? Any saved access token will also be removed from Keychain.",
+  "@forgeConfirmDisconnectBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeCurrentBranchBadge": "Current branch",
+  "forgeOpenInWorktree": "Open in Worktree",
+  "forgeProjectNotConnectedTitle": "{provider} host {host} is not connected",
+  "@forgeProjectNotConnectedTitle": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      },
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeProjectNotConnectedHint": "Connect {host} to view pull/merge requests, pipelines, and job logs for {repo} right inside this project.",
+  "@forgeProjectNotConnectedHint": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      },
+      "repo": {
+        "type": "String"
+      }
+    }
+  },
+  "forgePaletteGroup": "GitHub & GitLab",
+  "forgeStatusSuccess": "Passed",
+  "forgeStatusFailed": "Failed",
+  "forgeStatusRunning": "Running",
+  "forgeStatusPending": "Pending",
+  "forgeStatusCanceled": "Canceled",
+  "forgeStatusManual": "Manual",
+  "forgeStatusSkipped": "Skipped",
+  "forgeLoading": "Loading…",
+  "forgeBackToGit": "Back to Git",
+  "forgeBackToHost": "Back to {host}",
+  "@forgeBackToHost": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "forgeRepoCount": "{count} repos",
+  "@forgeRepoCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "forgeSwitchHost": "Switch host",
+  "forgeJobLogEnded": "End of job log.",
+  "serversTitle": "Servers",
+  "serversSubtitle": "VPS and Linux VMs over SSH · zero-agent inspector",
+  "serversAdd": "Add server…",
+  "serversQuickConnect": "Quick Connect…",
+  "serversSearchPlaceholder": "Name, host, tag, or project…",
+  "serversFilterAll": "All",
+  "serversFilterFavorites": "Favorites",
+  "serversFilterProd": "Prod",
+  "serversFilterWork": "Work",
+  "serversFilterPersonal": "Personal",
+  "serversFilterSSHConfig": "~/.ssh/config",
+  "serversEnvPersonal": "Personal",
+  "serversEnvWork": "Work",
+  "serversEnvProd": "Prod",
+  "serversProdROBadge": "Prod · RO",
+  "serversReadOnlyBadge": "Read-Only",
+  "serversReadOnlyNote": "Read-Only by default",
+  "serversColServer": "Server",
+  "serversColEnv": "Environment",
+  "serversColAccess": "Access",
+  "serversColActions": "Actions",
+  "serversEmptyTitle": "No SSH servers yet",
+  "serversEmptyHint": "Add a VPS or VM manually, import hosts from ~/.ssh/config, or use Quick Connect. Passwords stay locally in your OS keychain.",
+  "serversSSHConfigSection": "Discovered in ~/.ssh/config",
+  "serversSSHConfigHint": "Read-only · click to connect or save as a profile",
+  "serversSaveProfile": "Save profile",
+  "serversOpen": "Open",
+  "serversTerminal": "Terminal",
+  "serversEmbeddedTerminal": "Embedded terminal",
+  "serversExternalTerminal": "External terminal",
+  "serversCopyPassword": "Copy password",
+  "serversPasswordCopied": "Password copied",
+  "serversDisconnect": "Disconnect",
+  "serversReconnect": "Reconnect",
+  "serversFavorite": "Favorite",
+  "serversEdit": "Edit",
+  "serversDelete": "Delete",
+  "serversTunnelsTitle": "Active SSH tunnels",
+  "serversTunnelsEmpty": "No active SSH port-forwards",
+  "serversTunnelsSeePorts": "All tunnels in Services & Ports",
+  "serversSecurityTitle": "Security & SSH",
+  "serversSecZeroBgTitle": "Zero background SSH",
+  "serversSecZeroBgDesc": "Scans only read ~/.ssh/config locally; connections open only when you click.",
+  "serversSecKnownHostsTitle": "Strict known_hosts",
+  "serversSecKnownHostsDesc": "New host fingerprints always ask for confirmation before connecting.",
+  "serversSecKeychainTitle": "OS Keychain",
+  "serversSecKeychainDesc": "Passwords and key passphrases never touch JSON settings or logs.",
+  "serversSecProxyTitle": "ProxyJump & ProxyCommand",
+  "serversSecProxyDesc": "Supports bastions, AWS SSM, gcloud IAP, Tailscale, and Teleport.",
+  "serversDlgAddTitle": "Add server (SSH)",
+  "serversDlgEditTitle": "Edit server (SSH)",
+  "serversDlgSub": "Connects on demand · passwords and passphrases stay in OS Keychain",
+  "serversDlgSourceManual": "Manual profile",
+  "serversDlgSourceConfig": "Import from ~/.ssh/config",
+  "serversDlgName": "Name",
+  "serversDlgEnv": "Environment",
+  "serversDlgHost": "Host / IP or SSH alias",
+  "serversDlgPort": "Port",
+  "serversDlgUser": "User",
+  "serversDlgAuth": "Authentication",
+  "serversDlgAuthKey": "SSH key / ssh-agent",
+  "serversDlgAuthPassword": "Password (OS Keychain)",
+  "serversDlgKeyPath": "Private key file",
+  "serversDlgPassphrase": "Key passphrase",
+  "serversDlgPassword": "SSH password",
+  "serversDlgPasswordSaved": "Saved in OS Keychain (leave blank to keep)",
+  "serversDlgProxyJump": "ProxyJump (bastion)",
+  "serversDlgProxyCmd": "ProxyCommand",
+  "serversDlgProject": "Hearth project",
+  "serversDlgProjectNone": "None",
+  "serversDlgNotes": "Note",
+  "serversDlgRemember": "Save password / passphrase in OS Keychain",
+  "serversDlgRememberSession": "Keep in memory for this session only (OS Keychain unavailable)",
+  "serversDlgWriteConfig": "Also write Host entry to ~/.ssh/config (# >>> hearth >>>)",
+  "serversDlgTest": "Test connection",
+  "serversDlgTesting": "Testing…",
+  "serversDlgTestOK": "Connected ({fingerprint})",
+  "@serversDlgTestOK": {
+    "placeholders": {
+      "fingerprint": {
+        "type": "String"
+      }
+    }
+  },
+  "serversDlgSave": "Save server",
+  "serversQuickTitle": "Quick Connect (SSH)",
+  "serversQuickSub": "Open a temporary SSH session without saving a profile",
+  "serversQuickTarget": "Target (user@host[:port])",
+  "serversQuickConnectBtn": "Connect",
+  "serversTrustTitle": "Verify SSH host fingerprint",
+  "serversTrustSub": "This server is not yet in your ~/.ssh/known_hosts file.",
+  "serversTrustHost": "Host",
+  "serversTrustKeyType": "Key type",
+  "serversTrustFingerprint": "SHA-256 fingerprint",
+  "serversTrustWarn": "Confirm that this fingerprint matches your server before trusting it. Hearth will append it to ~/.ssh/known_hosts.",
+  "serversTrustApprove": "Trust & connect",
+  "serversMismatchTitle": "SSH host key changed",
+  "serversMismatchBody": "The key presented by {host} does not match ~/.ssh/known_hosts. This may mean the server was reinstalled or a man-in-the-middle attack is in progress. Verify the key before updating known_hosts manually.",
+  "@serversMismatchBody": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "serversTabOverview": "Overview",
+  "serversTabServices": "Services & Ports",
+  "serversTabFiles": "Files & Configs",
+  "serversTabLog": "Command log",
+  "serversConnecting": "Connecting to {host}…",
+  "@serversConnecting": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "serversKpiCPU": "CPU",
+  "serversKpiRAM": "RAM & Swap",
+  "serversKpiDisk": "Disk",
+  "serversKpiUptime": "Uptime & OS",
+  "serversDiskWarn": "Disk above 85%",
+  "serversChartCPU": "CPU load history",
+  "serversChartMem": "Memory & Swap",
+  "serversDisksTitle": "Disk partitions (df -P)",
+  "serversBridgesTitle": "Detected on server · Hearth bridges",
+  "serversBridgesEmpty": "No local databases or Docker socket detected on this host.",
+  "serversOpenInDB": "Open in Databases",
+  "serversOpenInDocker": "Open Docker",
+  "serversServicesTitle": "systemd services",
+  "serversServicesAll": "All",
+  "serversServicesActive": "Active",
+  "serversServicesFailed": "Failed",
+  "serversServicesUnavailable": "systemd is not available on this host.",
+  "serversUnitCol": "Unit",
+  "serversStateCol": "State",
+  "serversDescCol": "Description",
+  "serversLogsBtn": "Logs",
+  "serversPortsTitle": "Listening ports",
+  "serversPortsEmpty": "No listening TCP ports found.",
+  "serversNoSudoNote": "Running without root/sudo: process names or docker.sock may be hidden.",
+  "serversForwardBtn": "Forward",
+  "serversForwardedTag": ":{port} · Stop",
+  "@serversForwardedTag": {
+    "placeholders": {
+      "port": {
+        "type": "int"
+      }
+    }
+  },
+  "serversPublicPort": "Public",
+  "serversLocalPort": "Loopback",
+  "serversFilesHint": "Read, download, or upload a single file over SSH (up to 32 MiB). Values in .env files are masked in preview; enter a folder ending with / to keep the original filename on upload.",
+  "serversFilePathPlaceholder": "/etc/nginx/nginx.conf or /var/log/syslog",
+  "serversFileReadBtn": "Read file",
+  "serversFileDownloadBtn": "Download…",
+  "serversFileMaskedBadge": ".env values masked",
+  "serversFileTruncated": "Showing first {size} (file truncated for UI safety).",
+  "@serversFileTruncated": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "serversFileDownloaded": "Saved to {path}",
+  "@serversFileDownloaded": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "serversCmdLogEmpty": "No commands executed in this session yet.",
+  "serversCmdLogHint": "Every read-only probe and confirmed action run over SSH during this session.",
+  "serversUnlockProd": "Unlock mutations for this session",
+  "serversLockProd": "Re-enable Read-Only mode",
+  "serversProdUnlockedNote": "Prod mutations temporarily unlocked for this session (every action still requires ops.Plan confirmation).",
+  "serversPaletteGroup": "Servers (SSH)",
+  "serversPaletteTerm": "SSH terminal: {name}",
+  "@serversPaletteTerm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serversTunnelCount": "{count} active",
+  "@serversTunnelCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "serversServerCount": "{count} servers",
+  "@serversServerCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "serversSwapLabel": "Swap: {used} / {total}",
+  "@serversSwapLabel": {
+    "placeholders": {
+      "used": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "serversLoadLabel": "Load: {load}",
+  "@serversLoadLabel": {
+    "placeholders": {
+      "load": {
+        "type": "String"
+      }
+    }
+  },
+  "serversUptimeDays": "{days}d {hours}h",
+  "@serversUptimeDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "serversUptimeHours": "{hours}h {mins}m",
+  "@serversUptimeHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "mins": {
+        "type": "int"
+      }
+    }
+  },
+  "serversHelpText": "Manage Linux VPS and corporate VMs over SSH without installing remote agents. Passwords live only in OS Keychain, known_hosts is strictly verified, and Prod servers stay Read-Only by default.",
+  "servers_back_to_servers": "Back to Servers",
+  "servers_terminal_short": "Terminal",
+  "servers_top_processes": "Top processes",
+  "servers_no_processes": "No process data available.",
+  "servers_system_info": "System & SSH",
+  "servers_sys_os": "OS",
+  "servers_sys_kernel": "Kernel",
+  "servers_sys_host": "Hostname",
+  "servers_sys_addr": "SSH endpoint",
+  "servers_sys_fp": "Host key",
+  "servers_mem_active": "Active",
+  "servers_mem_cached": "Cached",
+  "servers_mem_free": "Available",
+  "servers_dlg_advanced": "Advanced options",
+  "servers_dlg_key_auto_placeholder": "Auto (ssh-agent, ~/.ssh/id_*)",
+  "servers_dlg_name_optional": "Name (optional)",
+  "servers_config_from": "from {file}",
+  "serversCopySshCmd": "Copy SSH command",
+  "serversSshCmdCopied": "SSH command copied to clipboard.",
+  "serversFileUploadBtn": "Upload…",
+  "serversFileUploaded": "Uploaded to {path}",
+  "dbTabCollections": "Collections",
+  "dbTabIndices": "Indices",
+  "dbMongoFilterPlaceholder": "Filter JSON…",
+  "dbMongoSortPlaceholder": "Sort JSON…",
+  "dbMongoProjPlaceholder": "Projection JSON…",
+  "dbMongoFindBtn": "Find",
+  "dbMongoExplainBtn": "Explain",
+  "dbMongoAddDoc": "+ Document",
+  "dbMongoSubTable": "Table",
+  "dbMongoSubJSON": "JSON",
+  "dbMongoSubIndexes": "Indexes",
+  "dbMongoSubAggregate": "Aggregate",
+  "dbMongoAggregatePlaceholder": "Aggregation pipeline JSON…",
+  "dbMongoNoCollections": "No collections in this database.",
+  "dbMongoNoDocs": "No matching documents.",
+  "dbMongoDiffTitle": "Confirm document update",
+  "dbMongoDeleteTitle": "Delete document",
+  "dbMongoInsertTitle": "Insert document",
+  "dbSearchQueryPlaceholder": "Search query…",
+  "dbSearchDSLToggle": "JSON DSL",
+  "dbSearchBtn": "Search",
+  "dbSearchSubDocs": "Documents",
+  "dbSearchSubMapping": "Mapping",
+  "dbSearchNoIndices": "No indices found.",
+  "dbSearchNoHits": "No matching documents.",
+  "dbSearchDocIDLabel": "Document ID (optional)"
 }

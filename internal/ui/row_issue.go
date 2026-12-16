@@ -3,6 +3,7 @@ package ui
 import (
 	"cmp"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/locales"
@@ -31,135 +32,135 @@ type rowIssue struct {
 
 // workloadStatusIssue renders a status pill with an optional compact issue
 // indicator right next to it, keeping single-line row height.
-func (a *App) workloadStatusIssue(c *ui.Context, label string, bg, fg ui.Color, issue *rowIssue) {
-	ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
-		tipIfTruncated(aiTag(c, label, bg, fg).Shrink(1).MinWidth(0).MaxWidthPercent(100), label)
-		a.rowIssueBadge(c, issue)
+func (a *App) workloadStatusIssue(label string, bg, fg s.Color, issue *rowIssue) {
+	ui.Row().Style(s.Gap(6), s.Align(s.Center), s.MinWidth(0)).Children(func() {
+		tipIfTruncated(aiTag(label, bg, fg).Style(s.Shrink(1), s.MinWidth(0), s.MaxWidth(s.Percent(100))), label)
+		a.rowIssueBadge(issue)
 	})
 }
+
+var (
+	colorIssueWarnHoverBg   = s.LightDark(lightPalette.WarningSoft.Mix(lightThemeColors.warning, 0.14), darkPalette.WarningSoft.Mix(darkThemeColors.warning, 0.14))
+	colorIssueDangerHoverBg = s.LightDark(lightPalette.DangerSoft.Mix(lightThemeColors.danger, 0.14), darkPalette.DangerSoft.Mix(darkThemeColors.danger, 0.14))
+	colorIssueCardShadow    = s.LightDark(s.RGBA(0x2A, 0x1E, 0x10, 0.14), s.RGBA(0, 0, 0, 0.48))
+
+	rowIssueCardStyle = s.Of(
+		s.Direction(s.Vertical),
+		s.MinWidth(220), s.MaxWidth(332),
+		s.Padding(10, 12), s.Gap(6), s.Radius(10),
+		s.Background(s.Palette.Background),
+		s.BorderWidth(1), s.BorderColor(pal.Divider),
+		s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: colorIssueCardShadow}),
+	)
+
+	rowIssuePopoverInnerStyle = s.Of(
+		s.MinWidth(220), s.MaxWidth(332),
+		s.Padding(4, 6), s.Gap(6),
+	)
+)
 
 // compactStatus renders a compact 20×20 status dot or alert badge for narrow
 // split-view lists so names keep the horizontal space a text pill would take.
 // Hovering shows the full status text; problems with details reuse rowIssueBadge.
-func (a *App) compactStatus(c *ui.Context, label string, _, fg ui.Color, issue *rowIssue) {
+func (a *App) compactStatus(label string, _, fg s.Color, issue *rowIssue) {
 	if issue != nil && (issue.title != "" || issue.body != "") {
-		ui.Row(c).AlignItems(ui.Center).Justify(ui.Center).Width(20).Height(20).Children(func() {
-			a.rowIssueBadge(c, issue)
+		ui.Row().Style(s.Align(s.Center), s.Justify(s.Center), s.Width(20), s.Height(20)).Children(func() {
+			a.rowIssueBadge(issue)
 		})
 		return
 	}
-	t := c.Theme()
-	pal := Colors(t)
-	box := ui.Box(c).Size(20, 20).Center().Tooltip(label)
+	box := ui.Box().Style(s.Width(20), s.Height(20), s.Align(s.Center), s.Justify(s.Center)).Tooltip(label)
 	switch fg {
-	case pal.DangerText:
-		box.Radius(6).Background(pal.DangerSoft).BorderWidth(1).BorderColor(t.Danger.Alpha(0.28)).Children(func() {
-			ui.Icon(c, Icon("circle-alert")).Size(12, 12).TextColor(pal.DangerText)
+	case pal.DangerText, lightPalette.DangerText, darkPalette.DangerText:
+		box.Style(s.Radius(6), s.Background(pal.DangerSoft), s.BorderWidth(1), s.BorderColor(s.Palette.Danger.Alpha(0.28))).Children(func() {
+			ui.Icon(Icon("circle-alert")).Style(s.Width(12), s.Height(12), s.TextColor(pal.DangerText))
 		})
-	case pal.WarningText:
-		box.Radius(6).Background(pal.WarningSoft).BorderWidth(1).BorderColor(t.Warning.Alpha(0.28)).Children(func() {
-			ui.Icon(c, Icon("triangle-alert")).Size(12, 12).TextColor(pal.WarningText)
+	case pal.WarningText, lightPalette.WarningText, darkPalette.WarningText:
+		box.Style(s.Radius(6), s.Background(pal.WarningSoft), s.BorderWidth(1), s.BorderColor(s.Palette.Warning.Alpha(0.28))).Children(func() {
+			ui.Icon(Icon("triangle-alert")).Style(s.Width(12), s.Height(12), s.TextColor(pal.WarningText))
 		})
-	case pal.SuccessText:
+	case pal.SuccessText, lightPalette.SuccessText, darkPalette.SuccessText:
 		box.Children(func() {
-			ui.Box(c).Size(8, 8).Radius(4).Background(t.Success)
+			ui.Box().Style(s.Width(8), s.Height(8), s.Radius(4), s.Background(s.Palette.Success))
 		})
 	default:
 		box.Children(func() {
-			ui.Box(c).Size(8, 8).Radius(4).Background(pal.TextFaint.Alpha(0.45))
+			ui.Box().Style(s.Width(8), s.Height(8), s.Radius(4), s.Background(pal.TextFaint.Alpha(0.45)))
 		})
 	}
 }
 
 // rowIssueBadge renders a compact 20×20 icon trigger that reveals issue details
 // in a styled tooltip card on hover and an interactive popover on click.
-func (a *App) rowIssueBadge(c *ui.Context, issue *rowIssue) {
+func (a *App) rowIssueBadge(issue *rowIssue) {
 	if issue == nil || (issue.title == "" && issue.body == "") {
 		return
 	}
-	t := c.Theme()
-	pal := Colors(t)
-	icon, soft, fg, accent := "triangle-alert", pal.WarningSoft, pal.WarningText, t.Warning
+	icon, soft, hoverBg, fg, accent := "triangle-alert", pal.WarningSoft, colorIssueWarnHoverBg, pal.WarningText, s.Palette.Warning
 	if issue.severity == issueDanger {
-		icon, soft, fg, accent = "circle-alert", pal.DangerSoft, pal.DangerText, t.Danger
+		icon, soft, hoverBg, fg, accent = "circle-alert", pal.DangerSoft, colorIssueDangerHoverBg, pal.DangerText, s.Palette.Danger
 	}
-	if a.issuePopover == issue.key && !a.issuePopoverOn {
-		a.issuePopover = ""
-	}
-	open := a.issuePopover == issue.key && a.issuePopoverOn
+	open := ui.NewSignal(false)
+	activeStyle := s.Of(s.Background(hoverBg), s.BorderColor(accent.Alpha(0.55)))
 	label := cmp.Or(issue.label, issue.title, locales.Details())
-	b := ui.ButtonBase(c.Key("row-issue-"+issue.key)).Size(20, 20).Radius(6).Center().Shrink(0).
-		Label(label).Description(issue.body).
+	tipText := cmp.Or(issue.body, issue.title, label)
+	b := ui.ButtonBase().Key("row-issue-"+issue.key).
+		Style(
+			s.Width(20), s.Height(20), s.Radius(6),
+			s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
+			s.Background(soft), s.BorderWidth(1), s.BorderColor(accent.Alpha(0.28)),
+			s.Hover(activeStyle),
+			s.When(open, activeStyle),
+			colorFade,
+		).
+		Label(label).
 		OnClick(func() {
-			if a.issuePopover == issue.key && a.issuePopoverOn {
-				a.issuePopover = ""
-				a.issuePopoverOn = false
-			} else {
-				a.issuePopover = issue.key
-				a.issuePopoverOn = true
-			}
+			open.Set(!open.Get())
+		}).
+		Children(func() {
+			ui.Icon(Icon(icon)).Style(s.Width(12), s.Height(12), s.TextColor(fg))
 		})
-	bg := soft
-	border := accent.Alpha(0.28)
-	if open || b.Hovered() {
-		bg = soft.Mix(accent, 0.14)
-		border = accent.Alpha(0.55)
-	}
-	b.Background(bg).BorderWidth(1).BorderColor(border).Children(func() {
-		ui.Icon(c, Icon(icon)).Size(12, 12).TextColor(fg)
+
+	styledPopover(b, open, func() {
+		ui.Column().Style(rowIssuePopoverInnerStyle).Children(func() {
+			rowIssueCardBody(issue, icon, soft, fg, true, func() {
+				open.Set(false)
+			})
+		})
 	})
-	if open {
-		ui.PopoverBase(c.Key("row-issue-popover-"+issue.key), b, &a.issuePopoverOn, func(panel ui.Element) {
-			panel.AttachTo(b, ui.AnchorBottom, ui.AnchorTop).Margin(6, 0, 0, 0).Transition(menuMotion)
-			a.rowIssueCard(c, panel, issue, true)
-		})
-		return
-	}
-	ui.TooltipBase(c, b, func(tip ui.Element) {
-		tip.AttachTo(b, ui.AnchorTop, ui.AnchorBottom).Margin(0, 0, 6, 0)
-		a.rowIssueCard(c, tip, issue, false)
+
+	ui.TooltipBase(b, tipText, func(tip ui.Element) {
+		tip.Style(rowIssueCardStyle)
+		rowIssueCardBody(issue, icon, soft, fg, false, nil)
 	})
 }
 
-func (a *App) rowIssueCard(c *ui.Context, panel ui.Element, issue *rowIssue, interactive bool) {
-	t := c.Theme()
-	pal := Colors(t)
-	icon, soft, fg := "triangle-alert", pal.WarningSoft, pal.WarningText
-	if issue.severity == issueDanger {
-		icon, soft, fg = "circle-alert", pal.DangerSoft, pal.DangerText
-	}
-	shadow := ui.RGBA(0x2A, 0x1E, 0x10, 0.14)
-	if t.Dark {
-		shadow = ui.RGBA(0, 0, 0, 0.48)
-	}
-	panel.Column().MinWidth(220).MaxWidth(332).Padding(10, 12).Gap(6).Radius(10).
-		Background(t.Background).BorderWidth(1).BorderColor(pal.Divider).
-		Shadow(0, 8, 24, 0, shadow).Children(func() {
-		if issue.title != "" {
-			ui.Row(c).Gap(7).AlignItems(ui.Start).Children(func() {
-				ui.Box(c).Size(18, 18).Radius(5).Center().Shrink(0).Background(soft).Children(func() {
-					ui.Icon(c, Icon(icon)).Size(11, 11).TextColor(fg)
-				})
-				title := ui.Text(c, issue.title).FontSize(12).FontWeight(600).TextColor(fg).Grow(1).MinWidth(0).Wrap()
-				if interactive {
-					title.Selectable()
-				}
+func rowIssueCardBody(issue *rowIssue, icon string, soft, fg s.Color, interactive bool, onClose func()) {
+	if issue.title != "" {
+		ui.Row().Style(s.Gap(7), s.Align(s.Start)).Children(func() {
+			ui.Box().Style(s.Width(18), s.Height(18), s.Radius(5), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true), s.Background(soft)).Children(func() {
+				ui.Icon(Icon(icon)).Style(s.Width(11), s.Height(11), s.TextColor(fg))
 			})
-		}
-		if issue.body != "" {
-			body := ui.Text(c, issue.body).FontSize(12).TextColor(t.Text).Wrap()
+			title := ui.Text(issue.title).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(fg), s.Grow(1), s.MinWidth(0))
 			if interactive {
-				body.Selectable()
+				title.Selectable()
 			}
+		})
+	}
+	if issue.body != "" {
+		body := ui.Text(issue.body).Style(s.FontSize(12), s.TextColor(s.Palette.Text))
+		if interactive {
+			body.Selectable()
 		}
-		if interactive && issue.actionLabel != "" && issue.onAction != nil {
-			ui.Row(c).Padding(2, 0, 0, 0).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Button(c.Key("issue-action"), issue.actionLabel).Height(24).Shrink(0).OnClick(func() {
-					a.issuePopover = ""
-					a.issuePopoverOn = false
-					issue.onAction()
-				})
+	}
+	if interactive && issue.actionLabel != "" && issue.onAction != nil {
+		ui.Row().Style(s.Padding(2, 0, 0, 0), s.Gap(8), s.Align(s.Center)).Children(func() {
+			ui.Button(issue.actionLabel).Key("issue-action").Style(s.Height(24), s.NoShrink(true)).OnClick(func() {
+				if onClose != nil {
+					onClose()
+				}
+				issue.onAction()
 			})
-		}
-	})
+		})
+	}
 }

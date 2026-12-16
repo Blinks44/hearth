@@ -39,6 +39,7 @@ func TestJSManagersPage(t *testing.T) {
 	}
 	a.router.Push("/tools/jspm")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	for _, text := range []string{"Managers", "Corepack shim", "pnpm v8.15.9", "Projects and their managers", "pnpm@9.15.0 · pnpm-lock.yaml", "multiple lockfiles", "Shims found on the terminal PATH", "typescript", "npm 11.0.0", "pnpm 10.0.0: Corepack downloads it on first run in the project"} {
 		if !tt.HasText(text) {
@@ -54,11 +55,13 @@ func TestJSManagersPage(t *testing.T) {
 	// All tabs must rebuild safely, including a filtered table and PATH shims.
 	for tab := 1; tab < 4; tab++ {
 		a.jspmTab = tab
+		a.NotifyAll()
 		tt.Frame()
 		tt.Advance(time.Second)
 	}
 	a.jspmTab = 0
 	a.jspmFilter = "no-match"
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if !tt.HasText("No managers match the filter.") {
@@ -76,6 +79,7 @@ func TestJSManagersWithoutCorepack(t *testing.T) {
 	a.Snapshot = &inventory.Snapshot{}
 	a.router.Push("/tools/jspm")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if !tt.HasText("Corepack is not installed. Since Node 25 it no longer comes with Node and installs separately: npm install -g corepack.") {
 		t.Errorf("texts: %q", tt.Texts())
@@ -95,6 +99,7 @@ func TestJSManagersCorepackShimsOnly(t *testing.T) {
 	a.Snapshot = &inventory.Snapshot{Tools: []inventory.ToolState{shim("pnpm"), shim("yarn")}}
 	a.router.Push("/tools/jspm")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	notInPath := 0 // npm's card alone: there is no npm here
 	for _, s := range tt.Texts() {
@@ -111,6 +116,7 @@ func TestJSManagersBeforeScan(t *testing.T) {
 	a := NewApp()
 	a.router.Push("/tools/jspm")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if !tt.HasText("npm · Not checked yet") {
 		t.Fatalf("texts: %q", tt.Texts())
@@ -136,12 +142,14 @@ func TestJSManagersChipsAndGlobals(t *testing.T) {
 	}}
 	a.router.Push("/tools/jspm")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "jspm-chips-globals")
 	hasTexts(t, tt, "default", "in PATH", "duplicate in PATH", "pnpm -g", "turbo", "2.3.0", "yarn global", "serve", "14.2.4")
 
 	// Global packages tab shows all three managers' globals too.
 	a.jspmTab = 1
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "jspm-globals-tab")

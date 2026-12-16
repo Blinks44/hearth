@@ -33,7 +33,8 @@ func TestKubeResourceBrowser(t *testing.T) {
 				return func() { canceled++ }
 			}
 			a.openCluster("kind-dev")
-			tt := ui.NewTester(a.View, width, 680)
+			tt := ui.NewTester(a.View, float32(width), 680)
+			a.NotifyAll()
 			tt.Advance(time.Second)
 			click := func(label string) {
 				t.Helper()
@@ -62,8 +63,8 @@ func TestKubeResourceBrowser(t *testing.T) {
 			pick("ep", kube.Endpoints)
 			pick("cm", kube.ConfigMaps)
 			config := kube.Resource{Kind: kube.ConfigMaps, Name: "checkout-config", Namespace: "default", UID: "cm1",
-				Keys: []string{"APP_ENV", "DB_HOST"}, Created: time.Now(), Immutable: true}
-			cl := kube.Cluster{Taken: time.Now(), Resources: &kube.ResourceList{Kind: kube.ConfigMaps, Items: []kube.Resource{config}}}
+				Keys: []string{"APP_ENV", "DB_HOST"}, Created: time.Unix(1_000_000, 0), Immutable: true}
+			cl := kube.Cluster{Taken: time.Unix(1_000_000, 0), Resources: &kube.ResourceList{Kind: kube.ConfigMaps, Items: []kube.Resource{config}}}
 			show(cl)
 			click("checkout-config")
 			hasTexts(t, tt, "2 keys", "DB_HOST", "Immutable")
@@ -74,7 +75,7 @@ func TestKubeResourceBrowser(t *testing.T) {
 			if running := watches.running(); len(running) != 1 || running[0].Events != want {
 				t.Fatalf("watches = %+v, want events for %+v", running, want)
 			}
-			if header, ok := tt.Find("STATUS"); !ok || header.X+header.W > float32(width)/2+125 {
+			if header, ok := tt.Find("Status"); !ok || header.X+header.W > float32(width)/2+125 {
 				t.Fatalf("table exceeds its pane: %+v", header)
 			}
 			screenshot(t, tt, fmt.Sprintf("configmap-%d", width))
@@ -103,7 +104,7 @@ func TestKubeResourceBrowser(t *testing.T) {
 			late := receive
 			pick("ing", kube.Ingresses)
 			late(manifest, nil)
-			show(kube.Cluster{Taken: time.Now(), Resources: &kube.ResourceList{Kind: kube.Ingresses, Items: []kube.Resource{{
+			show(kube.Cluster{Taken: time.Unix(1_000_000, 0), Resources: &kube.ResourceList{Kind: kube.Ingresses, Items: []kube.Resource{{
 				Kind: kube.Ingresses, Name: "shop-ingress", Namespace: "default", UID: "ing1", IngressClass: "nginx",
 				Addresses: []string{"192.0.2.20"}, Routes: []kube.IngressRoute{{Host: "shop.test", Path: "/api", Port: "80", Service: "backend", TLS: true}},
 			}}}})
@@ -130,9 +131,10 @@ func TestKubeResourceBrowserRussianLabels(t *testing.T) {
 	a.cluster.kind = kindStatefulSets
 	a.openCluster("kind-dev")
 	tt := ui.NewTester(a.View, 1000, 680)
+	a.NotifyAll()
 	tt.Advance(time.Second)
-	watches.got[0](kube.Cluster{Taken: time.Now(), Resources: &kube.ResourceList{Kind: kube.StatefulSets, Items: []kube.Resource{{
-		Kind: kube.StatefulSets, Namespace: "default", Name: "checkout-store", UID: "sts1", Created: time.Now(),
+	watches.got[0](kube.Cluster{Taken: time.Unix(1_000_000, 0), Resources: &kube.ResourceList{Kind: kube.StatefulSets, Items: []kube.Resource{{
+		Kind: kube.StatefulSets, Namespace: "default", Name: "checkout-store", UID: "sts1", Created: time.Unix(1_000_000, 0),
 		Desired: 2, Ready: 1, Service: "checkout-db", Strategy: "RollingUpdate", PodOrder: "OrderedReady",
 	}}}}, nil)
 	tt.Frame()
@@ -166,12 +168,13 @@ func TestKubeOtherResourceActions(t *testing.T) {
 	a.cluster.kind = kindStatefulSets
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	show := func(kind kube.ResourceKind, item kube.Resource) {
 		t.Helper()
 		watches.got[len(watches.got)-1](kube.Cluster{
-			Taken:     time.Now(),
+			Taken:     time.Unix(1_000_000, 0),
 			Resources: &kube.ResourceList{Kind: kind, Items: []kube.Resource{item}},
 		}, nil)
 		tt.Frame()
@@ -180,7 +183,7 @@ func TestKubeOtherResourceActions(t *testing.T) {
 
 	// StatefulSet: scale, restart, logs, edit YAML, delete.
 	sts := kube.Resource{
-		Kind: kube.StatefulSets, Namespace: "default", Name: "checkout-store", UID: "sts1", Created: time.Now(),
+		Kind: kube.StatefulSets, Namespace: "default", Name: "checkout-store", UID: "sts1", Created: time.Unix(1_000_000, 0),
 		Desired: 2, Ready: 2, Service: "checkout-db", Strategy: "RollingUpdate", PodOrder: "OrderedReady",
 	}
 	show(kube.StatefulSets, sts)
@@ -219,18 +222,19 @@ func TestKubeOtherResourceActions(t *testing.T) {
 	}
 	tt.Advance(time.Second)
 
-	tt.SetSize(1000, 680)
+	tt.Resize(1000, 680)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "statefulset-actions-1000")
-	tt.SetSize(1280, 820)
+	tt.Resize(1280, 820)
 	tt.Advance(time.Second)
 
 	// DaemonSet: logs, restart, edit YAML, delete.
 	a.cluster.kind = kindDaemonSets
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	show(kube.DaemonSets, kube.Resource{
-		Kind: kube.DaemonSets, Namespace: "default", Name: "node-agent", UID: "ds1", Created: time.Now(), Desired: 3, Ready: 3,
+		Kind: kube.DaemonSets, Namespace: "default", Name: "node-agent", UID: "ds1", Created: time.Unix(1_000_000, 0), Desired: 3, Ready: 3,
 	})
 	if err := tt.Click("node-agent"); err != nil {
 		t.Fatal(err)
@@ -255,11 +259,12 @@ func TestKubeOtherResourceActions(t *testing.T) {
 		kind kube.ResourceKind
 		item kube.Resource
 	}{
-		{kindConfigMaps, kube.ConfigMaps, kube.Resource{Kind: kube.ConfigMaps, Namespace: "default", Name: "app-cfg", UID: "cm1", Created: time.Now()}},
-		{kindIngresses, kube.Ingresses, kube.Resource{Kind: kube.Ingresses, Namespace: "default", Name: "shop-ing", UID: "ing1", Created: time.Now()}},
-		{kindPVCs, kube.PersistentVolumeClaims, kube.Resource{Kind: kube.PersistentVolumeClaims, Namespace: "default", Name: "pg-data", UID: "pvc1", Created: time.Now()}},
+		{kindConfigMaps, kube.ConfigMaps, kube.Resource{Kind: kube.ConfigMaps, Namespace: "default", Name: "app-cfg", UID: "cm1", Created: time.Unix(1_000_000, 0)}},
+		{kindIngresses, kube.Ingresses, kube.Resource{Kind: kube.Ingresses, Namespace: "default", Name: "shop-ing", UID: "ing1", Created: time.Unix(1_000_000, 0)}},
+		{kindPVCs, kube.PersistentVolumeClaims, kube.Resource{Kind: kube.PersistentVolumeClaims, Namespace: "default", Name: "pg-data", UID: "pvc1", Created: time.Unix(1_000_000, 0)}},
 	} {
 		a.cluster.kind = tc.nav
+		a.NotifyAll()
 		tt.Frame()
 		tt.Advance(time.Second)
 		show(tc.kind, tc.item)

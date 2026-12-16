@@ -90,6 +90,7 @@ func TestProjectCreateFlowAndSubmit(t *testing.T) {
 
 	a.router.Push(projectsPage.path)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	if err := tt.Click(locales.ProjectCreateButton()); err != nil {
@@ -163,6 +164,7 @@ func TestProjectCreateFlowAndSubmit(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.createForm.req.Name = "shop-next"
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, locales.ProjectCreateDestination(filepath.Join("~", "shop-next")))
 	if !strings.Contains(strings.Join(tt.Texts(), "\n"), "create-next-app") {
@@ -219,7 +221,8 @@ func TestProjectCreateMissingToolWarningAndInstall(t *testing.T) {
 		a.openCreateProjectDialog()
 		a.createForm.selectFramework("laravel-php")
 		a.router.Push(projectsPage.path)
-		tt := ui.NewTester(a.View, sz[0], sz[1])
+		tt := ui.NewTester(a.View, float32(sz[0]), float32(sz[1]))
+		a.NotifyAll()
 		tt.Advance(time.Second)
 
 		warnLabel := locales.ProjectCreateMissingShort("php, composer")
@@ -286,6 +289,7 @@ func TestProjectCreateOpenInTerminal(t *testing.T) {
 	a.createForm.req.Name = "my-start"
 	a.router.Push(projectsPage.path)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	if err := tt.Click(locales.ProjectCreateOpenTerminal()); err != nil {
@@ -314,6 +318,7 @@ func TestProjectCreateCommandPalette(t *testing.T) {
 	a.search.open = true
 	a.search.query = "laravel"
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	if !tt.HasText(locales.ProjectCreateTitle()) {
@@ -341,7 +346,8 @@ func TestProjectCreateLayoutStandardAndNarrowLocales(t *testing.T) {
 				a.RunScriptInTerminal = func(string, []string, func(error)) {}
 				a.router.Push(projectsPage.path)
 
-				tt := ui.NewTester(a.View, sz[0], sz[1])
+				tt := ui.NewTester(a.View, float32(sz[0]), float32(sz[1]))
+				a.NotifyAll()
 				tt.Advance(time.Second)
 
 				// Check the compact 2-button header (Find projects + Add ▾) stays inside the window and does not overlap the title.
@@ -417,6 +423,7 @@ func TestSlidingIndicatorsSwitchCleanly(t *testing.T) {
 	}
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Main sidebar navigation across scrollable items and Settings.
@@ -535,6 +542,7 @@ func TestProjectCreateLaravelCLIUpdateBannerAndPlan(t *testing.T) {
 		a.router.Push(projectsPage.path)
 		a.openCreateProjectDialog()
 		tt := ui.NewTester(a.View, 1280, 820)
+		a.NotifyAll()
 		tt.Advance(time.Second)
 
 		// Default framework is AdonisJS: no Laravel CLI probe yet and no banner.
@@ -624,7 +632,8 @@ func TestProjectCreateLaravelCLIUpdateBannerAndPlan(t *testing.T) {
 					a.openCreateProjectDialog()
 					a.router.Push(projectsPage.path)
 
-					tt := ui.NewTester(a.View, sz[0], sz[1])
+					tt := ui.NewTester(a.View, float32(sz[0]), float32(sz[1]))
+					a.NotifyAll()
 					tt.Advance(time.Second)
 
 					bannerText := locales.ProjectCreateLaravelCLIUpdateBanner("0.5.1", "0.5.2")
@@ -651,4 +660,75 @@ func TestProjectCreateLaravelCLIUpdateBannerAndPlan(t *testing.T) {
 			})
 		}
 	})
+}
+
+func TestProjectCreateExpandedOptionsAndAddOnChips(t *testing.T) {
+	parent := t.TempDir()
+	a := NewApp()
+	a.Home = parent
+	a.Snapshot = fullScaffoldSnapshot()
+	a.BuildPlan = func(build func(sysenv.Env, ops.Terminal) (ops.Plan, error), done func(ops.Plan, error)) {
+		p, err := build(sysenv.Env{"HOME=" + parent}, nil)
+		done(p, err)
+	}
+
+	a.openCreateProjectDialog()
+	a.router.Push(projectsPage.path)
+	tt := ui.NewTester(a.View, 1000, 680)
+	a.NotifyAll()
+	tt.Advance(time.Second)
+
+	// Toggle TanStack Start add-on chips and verify command preview updates and footer stays inside viewport.
+	if err := tt.Click("TanStack Start"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("Query"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("shadcn"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !slices.Contains(a.createForm.req.AddOns, "tanstack-query") || !slices.Contains(a.createForm.req.AddOns, "shadcn") {
+		t.Fatalf("expected tanstack-query and shadcn in AddOns, got %v", a.createForm.req.AddOns)
+	}
+	if !strings.Contains(strings.Join(tt.Texts(), "\n"), "--add-ons tanstack-query,shadcn") {
+		t.Fatalf("expected --add-ons preview in %q", tt.Texts())
+	}
+	submitRect, ok := tt.Find(locales.ProjectCreateAction())
+	if !ok {
+		t.Fatal("missing submit button on TanStack Start")
+	}
+	if submitRect.Y+submitRect.H > 680 {
+		t.Errorf("TanStack Start footer overflows 1000x680 viewport: bottom=%.0f", submitRect.Y+submitRect.H)
+	}
+
+	// Verify Laravel PHP with Livewire starter kit (maximum rows) fits in 1000x680 without overflow.
+	a.createForm.selectFramework("laravel-php")
+	a.createForm.req.StarterKit = "livewire"
+	a.createForm.syncSelectLabels()
+	a.NotifyAll()
+	tt.Frame()
+	hasTexts(t, tt, locales.ProjectCreateAuth(), locales.ProjectCreateTeams(), locales.ProjectCreateLivewireClass(), locales.ProjectCreateInstallNPM())
+	submitRect, ok = tt.Find(locales.ProjectCreateAction())
+	if !ok {
+		t.Fatal("missing submit button on Laravel PHP")
+	}
+	if submitRect.Y+submitRect.H > 680 {
+		t.Errorf("Laravel PHP (Livewire) footer overflows 1000x680 viewport: bottom=%.0f", submitRect.Y+submitRect.H)
+	}
+
+	// Verify SvelteKit add-on chips toggle cleanly.
+	if err := tt.Click("SvelteKit"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("Vitest"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !slices.Contains(a.createForm.req.AddOns, "vitest") {
+		t.Fatalf("expected vitest in SvelteKit AddOns, got %v", a.createForm.req.AddOns)
+	}
 }

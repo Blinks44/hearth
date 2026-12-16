@@ -3,6 +3,7 @@ package ui
 import (
 	"slices"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/kube"
@@ -55,9 +56,7 @@ func knownResourceLink(r kube.Relationship) bool {
 
 // ownerChip names the workload a pod or job belongs to, as a button that opens
 // it: its kind, faint, then its name.
-func (a *App) ownerChip(c *ui.Context, namespace string, owner kube.Owner) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) ownerChip(namespace string, owner kube.Owner) {
 	open := func() {
 		s := &a.cluster
 		if s.data != nil {
@@ -66,6 +65,7 @@ func (a *App) ownerChip(c *ui.Context, namespace string, owner kube.Owner) {
 			}); d >= 0 {
 				s.kind, s.deployment, s.tab, s.query, s.deploymentFilter = kindDeployments, s.data.Deployments[d].UID, 0, "", deploymentsAll
 				s.revealWorkload = s.deployment
+				a.NotifyKube()
 				return
 			}
 			if owner.Kind == "CronJob" && s.data.Batch != nil {
@@ -80,22 +80,19 @@ func (a *App) ownerChip(c *ui.Context, namespace string, owner kube.Owner) {
 		a.openResourceLink(linkTo(kube.Relationship{Kind: owner.Kind, Namespace: namespace, Name: owner.Name}))
 	}
 	known := knownResourceLink(kube.Relationship{Kind: owner.Kind})
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, locales.KubeOwnerLabel()).FontSize(12).TextColor(t.TextMuted).Shrink(0)
-		b := ui.ButtonBase(c.Key("pod-owner")).Height(25).Padding(0, 10, 0, 9).Radius(13).Gap(6).AlignItems(ui.Center).MinWidth(0).
-			BorderWidth(1).BorderColor(pal.ControlBorder).Label(locales.KubeOpenOwnerKind(owner.Kind, owner.Name)).Disabled(!known)
+	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+		ui.Text(locales.KubeOwnerLabel()).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
+		b := ui.ButtonBase().Key("pod-owner").Style(style.Height(25), style.Padding(0, 10, 0, 9), style.Radius(13), style.Gap(6), style.Align(style.Center), style.MinWidth(0), style.BorderWidth(1), style.BorderColor(pal.ControlBorder)).Label(locales.KubeOpenOwnerKind(owner.Kind, owner.Name)).Disabled(!known)
 		if known {
 			b.Tooltip(locales.KubeOpenOwnerKind(owner.Kind, owner.Name)).OnClick(open)
-			if b.Hovered() {
-				b.Background(pal.Muted)
-			}
+			b.Style(style.Hover(style.Background(pal.Muted)))
 		}
 		b.Children(func() {
-			ui.Icon(c, Icon(ownerIcon(owner.Kind))).Size(13, 13).Shrink(0).TextColor(t.TextMuted)
-			ui.Text(c, owner.Kind).FontSize(11.5).TextColor(t.TextMuted).Shrink(0)
-			clipped(c, owner.Name).FontSize(12).FontWeight(500).MinWidth(0)
+			ui.Icon(Icon(ownerIcon(owner.Kind))).Style(style.Width(13), style.Height(13), style.NoShrink(true), style.TextColor(style.Palette.TextMuted))
+			ui.Text(owner.Kind).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
+			clipped(owner.Name).Style(style.FontSize(12), style.FontWeight(500), style.MinWidth(0))
 			if known {
-				ui.Icon(c, Icon("chevron-right")).Size(12, 12).Shrink(0).TextColor(pal.TextFaint)
+				ui.Icon(Icon("chevron-right")).Style(style.Width(12), style.Height(12), style.NoShrink(true), style.TextColor(pal.TextFaint))
 			}
 		})
 	})
@@ -113,19 +110,18 @@ func ownerIcon(kind string) string {
 	return clusterKindOptions()[kindDeployments].icon
 }
 
-func (a *App) resourceRelationships(c *ui.Context, links []kube.Relationship, errs []error) {
+func (a *App) resourceRelationships(links []kube.Relationship, errs []error) {
 	if len(links) == 0 && len(errs) == 0 {
 		return
 	}
-	detailSection(c, locales.KubeRelationships())
+	detailSection(locales.KubeRelationships())
 	for _, err := range errs {
-		storageReadNote(c, a.accessWords(err))
+		storageReadNote(a.accessWords(err))
 	}
 	if len(links) == 0 {
 		return
 	}
-	ui.Column(c).Margin(0, 16, 8, 16).Radius(8).Clip().BorderWidth(1).
-		BorderColor(Colors(c.Theme()).Divider).Children(func() {
+	ui.Column().Style(style.Margin(0, 16, 8, 16), style.Radius(8), style.Overflow(style.Clip), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
 		for _, rel := range links {
 			kind := rel.Kind
 			switch rel.Kind {
@@ -143,7 +139,7 @@ func (a *App) resourceRelationships(c *ui.Context, links []kube.Relationship, er
 					button = locales.KubeStorageOpenClaim()
 				}
 			}
-			a.resourceLinkRow(c.Key("related-"+rel.Kind+"/"+rel.Namespace+"/"+rel.Name),
+			a.resourceLinkRow(
 				kind+" "+rel.Name, rel.Detail, button, linkTo(rel))
 		}
 	})

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/i18n"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/chart"
 
@@ -21,49 +22,56 @@ import (
 
 const resourcesPage = "/system/resources"
 
-func (a *App) resourcesView(c *ui.Context, p page) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) resourcesView(p page) {
+	hasData := ui.NewMemo(func() bool {
+		a.readResources()
+		return a.Resources != nil
+	})
 
-	subtitle := p.subtitle()
-	if a.Resources != nil {
-		if meta := a.resourcesMetaLine(a.Resources); meta != "" {
-			subtitle = meta
-		}
-	}
-
-	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, p.title(), subtitle, headerExtras{
-			after: func() {
-				a.resourcesHeaderActions(c)
-			},
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		ui.DynamicOn(func() string {
+			a.readResources()
+			subtitle := p.subtitle()
+			if a.Resources != nil {
+				if meta := a.resourcesMetaLine(a.Resources); meta != "" {
+					subtitle = meta
+				}
+			}
+			return subtitle
+		}, func(subtitle string) {
+			a.headerWith(p.title(), subtitle, headerExtras{
+				after: func() {
+					a.resourcesHeaderActions()
+				},
+			})
 		})
 
-		if a.Resources == nil {
-			ui.Column(c.Key("resources-loading")).Grow(1).Center().Gap(10).Padding(0, 28).Children(func() {
-				ui.Icon(c, Icon("activity")).Size(28, 28).TextColor(pal.TextFaint)
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					if a.ResourcesRefreshing {
-						ui.Spinner(c).Size(14, 14).TextColor(t.TextMuted)
-					}
-					ui.Text(c, locales.ResourcesLoading()).TextColor(t.TextMuted)
+		ui.Show(hasData.Get, func() {
+			a.canvasScroll("resources-scroll", func() {
+				ui.Column().Style(style.Padding(22, pagePadX, pagePadBottom, pagePadX), style.Gap(16)).Children(func() {
+					a.resourcesTopRow()
+					columns(14, func() {
+						a.resourcesCPUCard()
+						a.resourcesProcessesCard()
+					}, func() {
+						a.resourcesMemoryCard()
+						a.resourcesDiskCard()
+						a.resourcesNetworkCard()
+						a.resourcesDevStackCard()
+					})
 				})
 			})
-			return
-		}
-
-		snap := a.Resources
-		a.canvasScroll(c, "resources-scroll", func() {
-			ui.Column(c).Padding(22, 28, 28, 28).Gap(16).Children(func() {
-				a.resourcesTopRow(c, snap)
-				columns(c, 14, func() {
-					a.resourcesCPUCard(c, snap)
-					a.resourcesProcessesCard(c, snap)
-				}, func() {
-					a.resourcesMemoryCard(c, snap.Memory)
-					a.resourcesDiskCard(c, snap.Disk)
-					a.resourcesNetworkCard(c, snap)
-					a.resourcesDevStackCard(c, snap.DevStack)
+		}, func() {
+			ui.Column().Key("resources-loading").Style(style.Grow(1), style.Align(style.Center), style.Justify(style.Center), style.Gap(10), style.Padding(0, 28)).Children(func() {
+				ui.Icon(Icon("activity")).Style(style.Width(28), style.Height(28), style.TextColor(pal.TextFaint))
+				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+					ui.Show(func() bool {
+						a.readResources()
+						return a.ResourcesRefreshing
+					}, func() {
+						ui.Spinner().Style(style.Width(14), style.Height(14), style.TextColor(style.Palette.TextMuted))
+					})
+					ui.Text(locales.ResourcesLoading()).Style(style.TextColor(style.Palette.TextMuted))
 				})
 			})
 		})
@@ -87,86 +95,164 @@ func (a *App) resourcesMetaLine(snap *sysmon.Snapshot) string {
 	return strings.Join(metaParts, " · ")
 }
 
-func (a *App) resourcesHeaderActions(c *ui.Context) {
-	pollLabel := locales.ResourcesPollingActive()
-	if a.ResourcesPaused {
-		pollLabel = locales.ResourcesPollingPaused()
+func (a *App) resourcesHeaderActions() {
+	paused := func() bool {
+		a.readResources()
+		return a.ResourcesPaused
 	}
-	headerPollingToggle(c, "resources-polling-toggle", a.ResourcesPaused, pollLabel, pollLabel, locales.ResourcesPollingTooltip(), func() {
+	pollLabel := func() string {
+		if paused() {
+			return locales.ResourcesPollingPaused()
+		}
+		return locales.ResourcesPollingActive()
+	}
+	headerPollingToggle("resources-polling-toggle", paused, pollLabel, pollLabel, locales.ResourcesPollingTooltip(), func() {
 		a.ResourcesPaused = !a.ResourcesPaused
+		a.NotifyResources()
 		if !a.ResourcesPaused && a.RefreshResources != nil && !a.ResourcesRefreshing {
 			a.RefreshResources(true)
 		}
 	})
 
 	// Manual refresh button.
-	headerRefreshButton(c, "resources-refresh", locales.ResourcesRefresh(), a.ResourcesRefreshing, a.RefreshResources == nil, func() {
+	headerRefreshButton("resources-refresh", locales.ResourcesRefresh(), func() bool {
+		a.readResources()
+		return a.ResourcesRefreshing
+	}, a.RefreshResources == nil, func() {
 		if a.RefreshResources != nil {
 			a.RefreshResources(true)
 		}
 	})
 }
 
-func (a *App) resourcesTopRow(c *ui.Context, snap *sysmon.Snapshot) {
-	t := c.Theme()
-	pal := Colors(t)
-
-	cpuDot := Accent
-	if snap.CPU.Total >= 90 {
-		cpuDot = t.Danger
+func (a *App) resourcesTopRow() {
+	cpuDot := func() style.Color {
+		a.readResources()
+		if a.Resources != nil && a.Resources.CPU.Total >= 90 {
+			return style.Palette.Danger
+		}
+		return Accent
 	}
-	cpuSub := fmt.Sprintf("%s · %s",
-		locales.ResourcesCpuUser(int(math.Round(snap.CPU.User))),
-		locales.ResourcesCpuSys(int(math.Round(snap.CPU.System))),
-	)
-	if snap.CPU.HasHybrid {
-		cpuSub = fmt.Sprintf("P %.0f%% · E %.0f%%", math.Round(snap.CPU.PerfPercent), math.Round(snap.CPU.EffPercent))
+	cpuVal := func() string {
+		a.readResources()
+		if a.Resources == nil {
+			return "0%"
+		}
+		return fmt.Sprintf("%.0f%%", math.Round(a.Resources.CPU.Total))
+	}
+	cpuSub := func() string {
+		a.readResources()
+		if a.Resources == nil {
+			return ""
+		}
+		cpu := a.Resources.CPU
+		if cpu.HasHybrid {
+			return fmt.Sprintf("P %.0f%% · E %.0f%%", math.Round(cpu.PerfPercent), math.Round(cpu.EffPercent))
+		}
+		return fmt.Sprintf("%s · %s",
+			locales.ResourcesCpuUser(int(math.Round(cpu.User))),
+			locales.ResourcesCpuSys(int(math.Round(cpu.System))),
+		)
 	}
 
-	memDot := resourcesPressureColor(t, snap.Memory.Pressure)
-	memSub := fmt.Sprintf("%.0f%% · %s", math.Round(snap.Memory.UsedPercent), resourcesPressureLabel(snap.Memory.Pressure))
-
-	diskPressure := resourcesDiskPressure(snap.Disk.UsedPercent)
-	diskDot := resourcesPressureColor(t, diskPressure)
-	diskVal := "—"
-	diskSub := "—"
-	if snap.Disk.Total > 0 {
-		diskVal = formatResourcesDisk(snap.Disk.Free)
-		diskSub = locales.ResourcesFreeOf(formatResourcesDisk(snap.Disk.Total))
+	memDot := func() style.Color {
+		a.readResources()
+		if a.Resources == nil {
+			return style.Palette.Success
+		}
+		return resourcesPressureColor(a.Resources.Memory.Pressure)
+	}
+	memVal := func() string {
+		a.readResources()
+		if a.Resources == nil {
+			return "—"
+		}
+		return formatResourcesMem(a.Resources.Memory.Used)
+	}
+	memSub := func() string {
+		a.readResources()
+		if a.Resources == nil {
+			return ""
+		}
+		mem := a.Resources.Memory
+		return fmt.Sprintf("%.0f%% · %s", math.Round(mem.UsedPercent), resourcesPressureLabel(mem.Pressure))
 	}
 
-	devVal := formatResourcesMem(snap.DevStack.MemBytes)
-	devSub := locales.ResourcesDevStackSub(int(math.Round(snap.DevStack.CPUPercent)), snap.DevStack.ProcessCount)
+	diskDot := func() style.Color {
+		a.readResources()
+		if a.Resources == nil {
+			return style.Palette.Success
+		}
+		return resourcesPressureColor(resourcesDiskPressure(a.Resources.Disk.UsedPercent))
+	}
+	diskVal := func() string {
+		a.readResources()
+		if a.Resources == nil || a.Resources.Disk.Total == 0 {
+			return "—"
+		}
+		return formatResourcesDisk(a.Resources.Disk.Free)
+	}
+	diskSub := func() string {
+		a.readResources()
+		if a.Resources == nil || a.Resources.Disk.Total == 0 {
+			return "—"
+		}
+		return locales.ResourcesFreeOf(formatResourcesDisk(a.Resources.Disk.Total))
+	}
 
-	kpiStrip(c, func() {
-		resourcesKpiCell(c, "cpu", cpuDot, locales.ResourcesKpiCpu(), fmt.Sprintf("%.0f%%", math.Round(snap.CPU.Total)), cpuSub, func() {
+	devVal := func() string {
+		a.readResources()
+		if a.Resources == nil {
+			return "—"
+		}
+		return formatResourcesMem(a.Resources.DevStack.MemBytes)
+	}
+	devSub := func() string {
+		a.readResources()
+		if a.Resources == nil {
+			return ""
+		}
+		dev := a.Resources.DevStack
+		return locales.ResourcesDevStackSub(int(math.Round(dev.CPUPercent)), dev.ProcessCount)
+	}
+
+	kpiStrip(func() {
+		resourcesKpiCell("cpu", cpuDot, locales.ResourcesKpiCpu(), cpuVal, cpuSub, func() {
 			a.resourcesProcSort = tableSort{column: "cpu", desc: true}
+			a.NotifyResources()
 		})
-		resourcesKpiCell(c, "mem", memDot, locales.ResourcesKpiMemory(), formatResourcesMem(snap.Memory.Used), memSub, func() {
+		resourcesKpiCell("mem", memDot, locales.ResourcesKpiMemory(), memVal, memSub, func() {
 			a.resourcesProcSort = tableSort{column: "mem", desc: true}
+			a.NotifyResources()
 		})
-		resourcesKpiCell(c, "disk", diskDot, locales.ResourcesKpiDisk(), diskVal, diskSub, func() {
+		resourcesKpiCell("disk", diskDot, locales.ResourcesKpiDisk(), diskVal, diskSub, func() {
 			a.router.Push(cleanupPage)
 		})
-		resourcesKpiCell(c, "dev", pal.Info, locales.ResourcesKpiDevStack(), devVal, devSub, func() {
+		resourcesKpiCell("dev", func() style.Color { return pal.Info }, locales.ResourcesKpiDevStack(), devVal, devSub, func() {
 			a.resourcesProcTab = 0
 			a.resourcesProcCatFilter = sysmon.CatOther
+			a.NotifyResources()
 		})
 	})
 }
 
-func resourcesKpiCell(c *ui.Context, key string, dot ui.Color, label, value, caption string, onClick func()) {
-	t := c.Theme()
-	pal := Colors(t)
-	btn := ui.ButtonBase(c.Key("resources-kpi:"+key)).Column().Transition(stateCardMotion).
-		AlignItems(ui.Stretch).Justify(ui.Start).
-		MinWidth(148).Grow(1).Basis(0).Gap(3).Padding(8, 14).
-		Background(t.Background).Label(label).OnClick(onClick)
-	if btn.Hovered() {
-		btn.Background(pal.RowHover)
-	}
+func resourcesKpiCell(key string, dot func() style.Color, label string, value, caption func() string, onClick func()) {
+	btn := ui.ButtonBase().Key("resources-kpi:"+key).Style(
+		style.Direction(style.Vertical), style.Align(style.Stretch), style.Justify(style.Start),
+		style.MinWidth(148), style.Grow(1), style.Basis(0), style.Gap(3), style.Padding(8, 14),
+		style.Background(style.Palette.Background),
+		style.Hover(style.Background(pal.RowHover)),
+		stateCardMotion,
+	).Label(label).OnClick(onClick)
 	btn.Children(func() {
-		kpiCardContent(c, dot, label, value, caption)
+		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+			ui.Box().Style(style.Width(6.5), style.Height(6.5), style.Radius(3.25), style.Background(dot), style.NoShrink(true), colorFade)
+			clipped(label).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
+		})
+		ui.Row().Style(style.Gap(7), style.Align(style.Baseline), style.MinWidth(0)).Children(func() {
+			clippedTip(value, "", 14.5, 600).Style(style.NoShrink(true)).ContentTransition(numericTransition)
+			clippedTip(caption, "", 11, 0).Style(style.TextColor(pal.TextFaint), style.Grow(1), style.MinWidth(0))
+		})
 	})
 }
 
@@ -176,80 +262,145 @@ const (
 	resourcesRange12h = 2
 )
 
-func (a *App) resourcesCPUCard(c *ui.Context, snap *sysmon.Snapshot) {
-	t := c.Theme()
-	pal := Colors(t)
-	cpu := snap.CPU
+var (
+	cpuRangeSegmentStyle = style.Of(
+		style.Position(style.Relative),
+		style.Height(22), style.Padding(0, 8), style.Radius(6),
+		style.Align(style.Center), style.Justify(style.Center),
+		style.TextColor(style.Palette.TextMuted),
+		style.Hover(style.TextColor(style.Palette.Text)),
+		colorFade,
+	)
 
-	ui.Column(c.Key("resources-cpu-card")).Radius(12).Clip().Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
+	cpuRangePillStyle = style.Of(
+		style.Radius(6),
+		style.Background(colorSegmentPill),
+		style.Shadow(style.BoxShadow{Y: 1, Blur: 2, Color: colorSegmentPillShadow}),
+	)
+)
+
+func (a *App) resourcesCPUCard() {
+	rangeSig := boundSignal(func() int {
+		a.readResources()
+		return a.resourcesChartRange
+	}, func(v int) {
+		a.resourcesChartRange = v
+		a.resourcesChartHover = -1
+		a.NotifyResources()
+	})
+	hoverSig := boundSignal(func() int {
+		a.readResources()
+		return a.resourcesChartHover
+	}, func(v int) {
+		a.resourcesChartHover = v
+		a.NotifyResources()
+	})
+
+	ui.Column().Key("resources-cpu-card").Style(style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
 		// Card header: title + total % + thermal badge + right range selector (1m / 1h / 12h).
-		ui.Row(c).Padding(14, 16, 4, 16).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
-				ui.Text(c, locales.ResourcesCpuCardTitle()).FontSize(14).FontWeight(600).SingleLine()
-				ui.Text(c, fmt.Sprintf("%.0f%%", math.Round(cpu.Total))).
-					Font(FontMono).FontSize(14).FontWeight(600).TextColor(Accent).MinWidth(34).SingleLine()
-				if cpu.Thermal != sysmon.ThermalUnknown {
-					resourcesThermalPill(c, cpu.Thermal)
-				}
+		ui.Row().Style(style.Padding(14, 16, 4, 16), style.Gap(8), style.Align(style.Center), style.Wrap(true)).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Grow(1), style.MinWidth(0)).Children(func() {
+				ui.Text(locales.ResourcesCpuCardTitle()).Style(style.FontSize(14), style.FontWeight(600), style.SingleLine(true))
+				ui.Text(func() string {
+					a.readResources()
+					if a.Resources == nil {
+						return "0%"
+					}
+					return fmt.Sprintf("%.0f%%", math.Round(a.Resources.CPU.Total))
+				}).Style(style.Font(FontMono), style.FontSize(14), style.FontWeight(600), style.TextColor(Accent), style.MinWidth(34), style.SingleLine(true)).ContentTransition(numericTransition)
+				ui.DynamicOn(func() sysmon.ThermalState {
+					a.readResources()
+					if a.Resources == nil {
+						return sysmon.ThermalUnknown
+					}
+					return a.Resources.CPU.Thermal
+				}, func(st sysmon.ThermalState) {
+					if st != sysmon.ThermalUnknown {
+						resourcesThermalPill(st)
+					}
+				})
 			})
 			rangeLabels := []string{
 				locales.ResourcesRange1m(),
 				locales.ResourcesRange1h(),
 				locales.ResourcesRange12h(),
 			}
-			seg := ui.SegmentedBase(c.Key("resources-cpu-range"), &a.resourcesChartRange, len(rangeLabels))
-			seg.Track.Gap(2).Padding(2).Radius(8).Background(pal.Subtle).
-				BorderWidth(1).BorderColor(pal.Line).Shrink(0).
-				OnChange(func() { a.resourcesChartHover = -1 }).
-				Children(func() {
-					var activeEl ui.Element
-					hasActive := false
-					for i, lbl := range rangeLabels {
-						active := a.resourcesChartRange == i
-						s := seg.Segment(i).Height(22).Padding(0, 8).Radius(6).Center().Label(lbl).
-							BorderWidth(1).BorderColor(ui.Transparent)
-						fg := t.TextMuted
-						if active {
-							activeEl = s
-							hasActive = true
-							if !canSlideIndicator(seg.Track, s) {
-								s.Background(t.Background).BorderColor(pal.Divider)
-							}
-							fg = t.Text
-						} else if s.Hovered() {
-							fg = t.Text
-						}
-						s.Children(func() {
-							ui.Text(c, lbl).FontSize(11).TextColor(fg).SingleLine()
-						})
-					}
-					if hasActive {
-						slidingIndicator(c, "resources-cpu-range", seg.Track, activeEl, 1, func(pill ui.Element) {
-							pill.Radius(6).Background(t.Background).BorderWidth(1).BorderColor(pal.Divider)
-						})
-					}
-				})
+			seg := ui.SegmentedBase(rangeSig)
+			seg.Group.Key("resources-cpu-range").Style(
+				style.Gap(2), style.Padding(2), style.Radius(8), style.Background(colorSegmentTrack),
+				style.NoShrink(true),
+			).Children(func() {
+				for i, lbl := range rangeLabels {
+					idx := i
+					active := func() bool { return rangeSig.Get() == idx }
+					seg.Segment().Style(
+						cpuRangeSegmentStyle,
+						style.When(active, cpuRangePillStyle, style.TextColor(style.Palette.Text)),
+					).Label(lbl).Children(func() {
+						ui.Text(lbl).Style(style.FontSize(11), style.SingleLine(true))
+					})
+				}
+			})
 		})
 
 		// Subtle legend sub-row: User / Sys / Load.
-		ui.Row(c).Padding(0, 16, 6, 16).Gap(10).AlignItems(ui.Center).Wrap().Children(func() {
-			resourcesLegendDot(c, Accent, locales.ResourcesCpuUser(int(math.Round(cpu.User))))
-			resourcesLegendDot(c, t.Warning, locales.ResourcesCpuSys(int(math.Round(cpu.System))))
-			if cpu.HasLoadAvg {
-				ui.Box(c).Grow(1).MinWidth(0).Height(1)
-				ui.Text(c, locales.ResourcesCpuLoad(formatDecimal(cpu.Load1, 2))).
-					Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-			}
+		ui.Row().Style(style.Padding(0, 16, 6, 16), style.Gap(10), style.Align(style.Center), style.Wrap(true)).Children(func() {
+			resourcesLegendDot(Accent, func() string {
+				a.readResources()
+				if a.Resources == nil {
+					return locales.ResourcesCpuUser(0)
+				}
+				return locales.ResourcesCpuUser(int(math.Round(a.Resources.CPU.User)))
+			})
+			resourcesLegendDot(style.Palette.Warning, func() string {
+				a.readResources()
+				if a.Resources == nil {
+					return locales.ResourcesCpuSys(0)
+				}
+				return locales.ResourcesCpuSys(int(math.Round(a.Resources.CPU.System)))
+			})
+			ui.Show(func() bool {
+				a.readResources()
+				return a.Resources != nil && a.Resources.CPU.HasLoadAvg
+			}, func() {
+				ui.Box().Style(style.Grow(1), style.MinWidth(0), style.Height(1))
+				ui.Text(func() string {
+					a.readResources()
+					if a.Resources == nil {
+						return ""
+					}
+					return locales.ResourcesCpuLoad(formatDecimal(a.Resources.CPU.Load1, 2))
+				}).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
+			})
 		})
 
 		// Multi-range CPU history area + line chart.
-		a.resourcesCPUChart(c, snap)
+		a.resourcesCPUChart(rangeSig, hoverSig)
 
 		// Per-core utilization capsules (adaptive to any logical core count).
-		if len(cpu.Cores) > 0 {
-			a.resourcesCoreGrid(c, cpu)
+		type coreGridKey struct {
+			count     int
+			hasHybrid bool
+			perfCores int
+			effCores  int
 		}
+		ui.DynamicOn(func() coreGridKey {
+			a.readResources()
+			if a.Resources == nil {
+				return coreGridKey{}
+			}
+			cpu := a.Resources.CPU
+			return coreGridKey{
+				count:     len(cpu.Cores),
+				hasHybrid: cpu.HasHybrid,
+				perfCores: cpu.PerfCores,
+				effCores:  cpu.EffCores,
+			}
+		}, func(k coreGridKey) {
+			if k.count > 0 {
+				a.resourcesCoreGrid(k.count, k.hasHybrid, k.perfCores, k.effCores)
+			}
+		})
 	})
 }
 
@@ -437,61 +588,108 @@ func formatCPUHoverTip(ageSec int, pct int) string {
 	return locales.ResourcesCpuHoverHourMinTip(hrs, rem, pct)
 }
 
-func (a *App) resourcesCPUChart(c *ui.Context, snap *sysmon.Snapshot) {
-	t := c.Theme()
-	pal := Colors(t)
+type cpuChartData struct {
+	spec    cpuChartRangeSpec
+	pts     []sysmon.HistoryPoint
+	xs      []float32
+	ysTotal []float32
+	ysSys   []float32
+	segs    [][2]int
+}
 
-	spec := cpuChartRangeConfig(a.resourcesChartRange)
-	pts := selectCPUHistoryPoints(snap, a.resourcesChartRange, spec, c.Now())
+func (a *App) resourcesCPUChart(rangeSig, hoverSig *ui.Signal[int]) {
+	c := ui.Current()
 
-	n := len(pts)
-	xs := normalizeTimeAxis(pts, func(pt sysmon.HistoryPoint) time.Time { return pt.At }, spec.windowSec, 0.0005)
-	ysTotal := make([]float32, n)
-	ysSys := make([]float32, n)
-	for i, pt := range pts {
-		ysTotal[i] = float32(clampPct(pt.Total) / 100.0)
-		ysSys[i] = float32(clampPct(pt.System) / 100.0)
+	data := ui.NewMemo(func() *cpuChartData {
+		a.readResources()
+		mode := rangeSig.Get()
+		spec := cpuChartRangeConfig(mode)
+		snap := a.Resources
+		if snap == nil {
+			return &cpuChartData{spec: spec}
+		}
+		pts := selectCPUHistoryPoints(snap, mode, spec, c.Now())
+		n := len(pts)
+		xs := normalizeTimeAxis(pts, func(pt sysmon.HistoryPoint) time.Time { return pt.At }, spec.windowSec, 0.0005)
+		ysTotal := make([]float32, n)
+		ysSys := make([]float32, n)
+		for i, pt := range pts {
+			ysTotal[i] = float32(clampPct(pt.Total) / 100.0)
+			ysSys[i] = float32(clampPct(pt.System) / 100.0)
+		}
+		segs := splitCPUHistorySegments(pts, spec.maxGapSec)
+		return &cpuChartData{
+			spec:    spec,
+			pts:     pts,
+			xs:      xs,
+			ysTotal: ysTotal,
+			ysSys:   ysSys,
+			segs:    segs,
+		}
+	})
+
+	leftTicks := []chart.Tick{
+		{At: 0, Value: 0, Label: "0%"},
+		{At: 0.5, Value: 50, Label: "50%"},
+		{At: 1, Value: 100, Label: "100%"},
 	}
-	segs := splitCPUHistorySegments(pts, spec.maxGapSec)
 
 	axes := chart.Axes{
-		Left: []chart.Tick{
-			{At: 0, Value: 0, Label: "0%"},
-			{At: 0.5, Value: 50, Label: "50%"},
-			{At: 1, Value: 100, Label: "100%"},
+		Gap: 6,
+		Ticks: func(side chart.Side) []chart.Tick {
+			switch side {
+			case chart.Left:
+				return leftTicks
+			case chart.Bottom:
+				return data.Get().spec.bottomTicks
+			default:
+				return nil
+			}
 		},
-		Bottom: spec.bottomTicks,
 		Label: func(_ chart.Side, tk chart.Tick) {
-			ui.Text(c, tk.Label).NoWrap().Font(FontMono).FontSize(10).TextColor(pal.TextFaint)
+			ui.Text(tk.Label).Style(style.NoWrap(true), style.Font(FontMono), style.FontSize(10), style.TextColor(pal.TextFaint))
 		},
 	}
 
-	if a.resourcesChartHover >= n {
-		a.resourcesChartHover = -1
+	describe := func(i int) string {
+		d := data.Get()
+		if i < 0 || i >= len(d.pts) {
+			return ""
+		}
+		pct := int(math.Round(d.pts[i].Total))
+		if i == len(d.pts)-1 {
+			return locales.ResourcesCpuHoverNow(pct)
+		}
+		sec := int(math.Round(d.pts[len(d.pts)-1].At.Sub(d.pts[i].At).Seconds()))
+		if sec <= 0 {
+			sec = int(d.spec.fallbackDt.Seconds()) * (len(d.pts) - 1 - i)
+		}
+		return formatCPUHoverTip(sec, pct)
 	}
 
-	ui.Box(c.Key("resources-cpu-chart-box")).Padding(4, 30, 12, 12).Children(func() {
-		chart.Plot(c.Key("resources-cpu-plot"), axes, func(area ui.Element) {
+	ui.Box().Key("resources-cpu-chart-box").Style(style.Padding(4, 30, 12, 12)).Children(func() {
+		chart.Plot(axes, func(area ui.Element) {
 			for _, y := range []float32{0, 0.5, 1} {
-				chart.RuleY(c, y, 1).Background(pal.Line)
+				chart.RuleY(y, 1).Style(style.Background(pal.Line))
 			}
 			area.Draw(func(p *ui.Painter, r ui.Rect) {
 				if r.W <= 2 || r.H <= 2 {
 					return
 				}
-				for _, seg := range segs {
+				d := data.Peek()
+				for _, seg := range d.segs {
 					s, e := seg[0], seg[1]
 					if e-s < 2 {
 						// Isolated point after a pause or sleep gap: render a clean dot
 						// instead of connecting across missing time with a false step.
-						px := r.X + xs[s]*r.W
-						py := r.Y + (1-ysTotal[s])*r.H
+						px := r.X + d.xs[s]*r.W
+						py := r.Y + (1-d.ysTotal[s])*r.H
 						p.Fill(ui.Rect{X: px - 2.5, Y: py - 2.5, W: 5, H: 5}, Accent, 2.5)
 						continue
 					}
-					sxs := xs[s:e]
-					st := ysTotal[s:e]
-					ss := ysSys[s:e]
+					sxs := d.xs[s:e]
+					st := d.ysTotal[s:e]
+					ss := d.ysSys[s:e]
 					if totalArea := chart.Area(r, sxs, nil, st, chart.CurveMonotone); totalArea != nil {
 						p.FillPathGradient(totalArea, ui.LinearGradient{
 							From:  Accent.Alpha(0.24),
@@ -500,53 +698,75 @@ func (a *App) resourcesCPUChart(c *ui.Context, snap *sysmon.Snapshot) {
 						})
 					}
 					if sysArea := chart.Area(r, sxs, nil, ss, chart.CurveMonotone); sysArea != nil {
-						p.FillPath(sysArea, t.Warning.Alpha(0.20))
+						p.FillPath(sysArea, style.Palette.Warning.Alpha(0.20))
 					}
 					if totalLine := chart.Line(r, sxs, st, chart.CurveMonotone); totalLine != nil {
 						p.StrokePath(totalLine, 2, Accent)
 					}
 				}
 			})
+			ui.Effect(func() {
+				_ = data.Get()
+				area.Repaint()
+			})
 
-			describe := func(i int) string {
-				if i < 0 || i >= len(pts) {
-					return ""
-				}
-				pct := int(math.Round(pts[i].Total))
-				if i == len(pts)-1 {
-					return locales.ResourcesCpuHoverNow(pct)
-				}
-				sec := int(math.Round(pts[len(pts)-1].At.Sub(pts[i].At).Seconds()))
-				if sec <= 0 {
-					sec = int(spec.fallbackDt.Seconds()) * (len(pts) - 1 - i)
-				}
-				return formatCPUHoverTip(sec, pct)
+			chart.Select(area, chart.Selection{
+				Index:    hoverSig,
+				Xs:       func() []float32 { return data.Get().xs },
+				Label:    locales.ResourcesCpuCardTitle(),
+				Describe: describe,
+			})
+			type cpuHoverKey struct {
+				idx int
+				x   float32
+				y   float32
+				tip string
 			}
-
-			chart.Select(c, area, &a.resourcesChartHover, xs, describe)
-			if i := a.resourcesChartHover; i >= 0 && i < len(pts) {
-				chart.RuleX(c, xs[i], 1).Background(pal.ControlBorder)
-				chart.Point(c, xs[i], ysTotal[i], 8, 8).Radius(4).Background(Accent).
-					BorderWidth(2).BorderColor(t.Background)
-				hAlign := ui.Center
-				if xs[i] < 0.22 {
-					hAlign = ui.Start
-				} else if xs[i] > 0.78 {
-					hAlign = ui.End
+			ui.DynamicOn(func() cpuHoverKey {
+				i := hoverSig.Get()
+				if i < 0 {
+					return cpuHoverKey{idx: -1}
 				}
-				vAlign := ui.End
-				yAnchor := ysTotal[i] + 0.08
-				if ysTotal[i] > 0.72 {
-					vAlign = ui.Start
-					yAnchor = ysTotal[i] - 0.08
+				d := data.Get()
+				if i >= len(d.pts) {
+					return cpuHoverKey{idx: -1}
 				}
-				chart.Anchor(c, xs[i], yAnchor, hAlign, vAlign, func() {
-					ui.Text(c.Key("resources-chart-tooltip"), describe(i)).NoWrap().
-						Padding(3, 8).Radius(6).Background(t.Text).
-						Font(FontMono).FontSize(10.5).FontWeight(500).TextColor(t.Background)
+				return cpuHoverKey{
+					idx: i,
+					x:   d.xs[i],
+					y:   d.ysTotal[i],
+					tip: describe(i),
+				}
+			}, func(k cpuHoverKey) {
+				if k.idx < 0 {
+					return
+				}
+				chart.RuleX(k.x, 1).Style(style.Background(pal.ControlBorder))
+				chart.Point(k.x, k.y, 8, 8).Style(
+					style.Radius(4), style.Background(Accent),
+					style.BorderWidth(2), style.BorderColor(style.Palette.Background),
+				)
+				hAlign := style.Center
+				if k.x < 0.22 {
+					hAlign = style.Start
+				} else if k.x > 0.78 {
+					hAlign = style.End
+				}
+				vAlign := style.End
+				yAnchor := k.y + 0.08
+				if k.y > 0.72 {
+					vAlign = style.Start
+					yAnchor = k.y - 0.08
+				}
+				chart.Anchor(k.x, yAnchor, hAlign, vAlign, func() {
+					ui.Text(k.tip).Key("resources-chart-tooltip").Style(
+						style.NoWrap(true), style.Padding(3, 8), style.Radius(6),
+						style.Background(style.Palette.Text), style.Font(FontMono),
+						style.FontSize(10.5), style.FontWeight(500), style.TextColor(style.Palette.Background),
+					)
 				})
-			}
-		}).Height(124).Gap(6)
+			})
+		}).Key("resources-cpu-plot").Style(style.Height(124))
 	})
 }
 
@@ -571,73 +791,110 @@ func coreGridLayout(total int) (rows, cols int, trackH, radius, gap float32, sho
 	}
 }
 
-func (a *App) resourcesCoreGrid(c *ui.Context, cpu sysmon.CPUSnapshot) {
-	t := c.Theme()
-	pal := Colors(t)
-	cores := cpu.Cores
+func (a *App) resourcesCoreGrid(coreCount int, hasHybrid bool, perfCores, effCores int) {
+	rows, cols, trackH, radius, gap, showLabels := coreGridLayout(coreCount)
+	var barEls []ui.Element
 
-	var peak float64
-	for _, core := range cores {
-		if core.Percent > peak {
-			peak = core.Percent
-		}
-	}
-
-	rows, cols, trackH, radius, gap, showLabels := coreGridLayout(len(cores))
-
-	ui.Column(c.Key("resources-cores")).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
-		Padding(12, 16, 14, 16).Gap(8).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-			ui.Text(c, locales.ResourcesCoresHeading(len(cores))).
-				FontSize(12).FontWeight(500).TextColor(t.TextMuted).Grow(1).MinWidth(0).SingleLine()
-			ui.Row(c).Gap(10).AlignItems(ui.Center).Shrink(0).Children(func() {
-				if cpu.HasHybrid {
-					resourcesLegendDot(c, Accent, locales.ResourcesPerfCores(cpu.PerfCores, int(math.Round(cpu.PerfPercent))))
-					resourcesLegendDot(c, Accent.Alpha(0.50), locales.ResourcesEffCores(cpu.EffCores, int(math.Round(cpu.EffPercent))))
+	ui.Column().Key("resources-cores").Style(style.BorderColor(pal.Line), style.Padding(12, 16, 14, 16), style.Gap(8), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Wrap(true)).Children(func() {
+			ui.Text(locales.ResourcesCoresHeading(coreCount)).
+				Style(style.FontSize(12), style.FontWeight(500), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+			ui.Row().Style(style.Gap(10), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+				if hasHybrid {
+					resourcesLegendDot(Accent, func() string {
+						a.readResources()
+						var pct float64
+						if a.Resources != nil {
+							pct = a.Resources.CPU.PerfPercent
+						}
+						return locales.ResourcesPerfCores(perfCores, int(math.Round(pct)))
+					})
+					resourcesLegendDot(Accent.Alpha(0.50), func() string {
+						a.readResources()
+						var pct float64
+						if a.Resources != nil {
+							pct = a.Resources.CPU.EffPercent
+						}
+						return locales.ResourcesEffCores(effCores, int(math.Round(pct)))
+					})
 				} else {
-					ui.Text(c, locales.ResourcesCoresPeak(int(math.Round(peak)))).
-						Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+					ui.Text(func() string {
+						a.readResources()
+						var peak float64
+						if a.Resources != nil {
+							for _, core := range a.Resources.CPU.Cores {
+								if core.Percent > peak {
+									peak = core.Percent
+								}
+							}
+						}
+						return locales.ResourcesCoresPeak(int(math.Round(peak)))
+					}).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
 				}
 			})
 		})
 
 		for r := range rows {
 			start := r * cols
-			end := min(start+cols, len(cores))
-			rowCores := cores[start:end]
-			ui.Row(c.Key("core-row-" + strconv.Itoa(r))).Gap(gap).AlignItems(ui.End).Children(func() {
-				for _, core := range rowCores {
-					resourcesCoreCapsule(c, core, trackH, radius, showLabels, len(cores) <= 4)
+			end := min(start+cols, coreCount)
+			ui.Row().Key("core-row-"+strconv.Itoa(r)).Style(style.Gap(gap), style.Align(style.End)).Children(func() {
+				for idx := start; idx < end; idx++ {
+					barEl := a.resourcesCoreCapsule(idx, trackH, radius, showLabels, coreCount <= 4)
+					barEls = append(barEls, barEl)
 				}
 				// Pad the last row so column widths match previous rows.
-				for pad := len(rowCores); pad < cols; pad++ {
-					ui.Box(c.Key("core-pad-" + strconv.Itoa(pad))).Grow(1).Basis(0).MinWidth(0).Height(1)
+				for pad := end - start; pad < cols; pad++ {
+					ui.Box().Key("core-pad-"+strconv.Itoa(pad)).Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Height(1))
 				}
 			})
 		}
 	})
+
+	ui.Effect(func() {
+		a.readResources()
+		for _, el := range barEls {
+			el.Repaint()
+		}
+	})
 }
 
-func resourcesCoreCapsule(c *ui.Context, core sysmon.CoreUsage, trackH, radius float32, showLabel, capMaxWidth bool) {
-	t := c.Theme()
-	pal := Colors(t)
-	pct := clampPct(core.Percent)
-
-	fillColor := coreCapsuleColor(t, core)
-	tip := fmt.Sprintf("%s: %.0f%% (%s, %s)",
-		core.Label, math.Round(pct),
-		locales.ResourcesCpuUser(int(math.Round(core.User))),
-		locales.ResourcesCpuSys(int(math.Round(core.System))),
-	)
-
-	col := ui.Column(c.Key("core-" + strconv.Itoa(core.Index))).Grow(1).Basis(0).MinWidth(0).
-		Gap(4).AlignItems(ui.Stretch).Tooltip(tip)
-	if capMaxWidth {
-		col.MaxWidth(76)
+func (a *App) resourcesCoreCapsule(slot int, trackH, radius float32, showLabel, capMaxWidth bool) ui.Element {
+	coreAt := func() (sysmon.CoreUsage, bool) {
+		if a.Resources == nil || slot >= len(a.Resources.CPU.Cores) {
+			return sysmon.CoreUsage{}, false
+		}
+		return a.Resources.CPU.Cores[slot], true
 	}
+	keyIdx := slot
+	if core, ok := coreAt(); ok {
+		keyIdx = core.Index
+	}
+
+	col := ui.Column().Key("core-"+strconv.Itoa(keyIdx)).Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(4), style.Align(style.Stretch)).Tooltip(func() string {
+		a.readResources()
+		core, ok := coreAt()
+		if !ok {
+			return ""
+		}
+		pct := clampPct(core.Percent)
+		return fmt.Sprintf("%s: %.0f%% (%s, %s)",
+			core.Label, math.Round(pct),
+			locales.ResourcesCpuUser(int(math.Round(core.User))),
+			locales.ResourcesCpuSys(int(math.Round(core.System))),
+		)
+	})
+	if capMaxWidth {
+		col.Style(style.MaxWidth(76))
+	}
+	var barEl ui.Element
 	col.Children(func() {
-		ui.Box(c).Height(trackH).Radius(radius).Clip().Background(pal.Muted).
+		barEl = ui.Box().Style(style.Height(trackH), style.Radius(radius), style.Overflow(style.Clip), style.Background(pal.Muted)).
 			Draw(func(p *ui.Painter, r ui.Rect) {
+				core, ok := coreAt()
+				if !ok {
+					return
+				}
+				pct := clampPct(core.Percent)
 				if r.W <= 0 || r.H <= 0 || pct <= 0.1 {
 					return
 				}
@@ -649,18 +906,24 @@ func resourcesCoreCapsule(c *ui.Context, core sysmon.CoreUsage, trackH, radius f
 					h = r.H
 				}
 				barR := ui.Rect{X: r.X, Y: r.Y + r.H - h, W: r.W, H: h}
-				p.Fill(barR, fillColor, min(radius, h/2))
+				p.Fill(barR, coreCapsuleColor(core), min(radius, h/2))
 			})
 		if showLabel {
-			ui.Text(c, core.Label).Font(FontMono).FontSize(10).TextColor(pal.TextFaint).
-				TextAlign(ui.Center).SingleLine()
+			ui.Text(func() string {
+				a.readResources()
+				if core, ok := coreAt(); ok {
+					return core.Label
+				}
+				return ""
+			}).Style(style.Font(FontMono), style.FontSize(10), style.TextColor(pal.TextFaint), style.TextAlign(style.Center), style.SingleLine(true))
 		}
 	})
+	return barEl
 }
 
-func coreCapsuleColor(t *ui.Theme, core sysmon.CoreUsage) ui.Color {
+func coreCapsuleColor(core sysmon.CoreUsage) style.Color {
 	if core.Percent >= 90 {
-		return t.Danger
+		return style.Palette.Danger
 	}
 	if core.Kind == sysmon.CoreEfficiency {
 		return Accent.Alpha(0.52)
@@ -699,6 +962,7 @@ func (a *App) clearSelectedProcess() {
 	a.resourcesSelectedPID = 0
 	a.resourcesProcDetail = sysmon.ProcessDetail{}
 	a.resourcesProcDetailLoading = false
+	a.NotifyResources()
 }
 
 func sliceVisibleRows[T any](items []T, searching, showAll bool, isSelected func(T) bool) []T {
@@ -726,248 +990,382 @@ func sliceVisibleRows[T any](items []T, searching, showAll bool, isSelected func
 	return visible
 }
 
-func (a *App) resourcesProcessesCard(c *ui.Context, snap *sysmon.Snapshot) {
-	t := c.Theme()
-	pal := Colors(t)
-
-	devCount := 0
-	procByPID := make(map[int]sysmon.ProcessInfo, len(snap.Processes))
-	for _, pr := range snap.Processes {
-		procByPID[pr.PID] = pr
-		if pr.Category != sysmon.CatOther {
-			devCount++
+func (a *App) resourcesProcessesCard() {
+	procTabSig := boundSignal(func() int {
+		a.readResources()
+		return a.resourcesProcTab
+	}, func(v int) {
+		a.resourcesProcTab = v
+		if v == 1 {
+			a.resourcesProcCatFilter = sysmon.CatOther
 		}
-	}
-	if a.resourcesProcSort.column == "" {
-		a.resourcesProcSort = tableSort{column: "cpu", desc: true}
-	}
+		a.NotifyResources()
+	})
+	groupedSig := boundSignal(func() bool {
+		a.readResources()
+		return a.resourcesProcGrouped
+	}, func(v bool) {
+		a.resourcesProcGrouped = v
+		a.NotifyResources()
+	})
+	querySig := boundSignal(func() string {
+		a.readResources()
+		return a.resourcesProcQuery
+	}, func(v string) {
+		a.resourcesProcQuery = v
+		a.NotifyResources()
+	})
 
-	filtered := a.filterAndSortProcesses(snap.Processes)
-	if a.resourcesSelectedPID != 0 {
-		selectedVisible := false
-		for _, pr := range filtered {
-			if pr.PID == a.resourcesSelectedPID {
-				selectedVisible = true
-				break
+	procCounts := func() (devCount, allCount int) {
+		a.readResources()
+		if a.Resources == nil {
+			return 0, 0
+		}
+		allCount = len(a.Resources.Processes)
+		for _, pr := range a.Resources.Processes {
+			if pr.Category != sysmon.CatOther {
+				devCount++
 			}
 		}
-		if !selectedVisible {
-			a.clearSelectedProcess()
-		}
+		return devCount, allCount
 	}
-	searching := strings.TrimSpace(a.resourcesProcQuery) != ""
 
-	ui.Column(c.Key("resources-procs-card")).Radius(12).Clip().Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		// Card header: title + filter segmented + group toggle + search.
-		ui.Row(c).Padding(12, 16).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-			ui.Text(c, locales.ResourcesProcsTitle()).FontSize(14).FontWeight(600).SingleLine()
+	ui.Column().Key("resources-procs-section").Style(style.Gap(10)).Children(func() {
+		// Section toolbar above the table island: title + filter segmented + group toggle + search.
+		ui.Row().Style(style.Padding(0, 2), style.Gap(8), style.Align(style.Center), style.Wrap(true)).Children(func() {
+			ui.Text(locales.ResourcesProcsTitle()).Style(style.FontSize(14), style.FontWeight(600), style.SingleLine(true))
 
-			seg := ui.SegmentedBase(c.Key("resources-proc-filter"), &a.resourcesProcTab, 2)
-			seg.Track.Gap(2).Padding(2).Radius(7).Background(pal.Muted).
-				OnChange(func() {
-					if a.resourcesProcTab == 1 {
-						a.resourcesProcCatFilter = sysmon.CatOther
-					}
-				}).
-				Children(func() {
-					tabs := []struct {
-						label string
-						count int
-					}{
-						{locales.ResourcesProcsFilterDev(), devCount},
-						{locales.ResourcesProcsFilterAll(), len(snap.Processes)},
-					}
-					var activeEl ui.Element
-					var hasActive bool
-					for i, tab := range tabs {
-						s := seg.Segment(i).Gap(5).Padding(4, 10).Radius(6).AlignItems(ui.Center).Label(tab.label)
-						color := t.TextMuted
-						if i == a.resourcesProcTab {
-							activeEl = s
-							hasActive = true
-							if !canSlideIndicator(seg.Track, s) {
-								s.Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
-							}
-							color = t.Text
-						}
-						s.Children(func() {
-							ui.Text(c, tab.label).FontSize(12).TextColor(color).SingleLine()
-							if tab.count > 0 {
-								ui.Text(c, strconv.Itoa(tab.count)).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-							}
-						})
-					}
-					if hasActive {
-						slidingIndicator(c, "resources-proc-filter", seg.Track, activeEl, 0, func(pill ui.Element) {
-							pill.Radius(6).Background(t.Background).Shadow(0, 1, 2, 0, t.Text.Alpha(0.1))
-						})
-					}
-				})
-
-			ui.Box(c).Grow(1).MinWidth(0).Height(1)
-
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Shrink(0).Children(func() {
-				// Compact Group-by-app toggle button.
-				groupTip := locales.ResourcesProcsViewGrouped()
-				if a.resourcesProcGrouped {
-					groupTip = locales.ResourcesProcsViewList()
+			seg := ui.SegmentedBase(procTabSig)
+			seg.Group.Key("resources-proc-filter").Style(segmentTrackStyle).Children(func() {
+				tabs := []struct {
+					label string
+					count func() int
+				}{
+					{locales.ResourcesProcsFilterDev(), func() int { d, _ := procCounts(); return d }},
+					{locales.ResourcesProcsFilterAll(), func() int { _, n := procCounts(); return n }},
 				}
-				grpBtn := ui.ButtonBase(c.Key("resources-proc-group-toggle")).
-					Size(controlHeight, controlHeight).Radius(7).Center().Shrink(0).
-					BorderWidth(1).Label(locales.ResourcesProcsViewGrouped()).Tooltip(groupTip).
-					OnClick(func() {
-						a.resourcesProcGrouped = !a.resourcesProcGrouped
+				for i, tab := range tabs {
+					idx := i
+					cntFn := tab.count
+					active := func() bool { return procTabSig.Get() == idx }
+					seg.Segment().Style(
+						segmentItemStyle,
+						style.Padding(0, 10),
+						style.When(active, segmentPillStyle, style.TextColor(style.Palette.Text)),
+					).Label(tab.label).Children(func() {
+						ui.Text(tab.label).Style(style.FontWeight(500), style.SingleLine(true))
+						ui.Show(func() bool { return cntFn() > 0 }, func() {
+							ui.Text(func() string { return strconv.Itoa(cntFn()) }).Style(style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true)).ContentTransition(numericTransition)
+						})
 					})
-				grpFg := t.TextMuted
-				if a.resourcesProcGrouped {
-					grpBtn.Background(pal.AccentSoft).BorderColor(Accent.Alpha(0.35))
-					grpFg = pal.AccentInk
-				} else {
-					grpBtn.Background(t.Background).BorderColor(pal.Line)
-					if grpBtn.Hovered() {
-						grpBtn.Background(pal.Subtle).BorderColor(pal.ControlBorder)
-						grpFg = t.Text
-					}
 				}
+			})
+
+			ui.Box().Style(style.Grow(1), style.MinWidth(0), style.Height(1))
+
+			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+				// Compact Group-by-app toggle button.
+				groupTip := func() string {
+					if groupedSig.Get() {
+						return locales.ResourcesProcsViewList()
+					}
+					return locales.ResourcesProcsViewGrouped()
+				}
+				grpBtn := ui.ButtonBase().Key("resources-proc-group-toggle").Style(
+					style.Width(controlHeight), style.Height(controlHeight), style.Radius(7),
+					style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
+					style.BorderWidth(1),
+					style.Background(style.Palette.Background), style.BorderColor(pal.Line),
+					style.TextColor(style.Palette.TextMuted),
+					style.Hover(style.Background(pal.Subtle), style.BorderColor(pal.ControlBorder), style.TextColor(style.Palette.Text)),
+					style.When(groupedSig.Get, style.Background(pal.AccentSoft), style.BorderColor(Accent.Alpha(0.35)), style.TextColor(pal.AccentInk)),
+					colorFade,
+				).Label(locales.ResourcesProcsViewGrouped()).Tooltip(groupTip).OnClick(func() {
+					groupedSig.Set(!groupedSig.Peek())
+				})
 				grpBtn.Children(func() {
-					ui.Icon(c, Icon("layers")).Size(14, 14).TextColor(grpFg)
+					ui.Icon(Icon("layers")).Style(style.Width(14), style.Height(14))
 				})
 
-				ui.SearchField(c.Key("resources-proc-search"), &a.resourcesProcQuery).Bind(&a.filterField).
-					Placeholder(locales.ResourcesProcsSearchPlaceholder()).Height(controlHeight).Width(176)
+				ui.SearchField(querySig).
+					Placeholder(locales.ResourcesProcsSearchPlaceholder()).
+					Key("resources-proc-search").
+					Ref(&a.filterField).
+					Style(style.Height(controlHeight), style.Width(176))
 			})
 		})
 
-		// Active Dev-stack category filter strip.
-		if a.resourcesProcCatFilter != sysmon.CatOther {
-			catDot, catLabel := devCategoryBucketVisual(t, a.resourcesProcCatFilter)
-			ui.Row(c.Key("resources-cat-filter-bar")).Padding(6, 16).Gap(8).AlignItems(ui.Center).
-				Background(pal.AccentSoft).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Box(c).Size(6.5, 6.5).Radius(3.25).Background(catDot).Shrink(0)
-				ui.Text(c, catLabel).FontSize(11.5).FontWeight(600).TextColor(t.Text).SingleLine()
-				ui.Text(c, strconv.Itoa(len(filtered))).Font(FontMono).FontSize(11).TextColor(t.TextMuted).SingleLine()
-				ui.Box(c).Grow(1).MinWidth(0).Height(1)
-				clr := ui.ButtonBase(c.Key("resources-cat-filter-clear")).Row().Gap(4).Padding(2, 7).Radius(5).
-					AlignItems(ui.Center).Label(locales.ResourcesFilterClear()).
-					OnClick(func() { a.resourcesProcCatFilter = sysmon.CatOther })
-				if clr.Hovered() {
-					clr.Background(t.Background.Alpha(0.6))
-				}
-				clr.Children(func() {
-					ui.Text(c, locales.ResourcesFilterClear()).FontSize(11).FontWeight(500).TextColor(pal.AccentInk).SingleLine()
-					ui.Icon(c, Icon("x")).Size(11, 11).TextColor(pal.AccentInk)
-				})
-			})
+		type procRowEntry struct {
+			key      string
+			isGroup  bool
+			groupKey string
+			pid      int
+			indented bool
+		}
+		type procTableModel struct {
+			hasSnap       bool
+			memTotal      uint64
+			filteredCount int
+			totalRows     int
+			searching     bool
+			procByPID     map[int]sysmon.ProcessInfo
+			groupByKey    map[string]processGroup
+			rows          []procRowEntry
 		}
 
-		// Clickable sortable table header.
-		a.resourcesProcessTableHead(c)
+		procMemo := ui.NewMemo(func() *procTableModel {
+			a.readResources()
+			a.readSnap()
+			snap := a.Resources
+			if snap == nil {
+				return &procTableModel{}
+			}
+			procByPID := make(map[int]sysmon.ProcessInfo, len(snap.Processes))
+			for _, pr := range snap.Processes {
+				procByPID[pr.PID] = pr
+			}
+			if a.resourcesProcSort.column == "" {
+				a.resourcesProcSort = tableSort{column: "cpu", desc: true}
+			}
 
-		if len(filtered) == 0 {
-			ui.Box(c.Key("resources-procs-empty")).Padding(20, 16).Children(func() {
-				ui.Text(c, locales.ResourcesProcsEmpty()).FontSize(12.5).TextColor(t.TextMuted)
-			})
-			return
-		}
-
-		if a.resourcesProcGrouped {
-			groups := a.groupProcesses(filtered)
-			if len(a.resourcesProcExpanded) > 0 && !searching && a.resourcesProcCatFilter == sysmon.CatOther {
-				active := make(map[string]struct{}, len(groups))
-				for _, g := range groups {
-					active[g.key] = struct{}{}
-				}
-				for k := range a.resourcesProcExpanded {
-					if _, ok := active[k]; !ok {
-						delete(a.resourcesProcExpanded, k)
+			filtered := a.filterAndSortProcesses(snap.Processes)
+			if a.resourcesSelectedPID != 0 {
+				selectedVisible := false
+				for _, pr := range filtered {
+					if pr.PID == a.resourcesSelectedPID {
+						selectedVisible = true
+						break
 					}
 				}
+				if !selectedVisible {
+					a.resourcesSelectedPID = 0
+					a.resourcesProcDetail = sysmon.ProcessDetail{}
+					a.resourcesProcDetailLoading = false
+				}
 			}
-			var isSel func(processGroup) bool
-			if a.resourcesSelectedPID != 0 {
-				selPID := a.resourcesSelectedPID
-				isSel = func(g processGroup) bool {
-					for _, gp := range g.procs {
-						if gp.info.PID == selPID {
-							return true
+			searching := strings.TrimSpace(a.resourcesProcQuery) != ""
+
+			model := &procTableModel{
+				hasSnap:       true,
+				memTotal:      snap.Memory.Total,
+				filteredCount: len(filtered),
+				searching:     searching,
+				procByPID:     procByPID,
+			}
+			if len(filtered) == 0 {
+				return model
+			}
+
+			if a.resourcesProcGrouped {
+				groups := a.groupProcesses(filtered)
+				if len(a.resourcesProcExpanded) > 0 && !searching && a.resourcesProcCatFilter == sysmon.CatOther {
+					active := make(map[string]struct{}, len(groups))
+					for _, g := range groups {
+						active[g.key] = struct{}{}
+					}
+					for k := range a.resourcesProcExpanded {
+						if _, ok := active[k]; !ok {
+							delete(a.resourcesProcExpanded, k)
 						}
 					}
-					return false
 				}
-			}
-			visible := sliceVisibleRows(groups, searching, a.resourcesProcShowAll, isSel)
-			for _, g := range visible {
-				if len(g.procs) == 1 {
-					a.resourcesProcessRow(c, snap, procByPID, g.procs[0].info, g.procs[0].visual, false)
-					continue
+				var isSel func(processGroup) bool
+				if a.resourcesSelectedPID != 0 {
+					selPID := a.resourcesSelectedPID
+					isSel = func(g processGroup) bool {
+						for _, gp := range g.procs {
+							if gp.info.PID == selPID {
+								return true
+							}
+						}
+						return false
+					}
 				}
-				a.resourcesProcessGroupRow(c, snap, procByPID, g)
+				visible := sliceVisibleRows(groups, searching, a.resourcesProcShowAll, isSel)
+				model.totalRows = len(groups)
+				model.groupByKey = make(map[string]processGroup, len(visible))
+				rows := make([]procRowEntry, 0, len(visible))
+				for _, g := range visible {
+					if len(g.procs) == 1 {
+						pid := g.procs[0].info.PID
+						rows = append(rows, procRowEntry{
+							key: "p:" + strconv.Itoa(pid),
+							pid: pid,
+						})
+						continue
+					}
+					model.groupByKey[g.key] = g
+					rows = append(rows, procRowEntry{
+						key:      "g:" + g.key,
+						isGroup:  true,
+						groupKey: g.key,
+					})
+					if a.resourcesProcExpanded[g.key] {
+						for _, gp := range g.procs {
+							pid := gp.info.PID
+							rows = append(rows, procRowEntry{
+								key:      "pi:" + strconv.Itoa(pid),
+								pid:      pid,
+								indented: true,
+							})
+						}
+					}
+				}
+				model.rows = rows
+				return model
 			}
-			a.resourcesProcessTableFooter(c, len(groups), searching)
-			return
-		}
 
-		var isSel func(sysmon.ProcessInfo) bool
-		if a.resourcesSelectedPID != 0 {
-			selPID := a.resourcesSelectedPID
-			isSel = func(p sysmon.ProcessInfo) bool { return p.PID == selPID }
-		}
-		visible := sliceVisibleRows(filtered, searching, a.resourcesProcShowAll, isSel)
-		for _, proc := range visible {
-			a.resourcesProcessRow(c, snap, procByPID, proc, resolveProcessVisual(proc), false)
-		}
-		a.resourcesProcessTableFooter(c, len(filtered), searching)
+			var isSel func(sysmon.ProcessInfo) bool
+			if a.resourcesSelectedPID != 0 {
+				selPID := a.resourcesSelectedPID
+				isSel = func(p sysmon.ProcessInfo) bool { return p.PID == selPID }
+			}
+			visible := sliceVisibleRows(filtered, searching, a.resourcesProcShowAll, isSel)
+			model.totalRows = len(filtered)
+			rows := make([]procRowEntry, 0, len(visible))
+			for _, proc := range visible {
+				rows = append(rows, procRowEntry{
+					key: "p:" + strconv.Itoa(proc.PID),
+					pid: proc.PID,
+				})
+			}
+			model.rows = rows
+			return model
+		})
+
+		ui.Column().Key("resources-procs-card").Style(style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
+			ui.Show(func() bool { return procMemo.Get().hasSnap }, func() {
+				// Active Dev-stack category filter strip.
+				ui.Show(func() bool {
+					a.readResources()
+					return a.resourcesProcCatFilter != sysmon.CatOther
+				}, func() {
+					ui.Row().Key("resources-cat-filter-bar").Style(style.Padding(6, 16), style.Gap(8), style.Align(style.Center), style.Background(pal.AccentSoft), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+						ui.Box().Style(style.Width(6.5), style.Height(6.5), style.Radius(3.25), style.Background(func() style.Color {
+							a.readResources()
+							catDot, _ := devCategoryBucketVisual(a.resourcesProcCatFilter)
+							return catDot
+						}), style.NoShrink(true))
+						ui.Text(func() string {
+							a.readResources()
+							_, catLabel := devCategoryBucketVisual(a.resourcesProcCatFilter)
+							return catLabel
+						}).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(style.Palette.Text), style.SingleLine(true))
+						ui.Text(func() string {
+							return strconv.Itoa(procMemo.Get().filteredCount)
+						}).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
+						ui.Box().Style(style.Grow(1), style.MinWidth(0), style.Height(1))
+						clr := ui.ButtonBase().Key("resources-cat-filter-clear").Style(
+							style.Direction(style.Horizontal), style.Gap(4), style.Padding(2, 7), style.Radius(5), style.Align(style.Center),
+							style.Hover(style.Background(style.Palette.Background.Alpha(0.6))),
+							colorFade,
+						).Label(locales.ResourcesFilterClear()).OnClick(func() {
+							a.resourcesProcCatFilter = sysmon.CatOther
+							a.NotifyResources()
+						})
+						clr.Children(func() {
+							ui.Text(locales.ResourcesFilterClear()).Style(style.FontSize(11), style.FontWeight(500), style.TextColor(pal.AccentInk), style.SingleLine(true))
+							ui.Icon(Icon("x")).Style(style.Width(11), style.Height(11), style.TextColor(pal.AccentInk))
+						})
+					})
+				})
+
+				// Clickable sortable table header.
+				a.resourcesProcessTableHead()
+
+				ui.Show(func() bool { return procMemo.Get().filteredCount > 0 }, func() {
+					ui.For(func() []procRowEntry { return procMemo.Get().rows },
+						func(e procRowEntry) string { return e.key },
+						func(entry procRowEntry) {
+							if entry.isGroup {
+								gKey := entry.groupKey
+								a.resourcesProcessGroupRowReactive(gKey,
+									func() (processGroup, bool) {
+										g, ok := procMemo.Get().groupByKey[gKey]
+										return g, ok
+									},
+									func() uint64 { return procMemo.Get().memTotal },
+								)
+								return
+							}
+							pid := entry.pid
+							indented := entry.indented
+							a.resourcesProcessRowReactive(pid, indented,
+								func() (sysmon.ProcessInfo, bool) {
+									pr, ok := procMemo.Get().procByPID[pid]
+									return pr, ok
+								},
+								func() map[int]sysmon.ProcessInfo { return procMemo.Get().procByPID },
+								func() uint64 { return procMemo.Get().memTotal },
+							)
+						})
+
+					a.resourcesProcessTableFooterReactive(
+						func() int { return procMemo.Get().totalRows },
+						func() bool { return procMemo.Get().searching },
+					)
+				}, func() {
+					ui.Box().Key("resources-procs-empty").Style(style.Padding(20, 16)).Children(func() {
+						ui.Text(locales.ResourcesProcsEmpty()).Style(style.FontSize(12.5), style.TextColor(style.Palette.TextMuted))
+					})
+				})
+			})
+		})
 	})
 }
 
-func (a *App) resourcesProcessTableHead(c *ui.Context) {
-	pal := Colors(c.Theme())
-	ui.Row(c).Padding(8, 16).Gap(10).
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).AlignItems(ui.Center).Children(func() {
-		a.resourcesSortHeader(c, "name", locales.ResourcesProcsColProcess(), 0, false)
-		ui.Text(c, strings.ToUpper(locales.ResourcesProcsColTool())).FontSize(10.5).FontWeight(600).
-			TextColor(pal.TextFaint).Width(resourcesProcColToolWidth).Shrink(0).SingleLine()
-		a.resourcesSortHeader(c, "cpu", locales.ResourcesProcsColCpu(), resourcesProcColCPUWidth, false)
-		a.resourcesSortHeader(c, "mem", locales.ResourcesProcsColMem(), resourcesProcColMemWidth, true)
-		ui.Box(c).Width(resourcesProcColActionWidth).Shrink(0).Height(1)
+func (a *App) resourcesProcessTableHead() {
+	ui.Row().Style(style.Padding(9, 16), style.Gap(10), style.Align(style.Center)).Children(func() {
+		a.resourcesSortHeader("name", locales.ResourcesProcsColProcess(), 0, false)
+		ui.Text(locales.ResourcesProcsColTool()).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(pal.TextFaint), style.Width(resourcesProcColToolWidth), style.NoShrink(true), style.SingleLine(true))
+		a.resourcesSortHeader("cpu", locales.ResourcesProcsColCpu(), resourcesProcColCPUWidth, false)
+		a.resourcesSortHeader("mem", locales.ResourcesProcsColMem(), resourcesProcColMemWidth, true)
+		ui.Box().Style(style.Width(resourcesProcColActionWidth), style.NoShrink(true), style.Height(1))
 	})
 }
 
-func (a *App) resourcesSortHeader(c *ui.Context, key, rawLabel string, width float32, right bool) {
-	t := c.Theme()
-	pal := Colors(t)
-	on := a.resourcesProcSort.column == key
-	justify := ui.Start
-	if right {
-		justify = ui.End
+func (a *App) resourcesSortHeader(key, rawLabel string, width float32, right bool) {
+	isActive := func() bool {
+		a.readResources()
+		return a.resourcesProcSort.column == key
 	}
-	b := ui.ButtonBase(c.Key("resources-sort-" + key)).Row().Gap(3).AlignItems(ui.Center).Justify(justify).
-		Label(locales.KubeSortBy(rawLabel)).OnClick(func() {
+	isInactive := func() bool { return !isActive() }
+	iconSVG := func() *ui.SVG {
+		a.readResources()
+		if a.resourcesProcSort.desc {
+			return Icon("chevron-down")
+		}
+		return Icon("chevron-up")
+	}
+
+	justify := style.Start
+	if right {
+		justify = style.End
+	}
+	sizeAttr := style.Of(style.Grow(1), style.MinWidth(0))
+	if width > 0 {
+		sizeAttr = style.Of(style.Width(width), style.NoShrink(true))
+	}
+	b := ui.ButtonBase().Key("resources-sort-"+key).Style(
+		style.Direction(style.Horizontal), style.Gap(3), style.Align(style.Center), style.Justify(justify),
+		sizeAttr,
+		style.When(isInactive, style.TextColor(pal.TextFaint), style.Hover(style.TextColor(style.Palette.TextMuted))),
+		style.When(isActive, style.TextColor(style.Palette.Text)),
+		colorFade,
+	).Label(locales.KubeSortBy(rawLabel)).OnClick(func() {
 		a.toggleResourcesSort(key)
 	})
-	if width > 0 {
-		b.Width(width).Shrink(0)
-	} else {
-		b.Grow(1).MinWidth(0)
-	}
-	fg := pal.TextFaint
-	if on {
-		fg = t.Text
-	} else if b.Hovered() {
-		fg = t.TextMuted
-	}
-	iconName := "chevron-up"
-	if a.resourcesProcSort.desc {
-		iconName = "chevron-down"
-	}
 	b.Children(func() {
-		if on && right {
-			ui.Icon(c, Icon(iconName)).Size(11, 11).Shrink(0).TextColor(pal.AccentInk)
+		if right {
+			ui.Show(isActive, func() {
+				ui.Icon(iconSVG).Style(style.Width(11), style.Height(11), style.NoShrink(true), style.TextColor(pal.AccentInk))
+			})
 		}
-		ui.Text(c, strings.ToUpper(rawLabel)).FontSize(10.5).FontWeight(600).TextColor(fg).SingleLine()
-		if on && !right {
-			ui.Icon(c, Icon(iconName)).Size(11, 11).Shrink(0).TextColor(pal.AccentInk)
+		ui.Text(rawLabel).Style(style.FontSize(11.5), style.FontWeight(600), style.SingleLine(true))
+		if !right {
+			ui.Show(isActive, func() {
+				ui.Icon(iconSVG).Style(style.Width(11), style.Height(11), style.NoShrink(true), style.TextColor(pal.AccentInk))
+			})
 		}
 	})
 }
@@ -975,41 +1373,55 @@ func (a *App) resourcesSortHeader(c *ui.Context, key, rawLabel string, width flo
 func (a *App) toggleResourcesSort(col string) {
 	if a.resourcesProcSort.column == col {
 		a.resourcesProcSort.desc = !a.resourcesProcSort.desc
+		a.NotifyResources()
 		return
 	}
 	// Numeric columns default to highest-first; Process name defaults to A-Z.
 	a.resourcesProcSort = tableSort{column: col, desc: col != "name"}
+	a.NotifyResources()
 }
 
-func (a *App) resourcesProcessTableFooter(c *ui.Context, totalRows int, searching bool) {
-	if searching || totalRows <= resourcesProcsDefaultRows {
-		return
-	}
-	t := c.Theme()
-	pal := Colors(t)
-	label := locales.ResourcesProcsShowAll(min(totalRows, resourcesProcsMaxRows))
-	key := "resources-procs-show-all"
-	if a.resourcesProcShowAll {
-		label = locales.ResourcesProcsShowLess(resourcesProcsDefaultRows)
-		key = "resources-procs-show-less"
-	}
-	ui.Row(c).Padding(8, 16).Center().BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-		btn := ui.ButtonBase(c.Key(key)).Row().Gap(5).Padding(4, 12).Radius(6).AlignItems(ui.Center).
-			Label(label).OnClick(func() {
-			a.resourcesProcShowAll = !a.resourcesProcShowAll
-		})
-		fg := t.TextMuted
-		if btn.Hovered() {
-			btn.Background(pal.Subtle)
-			fg = t.Text
-		}
-		btn.Children(func() {
-			icon := "chevron-down"
-			if a.resourcesProcShowAll {
-				icon = "chevron-up"
-			}
-			ui.Text(c, label).FontSize(12).FontWeight(500).TextColor(fg).SingleLine()
-			ui.Icon(c, Icon(icon)).Size(12, 12).TextColor(fg)
+func (a *App) resourcesProcessTableFooterReactive(totalRows func() int, searching func() bool) {
+	ui.Show(func() bool {
+		return !searching() && totalRows() > resourcesProcsDefaultRows
+	}, func() {
+		ui.Row().Style(style.Padding(8, 16), style.Align(style.Center), style.Justify(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.Show(func() bool {
+				a.readResources()
+				return a.resourcesProcShowAll
+			}, func() {
+				label := locales.ResourcesProcsShowLess(resourcesProcsDefaultRows)
+				btn := ui.ButtonBase().Key("resources-procs-show-less").Style(
+					style.Direction(style.Horizontal), style.Gap(5), style.Padding(4, 12), style.Radius(6), style.Align(style.Center),
+					style.TextColor(style.Palette.TextMuted),
+					style.Hover(style.Background(pal.Subtle), style.TextColor(style.Palette.Text)),
+					colorFade,
+				).Label(label).OnClick(func() {
+					a.resourcesProcShowAll = false
+					a.NotifyResources()
+				})
+				btn.Children(func() {
+					ui.Text(label).Style(style.FontSize(12), style.FontWeight(500), style.SingleLine(true))
+					ui.Icon(Icon("chevron-up")).Style(style.Width(12), style.Height(12))
+				})
+			}, func() {
+				labelFn := func() string {
+					return locales.ResourcesProcsShowAll(min(totalRows(), resourcesProcsMaxRows))
+				}
+				btn := ui.ButtonBase().Key("resources-procs-show-all").Style(
+					style.Direction(style.Horizontal), style.Gap(5), style.Padding(4, 12), style.Radius(6), style.Align(style.Center),
+					style.TextColor(style.Palette.TextMuted),
+					style.Hover(style.Background(pal.Subtle), style.TextColor(style.Palette.Text)),
+					colorFade,
+				).Label(labelFn).OnClick(func() {
+					a.resourcesProcShowAll = true
+					a.NotifyResources()
+				})
+				btn.Children(func() {
+					ui.Text(labelFn).Style(style.FontSize(12), style.FontWeight(500), style.SingleLine(true))
+					ui.Icon(Icon("chevron-down")).Style(style.Width(12), style.Height(12))
+				})
+			})
 		})
 	})
 }
@@ -1023,15 +1435,18 @@ func (a *App) selectProcess(pid int) {
 	a.resourcesProcDetail = sysmon.ProcessDetail{PID: pid}
 	if a.ReadProcessDetail == nil {
 		a.resourcesProcDetailLoading = false
+		a.NotifyResources()
 		return
 	}
 	a.resourcesProcDetailLoading = true
+	a.NotifyResources()
 	a.ReadProcessDetail(pid, func(detail sysmon.ProcessDetail) {
 		if a.resourcesSelectedPID != pid {
 			return
 		}
 		a.resourcesProcDetail = detail
 		a.resourcesProcDetailLoading = false
+		a.NotifyResources()
 	})
 }
 
@@ -1066,6 +1481,8 @@ func (a *App) jumpToProcess(snap *sysmon.Snapshot, pid int) {
 	a.resourcesProcShowAll = true
 	if a.resourcesSelectedPID != pid {
 		a.selectProcess(pid)
+	} else {
+		a.NotifyResources()
 	}
 }
 
@@ -1207,233 +1624,298 @@ func processMatchesQuery(p sysmon.ProcessInfo, q string) bool {
 	return false
 }
 
-func (a *App) resourcesProcessGroupRow(c *ui.Context, snap *sysmon.Snapshot, procByPID map[int]sysmon.ProcessInfo, g processGroup) {
-	t := c.Theme()
-	pal := Colors(t)
-	expanded := a.resourcesProcExpanded[g.key]
-
-	row := ui.ButtonBase(c.Key("proc-group-"+g.key)).Row().Padding(9, 16).Gap(10).AlignItems(ui.Center).
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(g.name).
-		OnClick(func() {
-			if expanded {
-				delete(a.resourcesProcExpanded, g.key)
-				return
-			}
-			if a.resourcesProcExpanded == nil {
-				a.resourcesProcExpanded = map[string]bool{}
-			}
-			a.resourcesProcExpanded[g.key] = true
-		})
-	if expanded {
-		row.Background(pal.Subtle)
-	} else if row.Hovered() {
-		row.Background(pal.RowHover)
+func (a *App) resourcesProcessGroupRowReactive(groupKey string, getGroup func() (processGroup, bool), getMemTotal func() uint64) {
+	initGroup, ok := getGroup()
+	if !ok {
+		return
 	}
+	isExpanded := func() bool {
+		a.readResources()
+		return a.resourcesProcExpanded[groupKey]
+	}
+	notExpanded := func() bool { return !isExpanded() }
+
+	row := ui.ButtonBase().Key("proc-group-"+groupKey).Style(
+		style.Direction(style.Horizontal), style.Padding(9, 16), style.Gap(10), style.Align(style.Center),
+		style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0),
+		style.When(isExpanded, style.Background(pal.Subtle)),
+		style.When(notExpanded, style.Hover(style.Background(pal.RowHover))),
+		colorFade,
+	).Label(initGroup.name).OnClick(func() {
+		if a.resourcesProcExpanded[groupKey] {
+			delete(a.resourcesProcExpanded, groupKey)
+			a.NotifyResources()
+			return
+		}
+		if a.resourcesProcExpanded == nil {
+			a.resourcesProcExpanded = map[string]bool{}
+		}
+		a.resourcesProcExpanded[groupKey] = true
+		a.NotifyResources()
+	})
 	row.Children(func() {
 		// Icon + group title + process count.
-		ui.Row(c).Grow(1).MinWidth(0).Gap(10).AlignItems(ui.Center).Children(func() {
-			renderProcessIcon(c, g.visual)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				ui.Row(c).Gap(5).AlignItems(ui.Center).MinWidth(0).Children(func() {
-					chev := "chevron-right"
-					if expanded {
-						chev = "chevron-down"
-					}
-					ui.Icon(c, Icon(chev)).Size(12, 12).TextColor(pal.TextFaint).Shrink(0)
-					clipped(c, g.name).FontSize(13).FontWeight(600)
-					ui.Box(c).Padding(1, 5).Radius(5).Background(pal.Muted).Shrink(0).Children(func() {
-						ui.Text(c, "×"+strconv.Itoa(len(g.procs))).Font(FontMono).FontSize(10.5).FontWeight(500).TextColor(t.TextMuted).SingleLine()
+		ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Gap(10), style.Align(style.Center)).Children(func() {
+			renderProcessIcon(initGroup.visual)
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+				ui.Row().Style(style.Gap(5), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+					disclosureChevron(isExpanded, 12)
+					clipped(initGroup.name).Style(style.FontSize(13), style.FontWeight(600))
+					ui.Box().Style(style.Padding(1, 5), style.Radius(5), style.Background(pal.Muted), style.NoShrink(true)).Children(func() {
+						ui.Text(func() string {
+							if g, ok := getGroup(); ok {
+								return "×" + strconv.Itoa(len(g.procs))
+							}
+							return ""
+						}).Style(style.Font(FontMono), style.FontSize(10.5), style.FontWeight(500), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 					})
 				})
-				clipped(c, locales.ResourcesProcsGroupCount(len(g.procs))).FontSize(11).TextColor(pal.TextFaint)
+				clipped(func() string {
+					if g, ok := getGroup(); ok {
+						return locales.ResourcesProcsGroupCount(len(g.procs))
+					}
+					return ""
+				}).Style(style.FontSize(11), style.TextColor(pal.TextFaint))
 			})
 		})
 
-		resourcesProcessBadges(c, g.badge, g.category, g.project, g.port)
-		resourcesProcessCPUCell(c, g.totalCPU)
-		resourcesProcessMemCell(c, g.totalMem, snap.Memory.Total)
-		ui.Box(c).Width(resourcesProcColActionWidth).Shrink(0).Height(rowControlHeight)
+		resourcesProcessBadgesReactive(func() procBadgeKey {
+			if g, ok := getGroup(); ok {
+				return procBadgeKey{badge: g.badge, cat: g.category, project: g.project, port: g.port}
+			}
+			return procBadgeKey{}
+		})
+		resourcesProcessCPUCellReactive(func() float64 {
+			if g, ok := getGroup(); ok {
+				return g.totalCPU
+			}
+			return 0
+		})
+		resourcesProcessMemCellReactive(func() uint64 {
+			if g, ok := getGroup(); ok {
+				return g.totalMem
+			}
+			return 0
+		}, getMemTotal)
+		ui.Box().Style(style.Width(resourcesProcColActionWidth), style.NoShrink(true), style.Height(rowControlHeight))
 	})
-
-	if expanded {
-		for _, gp := range g.procs {
-			a.resourcesProcessRow(c, snap, procByPID, gp.info, gp.visual, true)
-		}
-	}
 }
 
-func (a *App) resourcesProcessRow(c *ui.Context, snap *sysmon.Snapshot, procByPID map[int]sysmon.ProcessInfo, proc sysmon.ProcessInfo, vis processVisual, indented bool) {
-	t := c.Theme()
-	pal := Colors(t)
-
-	sub := "PID " + strconv.Itoa(proc.PID)
-	if proc.Detail != "" {
-		sub += " · " + proc.Detail
+func (a *App) resourcesProcessRowReactive(pid int, indented bool, getProc func() (sysmon.ProcessInfo, bool), getProcByPID func() map[int]sysmon.ProcessInfo, getMemTotal func() uint64) {
+	var initProc sysmon.ProcessInfo
+	var ok bool
+	ui.Untrack(func() struct{} {
+		initProc, ok = getProc()
+		return struct{}{}
+	})
+	if !ok {
+		return
 	}
+	vis := resolveProcessVisual(initProc)
 
-	plan, canStop := ops.SystemProcessPlan(proc.PID, proc.Name, proc.Path, proc.Own, func(context.Context) bool {
-		return ops.ProcessAlive(proc.PID)
+	plan, canStop := ops.SystemProcessPlan(initProc.PID, initProc.Name, initProc.Path, initProc.Own, func(context.Context) bool {
+		return ops.ProcessAlive(pid)
 	})
 
-	selected := a.resourcesSelectedPID == proc.PID
-	row := ui.Row(c.Key("proc-"+strconv.Itoa(proc.PID))).Gap(10).AlignItems(ui.Center).
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+	isSelected := func() bool {
+		a.readResources()
+		return a.resourcesSelectedPID == pid
+	}
+	notSelected := func() bool { return !isSelected() }
+
+	padAttr := style.Padding(9, 16)
 	if indented {
-		row.Padding(8, 16, 8, 34)
+		padAttr = style.Padding(8, 16, 8, 34)
+	}
+	var idleBgAttr style.Attr
+	if indented {
+		idleBgAttr = style.Of(style.Background(pal.Subtle.Alpha(0.5)), style.Hover(style.Background(pal.RowHover)))
 	} else {
-		row.Padding(9, 16)
+		idleBgAttr = style.Hover(style.Background(pal.RowHover))
 	}
-	switch {
-	case selected:
-		row.Background(pal.AccentSoft)
-	case row.Hovered():
-		row.Background(pal.RowHover)
-	case indented:
-		row.Background(pal.Subtle.Alpha(0.5))
-	}
+
+	row := ui.Row().Key("proc-"+strconv.Itoa(pid)).Style(
+		style.Gap(10), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0),
+		padAttr,
+		style.When(isSelected, style.Background(pal.AccentSoft)),
+		style.When(notSelected, idleBgAttr),
+		colorFade,
+	)
 	row.Children(func() {
-		ui.ButtonBase(c.Key("proc-select-" + strconv.Itoa(proc.PID))).Row().Grow(1).MinWidth(0).
-			Gap(10).AlignItems(ui.Center).Label(proc.Name).
-			OnClick(func() { a.selectProcess(proc.PID) }).
+		ui.ButtonBase().Key("proc-select-"+strconv.Itoa(pid)).Style(style.Direction(style.Horizontal), style.Grow(1), style.MinWidth(0), style.Gap(10), style.Align(style.Center)).Label(initProc.Name).
+			OnClick(func() { a.selectProcess(pid) }).
 			Children(func() {
 				// App icon + process name + redacted detail.
-				ui.Row(c).Grow(1).MinWidth(0).Gap(10).AlignItems(ui.Center).Children(func() {
-					renderProcessIcon(c, vis)
-					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-						clipped(c, proc.Name).FontSize(13).FontWeight(500)
-						clipped(c, sub).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+				ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Gap(10), style.Align(style.Center)).Children(func() {
+					renderProcessIcon(vis)
+					ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+						clipped(func() string {
+							if pr, ok := getProc(); ok {
+								return pr.Name
+							}
+							return initProc.Name
+						}).Style(style.FontSize(13), style.FontWeight(500))
+						clipped(func() string {
+							pr, ok := getProc()
+							if !ok {
+								pr = initProc
+							}
+							sub := "PID " + strconv.Itoa(pr.PID)
+							if pr.Detail != "" {
+								sub += " · " + pr.Detail
+							}
+							return sub
+						}).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint))
 					})
 				})
 
-				resourcesProcessBadges(c, proc.Badge, proc.Category, proc.Project, proc.Port)
-				resourcesProcessCPUCell(c, proc.CPU)
-				resourcesProcessMemCell(c, proc.MemBytes, snap.Memory.Total)
+				resourcesProcessBadgesReactive(func() procBadgeKey {
+					if pr, ok := getProc(); ok {
+						return procBadgeKey{badge: pr.Badge, cat: pr.Category, project: pr.Project, port: pr.Port}
+					}
+					return procBadgeKey{}
+				})
+				resourcesProcessCPUCellReactive(func() float64 {
+					if pr, ok := getProc(); ok {
+						return pr.CPU
+					}
+					return 0
+				})
+				resourcesProcessMemCellReactive(func() uint64 {
+					if pr, ok := getProc(); ok {
+						return pr.MemBytes
+					}
+					return 0
+				}, getMemTotal)
 			})
 
 		// Quiet Stop action (rendered only when ops.SystemProcessPlan permits stopping).
 		if canStop {
 			p := plan
-			resourcesProcessStopButton(c, "proc-stop-"+strconv.Itoa(proc.PID),
-				locales.ResourcesProcsStopTooltip(proc.Name), func() {
+			resourcesProcessStopButton("proc-stop-"+strconv.Itoa(pid),
+				locales.ResourcesProcsStopTooltip(initProc.Name), func() {
 					a.Propose(p)
 				})
 		} else {
-			ui.Box(c).Width(resourcesProcColActionWidth).Shrink(0).Height(rowControlHeight)
+			ui.Box().Style(style.Width(resourcesProcColActionWidth), style.NoShrink(true), style.Height(rowControlHeight))
 		}
 	})
 
-	if selected {
-		a.resourcesInlineProcessDetail(c, snap, procByPID, proc, indented)
-	}
-}
-
-func resourcesProcessBadges(c *ui.Context, badge string, cat sysmon.DevCategory, project, port string) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Row(c).Width(resourcesProcColToolWidth).Shrink(0).Gap(5).AlignItems(ui.Center).Clip().Children(func() {
-		if badge != "" {
-			bg, fg := devCategoryBadgeColors(pal, cat)
-			ui.Box(c).Padding(2, 7).Radius(6).Background(bg).Shrink(0).Children(func() {
-				ui.Text(c, badge).FontSize(11).FontWeight(500).TextColor(fg).SingleLine()
-			})
-		}
-		extra := project
-		if extra == "" && port != "" {
-			extra = ":" + port
-		}
-		if extra != "" {
-			ui.Box(c).Padding(2, 6).Radius(6).Background(pal.Muted).Shrink(1).MinWidth(0).Children(func() {
-				clipped(c, extra).Font(FontMono).FontSize(10.5).TextColor(t.TextMuted)
-			})
-		}
+	ui.Show(isSelected, func() {
+		a.resourcesInlineProcessDetailReactive(pid, indented, getProc, getProcByPID, getMemTotal)
 	})
 }
 
-func resourcesProcessCPUCell(c *ui.Context, cpu float64) {
-	t := c.Theme()
-	pal := Colors(t)
-	cpuPct := clampPct(cpu)
-	cpuColor := t.Text
-	barColor := Accent
-	if cpuPct >= 25 {
-		cpuColor = pal.AccentInk
-	}
-	if cpuPct >= 75 {
-		cpuColor = pal.DangerText
-		barColor = t.Danger
-	}
-	ui.Column(c).Width(resourcesProcColCPUWidth).Shrink(0).Gap(4).Children(func() {
-		ui.Text(c, formatDecimal(cpu, 1)+"%").Font(FontMono).FontSize(12).
-			FontWeight(500).TextColor(cpuColor).SingleLine()
-		resourcesMiniBar(c, cpuPct, barColor, 4)
+type procBadgeKey struct {
+	badge   string
+	cat     sysmon.DevCategory
+	project string
+	port    string
+}
+
+func resourcesProcessBadgesReactive(getKey func() procBadgeKey) {
+	ui.Row().Style(style.Width(resourcesProcColToolWidth), style.NoShrink(true), style.Gap(5), style.Align(style.Center), style.Overflow(style.Clip)).Children(func() {
+		ui.DynamicOn(getKey, func(k procBadgeKey) {
+			if k.badge != "" {
+				bg, fg := devCategoryBadgeColors(pal, k.cat)
+				ui.Box().Style(style.Padding(2, 7), style.Radius(6), style.Background(bg), style.NoShrink(true)).Children(func() {
+					ui.Text(k.badge).Style(style.FontSize(11), style.FontWeight(500), style.TextColor(fg), style.SingleLine(true))
+				})
+			}
+			extra := k.project
+			if extra == "" && k.port != "" {
+				extra = ":" + k.port
+			}
+			if extra != "" {
+				ui.Box().Style(style.Padding(2, 6), style.Radius(6), style.Background(pal.Muted), style.Shrink(1), style.MinWidth(0)).Children(func() {
+					clipped(extra).Style(style.Font(FontMono), style.FontSize(10.5), style.TextColor(style.Palette.TextMuted))
+				})
+			}
+		})
 	})
 }
 
-func resourcesProcessMemCell(c *ui.Context, memBytes, totalRAM uint64) {
-	t := c.Theme()
-	pal := Colors(t)
-	var sharePct float64
-	if totalRAM > 0 {
-		sharePct = clampPct(float64(memBytes) / float64(totalRAM) * 100)
+func resourcesProcessCPUCellReactive(getCPU func() float64) {
+	cpuColor := func() style.Color {
+		cpuPct := clampPct(getCPU())
+		if cpuPct >= 75 {
+			return pal.DangerText
+		}
+		if cpuPct >= 25 {
+			return pal.AccentInk
+		}
+		return style.Palette.Text
 	}
-	barColor := pal.Info
-	if sharePct >= 30 {
-		barColor = t.Danger
-	} else if sharePct >= 15 {
-		barColor = t.Warning
+	barColor := func() style.Color {
+		if clampPct(getCPU()) >= 75 {
+			return style.Palette.Danger
+		}
+		return Accent
 	}
-	ui.Column(c).Width(resourcesProcColMemWidth).Shrink(0).Gap(4).Children(func() {
-		ui.Text(c, formatResourcesMem(memBytes)).Font(FontMono).FontSize(12).
-			TextColor(t.Text).TextAlign(ui.End).SingleLine()
-		resourcesMiniBar(c, sharePct, barColor, 4)
+	ui.Column().Style(style.Width(resourcesProcColCPUWidth), style.NoShrink(true), style.Gap(4)).Children(func() {
+		ui.Text(func() string { return formatDecimal(getCPU(), 1) + "%" }).
+			Style(style.Font(FontMono), style.FontSize(12), style.FontWeight(500), style.TextColor(cpuColor), style.SingleLine(true))
+		resourcesMiniBarReactive(func() float64 { return clampPct(getCPU()) }, barColor, 4)
 	})
 }
 
-func resourcesProcessStopButton(c *ui.Context, key, label string, onClick func()) {
-	t := c.Theme()
-	pal := Colors(t)
-	b := ui.ButtonBase(c.Key(key)).Size(resourcesProcColActionWidth, rowControlHeight).Radius(6).
-		Center().Shrink(0).Label(label).Tooltip(label).OnClick(onClick)
-	fg := pal.TextFaint
-	if b.Hovered() {
-		b.Background(pal.DangerSoft)
-		fg = t.Danger
+func resourcesProcessMemCellReactive(getMem, getTotal func() uint64) {
+	sharePct := func() float64 {
+		totalRAM := getTotal()
+		if totalRAM == 0 {
+			return 0
+		}
+		return clampPct(float64(getMem()) / float64(totalRAM) * 100)
 	}
+	barColor := func() style.Color {
+		p := sharePct()
+		if p >= 30 {
+			return style.Palette.Danger
+		}
+		if p >= 15 {
+			return style.Palette.Warning
+		}
+		return pal.Info
+	}
+	ui.Column().Style(style.Width(resourcesProcColMemWidth), style.NoShrink(true), style.Gap(4)).Children(func() {
+		ui.Text(func() string { return formatResourcesMem(getMem()) }).
+			Style(style.Font(FontMono), style.FontSize(12), style.TextColor(style.Palette.Text), style.TextAlign(style.End), style.SingleLine(true))
+		resourcesMiniBarReactive(sharePct, barColor, 4)
+	})
+}
+
+func resourcesProcessStopButton(key, label string, onClick func()) {
+	b := ui.ButtonBase().Key(key).Style(
+		style.Width(resourcesProcColActionWidth), style.Height(rowControlHeight), style.Radius(6),
+		style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
+		style.TextColor(pal.TextFaint),
+		style.Hover(style.Background(pal.DangerSoft), style.TextColor(style.Palette.Danger)),
+		colorFade,
+	).Label(label).Tooltip(label).OnClick(onClick)
 	b.Children(func() {
-		ui.Icon(c, Icon("circle-x")).Size(14, 14).TextColor(fg)
+		ui.Icon(Icon("circle-x")).Style(style.Width(14), style.Height(14))
 	})
 }
 
-func (a *App) resourcesInlineProcessDetail(c *ui.Context, snap *sysmon.Snapshot, procByPID map[int]sysmon.ProcessInfo, proc sysmon.ProcessInfo, indented bool) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) resourcesInlineProcessDetailReactive(pid int, indented bool, getProc func() (sysmon.ProcessInfo, bool), getProcByPID func() map[int]sysmon.ProcessInfo, getMemTotal func() uint64) {
+	c := ui.Current()
+	initProc, ok := getProc()
+	if !ok {
+		return
+	}
 
-	cwd := proc.CWD
-	threads := proc.Threads
-	if a.resourcesProcDetail.PID == proc.PID {
-		if a.resourcesProcDetail.CWD != "" {
-			cwd = a.resourcesProcDetail.CWD
-		}
-		if a.resourcesProcDetail.Threads > 0 {
-			threads = a.resourcesProcDetail.Threads
-		}
-	}
-	ports := proc.Ports
-	if len(ports) == 0 && proc.Port != "" {
-		ports = []string{proc.Port}
-	}
 	var cmdArgv []string
-	if len(proc.Args) > 0 {
-		cmdArgv = redactArgv(proc.Args)
-	} else if fallback := cmp.Or(proc.Path, proc.Detail, proc.Name); fallback != "" {
+	if len(initProc.Args) > 0 {
+		cmdArgv = redactArgv(initProc.Args)
+	} else if fallback := cmp.Or(initProc.Path, initProc.Detail, initProc.Name); fallback != "" {
 		cmdArgv = redactArgv([]string{fallback})
 	}
 	cmdText := strings.Join(cmdArgv, " ")
-	stopPlan, canStop := ops.SystemProcessPlan(proc.PID, proc.Name, proc.Path, proc.Own, func(context.Context) bool {
-		return ops.ProcessAlive(proc.PID)
+	stopPlan, canStop := ops.SystemProcessPlan(initProc.PID, initProc.Name, initProc.Path, initProc.Own, func(context.Context) bool {
+		return ops.ProcessAlive(pid)
 	})
-	forcePlan, canForce := ops.ForceStopProcessPlan(proc.PID, proc.Name, proc.Path, proc.Own, func(context.Context) bool {
-		return ops.ProcessAlive(proc.PID)
+	forcePlan, canForce := ops.ForceStopProcessPlan(initProc.PID, initProc.Name, initProc.Path, initProc.Own, func(context.Context) bool {
+		return ops.ProcessAlive(pid)
 	})
 
 	leftPad := float32(52)
@@ -1441,88 +1923,164 @@ func (a *App) resourcesInlineProcessDetail(c *ui.Context, snap *sysmon.Snapshot,
 		leftPad = 70
 	}
 
-	ui.Column(c.Key("resources-proc-detail-inline-"+strconv.Itoa(proc.PID))).
-		Padding(12, 16, 14, leftPad).Gap(10).
-		Background(pal.Subtle).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
+	cwdOf := func() string {
+		a.readResources()
+		cwd := initProc.CWD
+		if pr, ok := getProc(); ok && pr.CWD != "" {
+			cwd = pr.CWD
+		}
+		if a.resourcesProcDetail.PID == pid && a.resourcesProcDetail.CWD != "" {
+			cwd = a.resourcesProcDetail.CWD
+		}
+		return cwd
+	}
+
+	ui.Column().Key("resources-proc-detail-inline-"+strconv.Itoa(pid)).
+		Style(style.Padding(12, 16, 14, leftPad), style.Gap(10), style.Background(pal.Subtle), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 		// Stats strip + close icon.
-		ui.Row(c).Gap(14).AlignItems(ui.Start).Children(func() {
-			ui.Row(c).Grow(1).MinWidth(0).Gap(16).Wrap().Children(func() {
-				procDetailStat(c, "PID", strconv.Itoa(proc.PID))
+		ui.Row().Style(style.Gap(14), style.Align(style.Start)).Children(func() {
+			ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Gap(16), style.Wrap(true)).Children(func() {
+				procDetailStat("PID", strconv.Itoa(pid))
 
 				// Parent PID (clickable jump when parent is present in snapshot).
-				if parent, ok := procByPID[proc.PPID]; ok && proc.PPID > 0 {
-					parentPID := parent.PID
-					ui.Column(c).Gap(2).MinWidth(56).Children(func() {
-						ui.Text(c, locales.ResourcesDetailParent()).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
-						btn := ui.ButtonBase(c.Key("proc-detail-parent-"+strconv.Itoa(parentPID))).Row().Gap(4).
-							AlignItems(ui.Center).Radius(4).Padding(0, 2).
-							Label(locales.ResourcesDetailJumpParent()).Tooltip(locales.ResourcesDetailJumpParent()).
-							OnClick(func() { a.jumpToProcess(snap, parentPID) })
-						fg := pal.AccentInk
-						if btn.Hovered() {
-							btn.Background(pal.AccentSoft)
-						}
-						btn.Children(func() {
-							clipped(c, fmt.Sprintf("%s · %d", parent.Name, parent.PID)).Font(FontMono).FontSize(12).FontWeight(600).TextColor(fg)
-							ui.Icon(c, Icon("arrow-up-right")).Size(11, 11).TextColor(fg).Shrink(0)
+				type parentKey struct {
+					ppid int
+					name string
+				}
+				ui.DynamicOn(func() parentKey {
+					pr, ok := getProc()
+					if !ok {
+						pr = initProc
+					}
+					if pr.PPID <= 0 {
+						return parentKey{}
+					}
+					if parent, ok := getProcByPID()[pr.PPID]; ok {
+						return parentKey{ppid: parent.PID, name: parent.Name}
+					}
+					return parentKey{ppid: pr.PPID}
+				}, func(pk parentKey) {
+					if pk.name != "" && pk.ppid > 0 {
+						parentPID := pk.ppid
+						ui.Column().Style(style.Gap(2), style.MinWidth(56)).Children(func() {
+							ui.Text(locales.ResourcesDetailParent()).Style(style.FontSize(10.5), style.TextColor(pal.TextFaint), style.SingleLine(true))
+							btn := ui.ButtonBase().Key("proc-detail-parent-"+strconv.Itoa(parentPID)).Style(
+								style.Direction(style.Horizontal), style.Gap(4), style.Align(style.Center), style.Radius(4), style.Padding(0, 2),
+								style.Hover(style.Background(pal.AccentSoft)),
+								colorFade,
+							).Label(locales.ResourcesDetailJumpParent()).Tooltip(locales.ResourcesDetailJumpParent()).
+								OnClick(func() {
+									if a.Resources != nil {
+										a.jumpToProcess(a.Resources, parentPID)
+									}
+								})
+							btn.Children(func() {
+								clipped(fmt.Sprintf("%s · %d", pk.name, pk.ppid)).Style(style.Font(FontMono), style.FontSize(12), style.FontWeight(600), style.TextColor(pal.AccentInk))
+								ui.Icon(Icon("arrow-up-right")).Style(style.Width(11), style.Height(11), style.TextColor(pal.AccentInk), style.NoShrink(true))
+							})
 						})
-					})
-				} else {
+						return
+					}
 					ppidVal := "—"
-					if proc.PPID > 0 {
-						ppidVal = strconv.Itoa(proc.PPID)
+					if pk.ppid > 0 {
+						ppidVal = strconv.Itoa(pk.ppid)
 					}
-					procDetailStat(c, locales.ResourcesDetailParent(), ppidVal)
-				}
+					procDetailStat(locales.ResourcesDetailParent(), ppidVal)
+				})
 
-				threadVal := "—"
-				if threads > 0 {
-					threadVal = strconv.Itoa(threads)
-				} else if a.resourcesProcDetailLoading {
-					threadVal = "…"
-				}
-				procDetailStat(c, locales.ResourcesDetailThreads(), threadVal)
-				procDetailStat(c, locales.ResourcesKpiCpu(), formatDecimal(proc.CPU, 1)+"%")
-				memVal := formatResourcesMem(proc.MemBytes)
-				if snap.Memory.Total > 0 {
-					pct := float64(proc.MemBytes) / float64(snap.Memory.Total) * 100
-					if pct >= 0.1 {
-						memVal += fmt.Sprintf(" (%s%%)", formatDecimal(pct, 1))
+				procDetailStat(locales.ResourcesDetailThreads(), func() string {
+					a.readResources()
+					threads := initProc.Threads
+					if pr, ok := getProc(); ok && pr.Threads > 0 {
+						threads = pr.Threads
 					}
-				}
-				procDetailStat(c, locales.ResourcesKpiMemory(), memVal)
+					if a.resourcesProcDetail.PID == pid && a.resourcesProcDetail.Threads > 0 {
+						threads = a.resourcesProcDetail.Threads
+					}
+					if threads > 0 {
+						return strconv.Itoa(threads)
+					}
+					if a.resourcesProcDetailLoading {
+						return "…"
+					}
+					return "—"
+				})
+				procDetailStat(locales.ResourcesKpiCpu(), func() string {
+					if pr, ok := getProc(); ok {
+						return formatDecimal(pr.CPU, 1) + "%"
+					}
+					return formatDecimal(initProc.CPU, 1) + "%"
+				})
+				procDetailStat(locales.ResourcesKpiMemory(), func() string {
+					memBytes := initProc.MemBytes
+					if pr, ok := getProc(); ok {
+						memBytes = pr.MemBytes
+					}
+					memVal := formatResourcesMem(memBytes)
+					if total := getMemTotal(); total > 0 {
+						pct := float64(memBytes) / float64(total) * 100
+						if pct >= 0.1 {
+							memVal += fmt.Sprintf(" (%s%%)", formatDecimal(pct, 1))
+						}
+					}
+					return memVal
+				})
 			})
-			iconButton(c.Key("proc-detail-close"), "x", locales.ResourcesDetailClose()).OnClick(a.clearSelectedProcess)
+			iconButton("x", locales.ResourcesDetailClose()).OnClick(a.clearSelectedProcess)
 		})
 
 		// Executable binary path.
-		if proc.Path != "" {
-			ui.Column(c).Gap(3).Children(func() {
-				ui.Text(c, locales.ResourcesDetailBinary()).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					clipped(c, tilde(proc.Path, a.Home)).Font(FontMono).FontSize(11.5).Grow(1).MinWidth(0)
-					a.pathActions(c, "proc-detail-bin", proc.Path)
+		if initProc.Path != "" {
+			ui.Column().Style(style.Gap(3)).Children(func() {
+				ui.Text(locales.ResourcesDetailBinary()).Style(style.FontSize(10.5), style.FontWeight(500), style.TextColor(pal.TextFaint), style.SingleLine(true))
+				ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+					clipped(tilde(initProc.Path, a.Home)).Style(style.Font(FontMono), style.FontSize(11.5), style.Grow(1), style.MinWidth(0))
+					a.pathActions("proc-detail-bin", initProc.Path)
 				})
 			})
 		}
 
 		// Working directory.
-		if cwd != "" || a.resourcesProcDetailLoading {
-			ui.Column(c).Gap(3).Children(func() {
-				ui.Text(c, locales.ResourcesDetailCwd()).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
-				if cwd == "" {
-					ui.Text(c, "…").Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint)
+		type cwdKey struct {
+			cwd     string
+			loading bool
+		}
+		ui.DynamicOn(func() cwdKey {
+			a.readResources()
+			return cwdKey{cwd: cwdOf(), loading: a.resourcesProcDetailLoading}
+		}, func(k cwdKey) {
+			if k.cwd == "" && !k.loading {
+				return
+			}
+			ui.Column().Style(style.Gap(3)).Children(func() {
+				ui.Text(locales.ResourcesDetailCwd()).Style(style.FontSize(10.5), style.FontWeight(500), style.TextColor(pal.TextFaint), style.SingleLine(true))
+				if k.cwd == "" {
+					ui.Text("…").Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(pal.TextFaint))
 				} else {
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						clipped(c, tilde(cwd, a.Home)).Font(FontMono).FontSize(11.5).Grow(1).MinWidth(0)
-						a.pathActions(c, "proc-detail-cwd", cwd)
+					ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+						clipped(tilde(k.cwd, a.Home)).Style(style.Font(FontMono), style.FontSize(11.5), style.Grow(1), style.MinWidth(0))
+						a.pathActions("proc-detail-cwd", k.cwd)
 					})
 				}
 			})
-		}
+		})
 
 		// Listening ports.
-		if len(ports) > 0 {
+		ui.DynamicOn(func() string {
+			pr, ok := getProc()
+			if !ok {
+				pr = initProc
+			}
+			ports := pr.Ports
+			if len(ports) == 0 && pr.Port != "" {
+				ports = []string{pr.Port}
+			}
+			return strings.Join(ports, ",")
+		}, func(joinedPorts string) {
+			if joinedPorts == "" {
+				return
+			}
+			ports := strings.Split(joinedPorts, ",")
 			seenPort := make(map[string]struct{}, len(ports))
 			uniquePorts := make([]string, 0, len(ports))
 			for _, port := range ports {
@@ -1535,7 +2093,7 @@ func (a *App) resourcesInlineProcessDetail(c *ui.Context, snap *sysmon.Snapshot,
 				seenPort[port] = struct{}{}
 				uniquePorts = append(uniquePorts, port)
 			}
-			pidStr := strconv.Itoa(proc.PID)
+			pidStr := strconv.Itoa(pid)
 			portAddrs := map[string][]string{}
 			for _, row := range a.portRows() {
 				if row.PID == pidStr {
@@ -1543,113 +2101,125 @@ func (a *App) resourcesInlineProcessDetail(c *ui.Context, snap *sysmon.Snapshot,
 				}
 			}
 			if len(uniquePorts) > 0 {
-				ui.Column(c).Gap(5).Children(func() {
-					ui.Text(c, locales.ResourcesDetailPorts()).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
-					ui.Row(c).Gap(6).Wrap().Children(func() {
+				ui.Column().Style(style.Gap(5)).Children(func() {
+					ui.Text(locales.ResourcesDetailPorts()).Style(style.FontSize(10.5), style.FontWeight(500), style.TextColor(pal.TextFaint), style.SingleLine(true))
+					ui.Row().Style(style.Gap(6), style.Wrap(true)).Children(func() {
 						for _, port := range uniquePorts {
 							p := port
 							if nonHTTPPorts[p] {
-								ui.Box(c.Key("proc-port:"+p)).Padding(3, 8).Radius(6).
-									Background(t.Background).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-									ui.Text(c, ":"+p).Font(FontMono).FontSize(11).FontWeight(500).TextColor(t.TextMuted).SingleLine()
+								ui.Box().Key("proc-port:"+p).Style(style.Padding(3, 8), style.Radius(6), style.Background(style.Palette.
+									Background), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
+									ui.Text(":"+p).Style(style.Font(FontMono), style.FontSize(11), style.FontWeight(500), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 								})
 								continue
 							}
 							u := listenerURLFor(p, portAddrs[p])
-							btn := ui.ButtonBase(c.Key("proc-port:"+p)).Row().Padding(3, 8).Radius(6).Gap(4).AlignItems(ui.Center).
-								Background(t.Background).BorderWidth(1).BorderColor(pal.Line).Label(locales.ResourcesDetailOpenPort(p)).
-								OnClick(func() { c.OpenURL(u) })
-							if btn.Hovered() {
-								btn.Background(pal.AccentSoft).BorderColor(Accent.Alpha(0.35))
-							}
+							btn := ui.ButtonBase().Key("proc-port:"+p).Style(
+								style.Direction(style.Horizontal), style.Padding(3, 8), style.Radius(6), style.Gap(4), style.Align(style.Center),
+								style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Line),
+								style.Hover(style.Background(pal.AccentSoft), style.BorderColor(Accent.Alpha(0.35))),
+								colorFade,
+							).Label(locales.ResourcesDetailOpenPort(p)).OnClick(func() { c.OpenURL(u) })
 							btn.Children(func() {
-								ui.Text(c, ":"+p).Font(FontMono).FontSize(11).FontWeight(500).TextColor(t.Text).SingleLine()
-								ui.Icon(c, Icon("external-link")).Size(11, 11).TextColor(pal.TextFaint)
+								ui.Text(":"+p).Style(style.Font(FontMono), style.FontSize(11), style.FontWeight(500), style.TextColor(style.Palette.Text), style.SingleLine(true))
+								ui.Icon(Icon("external-link")).Style(style.Width(11), style.Height(11), style.TextColor(pal.TextFaint))
 							})
 						}
 					})
 				})
 			}
-		}
+		})
 
 		// Redacted command line.
 		if len(cmdArgv) > 0 {
-			ui.Column(c).Gap(4).Children(func() {
-				ui.Text(c, locales.ResourcesDetailCommand()).FontSize(10.5).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
-				a.inspectorCommandBox(c, "proc:"+strconv.Itoa(proc.PID), cmdArgv, t.Background, 11, false)
+			ui.Column().Style(style.Gap(4)).Children(func() {
+				ui.Text(locales.ResourcesDetailCommand()).Style(style.FontSize(10.5), style.FontWeight(500), style.TextColor(pal.TextFaint), style.SingleLine(true))
+				a.inspectorCommandBox("proc:"+strconv.Itoa(pid), cmdArgv, style.Palette.Background, 11, false)
 			})
 		}
 
 		// Action buttons: Copy command | Stop… | Force quit…
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-			ui.Button(c.Key("proc-detail-copy-cmd"), locales.ResourcesDetailCopyCmd()).Height(rowControlHeight).OnClick(func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Wrap(true)).Children(func() {
+			ui.Button(locales.ResourcesDetailCopyCmd()).Key("proc-detail-copy-cmd").Style(style.Height(rowControlHeight)).OnClick(func() {
 				c.WriteClipboard(cmdText)
 				c.Toast(locales.McpCommandCopied())
 			})
-			ui.Box(c).Grow(1).MinWidth(0).Height(1)
+			ui.Box().Style(style.Grow(1), style.MinWidth(0), style.Height(1))
 			if canStop {
 				p := stopPlan
-				ui.Button(c.Key("proc-detail-stop"), locales.ResourcesDetailStop()).Height(rowControlHeight).
-					TextColor(t.Text).OnClick(func() { a.Propose(p) })
+				ui.Button(locales.ResourcesDetailStop()).Key("proc-detail-stop").Style(style.Height(rowControlHeight), style.TextColor(style.Palette.
+					Text)).OnClick(func() { a.Propose(p) })
 			}
 			if canForce {
 				fp := forcePlan
-				ui.Button(c.Key("proc-detail-force-stop"), locales.ResourcesDetailForceStop()).Height(rowControlHeight).
-					TextColor(pal.DangerText).OnClick(func() { a.Propose(fp) })
+				ui.Button(locales.ResourcesDetailForceStop()).Key("proc-detail-force-stop").Style(style.Height(rowControlHeight), style.TextColor(pal.DangerText)).OnClick(func() { a.Propose(fp) })
 			}
 		})
 	})
 }
 
-func procDetailStat(c *ui.Context, label, value string) {
-	pal := Colors(c.Theme())
-	ui.Column(c).Gap(2).MinWidth(52).Children(func() {
-		ui.Text(c, label).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
-		ui.Text(c, value).Font(FontMono).FontSize(12).FontWeight(600).SingleLine()
+func procDetailStat[V ui.StringValue](label string, value V) {
+	ui.Column().Style(style.Gap(2), style.MinWidth(52)).Children(func() {
+		ui.Text(label).Style(style.FontSize(10.5), style.TextColor(pal.TextFaint), style.SingleLine(true))
+		ui.Text(value).Style(style.Font(FontMono), style.FontSize(12), style.FontWeight(600), style.SingleLine(true))
 	})
 }
 
-func (a *App) resourcesMemoryCard(c *ui.Context, mem sysmon.MemorySnapshot) {
-	t := c.Theme()
-	pal := Colors(t)
-
-	pBg, pFg := resourcesPressurePillColors(pal, mem.Pressure)
-	pColor := resourcesPressureColor(t, mem.Pressure)
-
-	// Donut slices sum to Total: solid Used + soft Cached (bounded to remaining) + free track.
-	usedVal := float64(mem.Used)
-	remaining := float64(0)
-	if mem.Total > mem.Used {
-		remaining = float64(mem.Total - mem.Used)
+func (a *App) resourcesMemoryCard() {
+	memOf := func() sysmon.MemorySnapshot {
+		a.readResources()
+		if a.Resources == nil {
+			return sysmon.MemorySnapshot{}
+		}
+		return a.Resources.Memory
 	}
-	cachedSlice := min(float64(mem.Cached), remaining)
-	freeSlice := max(remaining-cachedSlice, 0)
-	if mem.Total == 0 {
-		freeSlice = 1
+	pBg := func() style.Color {
+		bg, _ := resourcesPressurePillColors(pal, memOf().Pressure)
+		return bg
 	}
-	donutValues := []float64{usedVal, cachedSlice, freeSlice}
-	donutColors := []ui.Color{pColor, t.Success.Alpha(0.32), pal.Muted}
+	pFg := func() style.Color {
+		_, fg := resourcesPressurePillColors(pal, memOf().Pressure)
+		return fg
+	}
+	pColor := func() style.Color {
+		return resourcesPressureColor(memOf().Pressure)
+	}
 
-	ui.Column(c.Key("resources-mem-card")).Radius(12).Clip().Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Padding(14, 16, 8, 16).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.ResourcesMemoryCardTitle()).FontSize(14).FontWeight(600).
-				Grow(1).MinWidth(0).SingleLine()
-			ui.Box(c).Padding(2, 8).Radius(6).Background(pBg).Shrink(0).Children(func() {
-				ui.Text(c, resourcesPressureLabel(mem.Pressure)).FontSize(11).FontWeight(500).
-					TextColor(pFg).SingleLine()
+	ui.Column().Key("resources-mem-card").Style(style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
+		ui.Row().Style(style.Padding(14, 16, 8, 16), style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Text(locales.ResourcesMemoryCardTitle()).Style(style.FontSize(14), style.FontWeight(600), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+			ui.Box().Style(style.Padding(2, 8), style.Radius(6), style.Background(pBg), style.NoShrink(true), colorFade).Children(func() {
+				ui.Text(func() string { return resourcesPressureLabel(memOf().Pressure) }).
+					Style(style.FontSize(11), style.FontWeight(500), style.TextColor(pFg), style.SingleLine(true))
 			})
 		})
 
-		ui.Row(c).Padding(4, 16, 14, 16).Gap(14).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Padding(4, 16, 14, 16), style.Gap(14), style.Align(style.Center)).Children(func() {
 			// Donut ring with centered percentage.
-			ui.Box(c.Key("resources-mem-donut")).Size(88, 88).Shrink(0).Center().Draw(func(p *ui.Painter, r ui.Rect) {
+			donutBox := ui.Box().Key("resources-mem-donut").Style(style.Width(88), style.Height(88), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Draw(func(p *ui.Painter, r ui.Rect) {
+				var mem sysmon.MemorySnapshot
+				if a.Resources != nil {
+					mem = a.Resources.Memory
+				}
+				usedVal := float64(mem.Used)
+				remaining := float64(0)
+				if mem.Total > mem.Used {
+					remaining = float64(mem.Total - mem.Used)
+				}
+				cachedSlice := min(float64(mem.Cached), remaining)
+				freeSlice := max(remaining-cachedSlice, 0)
+				if mem.Total == 0 {
+					freeSlice = 1
+				}
+				donutValues := []float64{usedVal, cachedSlice, freeSlice}
+				donutColors := []style.Color{resourcesPressureColor(mem.Pressure), style.Palette.Success.Alpha(0.32), pal.Muted}
+
 				cx := r.X + r.W/2
 				cy := r.Y + r.H/2
 				outer := min(r.W, r.H) / 2
 				inner := outer - 11
-				slices := chart.Pie(donutValues, 0.02)
-				for i, sl := range slices {
+				pieSlices := chart.Pie(donutValues, 0.02)
+				for i, sl := range pieSlices {
 					if sl.End <= sl.Start {
 						continue
 					}
@@ -1657,372 +2227,448 @@ func (a *App) resourcesMemoryCard(c *ui.Context, mem sysmon.MemorySnapshot) {
 						p.FillPath(path, donutColors[i])
 					}
 				}
-			}).Children(func() {
-				ui.Column(c).Center().Gap(1).Children(func() {
-					ui.Text(c, fmt.Sprintf("%.0f%%", math.Round(mem.UsedPercent))).
-						Font(FontMono).FontSize(15).FontWeight(600).TextColor(t.Text).SingleLine()
-					ui.Text(c, locales.ResourcesMemUsedShort()).
-						FontSize(10).TextColor(pal.TextFaint).SingleLine()
+			})
+			donutBox.Children(func() {
+				ui.Column().Style(style.Align(style.Center), style.Justify(style.Center), style.Gap(1)).Children(func() {
+					ui.Text(func() string { return fmt.Sprintf("%.0f%%", math.Round(memOf().UsedPercent)) }).
+						Style(style.Font(FontMono), style.FontSize(15), style.FontWeight(600), style.TextColor(style.Palette.Text), style.SingleLine(true)).ContentTransition(numericTransition)
+					ui.Text(locales.ResourcesMemUsedShort()).
+						Style(style.FontSize(10), style.TextColor(pal.TextFaint), style.SingleLine(true))
 				})
+			})
+			ui.Effect(func() {
+				a.readResources()
+				donutBox.Repaint()
 			})
 
 			// Right breakdown.
-			ui.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
-				ui.Column(c).Gap(2).Children(func() {
-					ui.Text(c, formatResourcesMem(mem.Used)).Font(FontMono).FontSize(17).
-						FontWeight(600).TextColor(t.Text).SingleLine()
-					ui.Text(c, locales.ResourcesMemOfTotal(
-						formatResourcesMem(mem.Total),
-						formatResourcesMem(mem.Available),
-					)).FontSize(11).TextColor(pal.TextFaint).Wrap()
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(6)).Children(func() {
+				ui.Column().Style(style.Gap(2)).Children(func() {
+					ui.Text(func() string { return formatResourcesMem(memOf().Used) }).
+						Style(style.Font(FontMono), style.FontSize(17), style.FontWeight(600), style.TextColor(style.Palette.Text), style.SingleLine(true)).ContentTransition(numericTransition)
+					ui.Text(func() string {
+						m := memOf()
+						return locales.ResourcesMemOfTotal(formatResourcesMem(m.Total), formatResourcesMem(m.Available))
+					}).Style(style.FontSize(11), style.TextColor(pal.TextFaint))
 				})
-				ui.Column(c).Gap(4).Children(func() {
-					resourcesBreakdownRow(c, pColor, locales.ResourcesMemActive(), formatResourcesMem(mem.Active))
-					resourcesBreakdownRow(c, t.Success.Alpha(0.45), locales.ResourcesMemCached(), formatResourcesMem(mem.Cached))
-					resourcesBreakdownRow(c, t.Warning, locales.ResourcesMemSwap(), formatResourcesMem(mem.SwapUsed))
+				ui.Column().Style(style.Gap(4)).Children(func() {
+					resourcesBreakdownRowReactive(pColor, locales.ResourcesMemActive(), func() string { return formatResourcesMem(memOf().Active) })
+					resourcesBreakdownRowReactive(func() style.Color { return style.Palette.Success.Alpha(0.45) }, locales.ResourcesMemCached(), func() string { return formatResourcesMem(memOf().Cached) })
+					resourcesBreakdownRowReactive(func() style.Color { return style.Palette.Warning }, locales.ResourcesMemSwap(), func() string { return formatResourcesMem(memOf().SwapUsed) })
 				})
 			})
 		})
 
-		ui.Box(c).Padding(10, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-			ui.Text(c, resourcesPressureNote(mem.Pressure)).FontSize(11.5).TextColor(pal.TextFaint).Wrap()
+		ui.Box().Style(style.Padding(10, 16), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.Text(func() string { return resourcesPressureNote(memOf().Pressure) }).
+				Style(style.FontSize(11.5), style.TextColor(pal.TextFaint))
 		})
 	})
 }
 
-func (a *App) resourcesDiskCard(c *ui.Context, disk sysmon.DiskSnapshot) {
-	t := c.Theme()
-	pal := Colors(t)
-
-	meta := disk.Label
-	if disk.FileSystem != "" {
-		if meta != "" {
-			meta += " · " + disk.FileSystem
-		} else {
-			meta = disk.FileSystem
+func (a *App) resourcesDiskCard() {
+	diskOf := func() sysmon.DiskSnapshot {
+		a.readResources()
+		if a.Resources == nil {
+			return sysmon.DiskSnapshot{}
 		}
+		return a.Resources.Disk
 	}
-
-	diskPressure := resourcesDiskPressure(disk.UsedPercent)
-	barColor := resourcesPressureColor(t, diskPressure)
-	pBg, pFg := resourcesPressurePillColors(pal, diskPressure)
-
-	reclaim := freeable(a.candidates(c))
-	cleanupTitle := locales.CleanupTitle()
-	if reclaim > 0 {
-		cleanupTitle = locales.ResourcesCleanupCanFree(formatBytes(reclaim))
-	}
-
-	ui.Column(c.Key("resources-disk-card")).Radius(12).Clip().Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Padding(14, 16, 8, 16).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.ResourcesDiskCardTitle()).FontSize(14).FontWeight(600).
-				Grow(1).MinWidth(0).SingleLine()
+	diskMeta := func() string {
+		d := diskOf()
+		meta := d.Label
+		if d.FileSystem != "" {
 			if meta != "" {
-				clipped(c, meta).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+				meta += " · " + d.FileSystem
+			} else {
+				meta = d.FileSystem
 			}
-			ui.Box(c).Padding(2, 8).Radius(6).Background(pBg).Shrink(0).Children(func() {
-				ui.Text(c, resourcesPressureLabel(diskPressure)).FontSize(11).FontWeight(500).
-					TextColor(pFg).SingleLine()
+		}
+		return meta
+	}
+	diskPressure := func() sysmon.MemoryPressure {
+		return resourcesDiskPressure(diskOf().UsedPercent)
+	}
+	pBg := func() style.Color {
+		bg, _ := resourcesPressurePillColors(pal, diskPressure())
+		return bg
+	}
+	pFg := func() style.Color {
+		_, fg := resourcesPressurePillColors(pal, diskPressure())
+		return fg
+	}
+	cleanupTitle := func() string {
+		a.readSnap()
+		reclaim := freeable(a.candidates())
+		if reclaim > 0 {
+			return locales.ResourcesCleanupCanFree(formatBytes(reclaim))
+		}
+		return locales.CleanupTitle()
+	}
+
+	ui.Column().Key("resources-disk-card").Style(style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
+		ui.Row().Style(style.Padding(14, 16, 8, 16), style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Text(locales.ResourcesDiskCardTitle()).Style(style.FontSize(14), style.FontWeight(600), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+			ui.Show(func() bool { return diskMeta() != "" }, func() {
+				clipped(diskMeta).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint))
+			})
+			ui.Box().Style(style.Padding(2, 8), style.Radius(6), style.Background(pBg), style.NoShrink(true), colorFade).Children(func() {
+				ui.Text(func() string { return resourcesPressureLabel(diskPressure()) }).
+					Style(style.FontSize(11), style.FontWeight(500), style.TextColor(pFg), style.SingleLine(true))
 			})
 		})
 
-		ui.Column(c).Padding(2, 16, 14, 16).Gap(10).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.End).Children(func() {
-				freeText := "—"
-				if disk.Total > 0 {
-					freeText = formatResourcesDisk(disk.Free)
-				}
-				ui.Text(c, freeText).Font(FontMono).FontSize(19).FontWeight(600).SingleLine()
-				if disk.Total > 0 {
-					clipped(c, locales.ResourcesFreeOf(formatResourcesDisk(disk.Total))).
-						FontSize(12).TextColor(t.TextMuted).Padding(0, 0, 2, 0)
-				}
+		ui.Column().Style(style.Padding(2, 16, 14, 16), style.Gap(10)).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Align(style.End)).Children(func() {
+				ui.Text(func() string {
+					d := diskOf()
+					if d.Total == 0 {
+						return "—"
+					}
+					return formatResourcesDisk(d.Free)
+				}).Style(style.Font(FontMono), style.FontSize(19), style.FontWeight(600), style.SingleLine(true)).ContentTransition(numericTransition)
+				ui.Show(func() bool { return diskOf().Total > 0 }, func() {
+					clipped(func() string { return locales.ResourcesFreeOf(formatResourcesDisk(diskOf().Total)) }).
+						Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Padding(0, 0, 2, 0))
+				})
 			})
 
-			resourcesMiniBar(c, clampPct(disk.UsedPercent), barColor, 6)
+			resourcesMiniBarReactive(
+				func() float64 { return clampPct(diskOf().UsedPercent) },
+				func() style.Color { return resourcesPressureColor(diskPressure()) },
+				6,
+			)
 
-			if disk.HasThroughput {
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, "↓ "+locales.ResourcesDiskRead(formatRate(disk.ReadBytesPerSec))).
-						Font(FontMono).FontSize(11).TextColor(t.TextMuted).SingleLine()
-					ui.Text(c, "·").FontSize(11).TextColor(pal.TextFaint).SingleLine()
-					ui.Text(c, "↑ "+locales.ResourcesDiskWrite(formatRate(disk.WriteBytesPerSec))).
-						Font(FontMono).FontSize(11).TextColor(t.TextMuted).SingleLine()
+			ui.Show(func() bool { return diskOf().HasThroughput }, func() {
+				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+					ui.Text(func() string { return "↓ " + locales.ResourcesDiskRead(formatRate(diskOf().ReadBytesPerSec)) }).
+						Style(style.Font(FontMono), style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true)).ContentTransition(numericTransition)
+					ui.Text("·").Style(style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
+					ui.Text(func() string { return "↑ " + locales.ResourcesDiskWrite(formatRate(diskOf().WriteBytesPerSec)) }).
+						Style(style.Font(FontMono), style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true)).ContentTransition(numericTransition)
 				})
-			}
+			})
 
 			// Clickable Cleanup card row.
-			cta := ui.ButtonBase(c.Key("resources-cleanup-cta")).Row().Gap(10).Padding(10, 12).
-				Radius(9).AlignItems(ui.Center).Background(pal.Subtle).
-				BorderWidth(1).BorderColor(pal.Line).Label(cleanupTitle).
-				OnClick(func() { a.router.Push(cleanupPage) })
-			if cta.Hovered() {
-				cta.Background(pal.Muted)
-			}
+			cta := ui.ButtonBase().Key("resources-cleanup-cta").Style(
+				style.Direction(style.Horizontal), style.Gap(10), style.Padding(10, 12), style.Radius(9),
+				style.Align(style.Center), style.Background(pal.Subtle), style.BorderWidth(1), style.BorderColor(pal.Line),
+				style.Hover(style.Background(pal.Muted)),
+				colorFade,
+			).Label(cleanupTitle).OnClick(func() { a.router.Push(cleanupPage) })
 			cta.Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					clipped(c, cleanupTitle).FontSize(12.5).FontWeight(600).TextColor(t.Text)
-					clipped(c, locales.ResourcesCleanupHint()).FontSize(11).TextColor(pal.TextFaint)
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+					clipped(cleanupTitle).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(style.Palette.Text))
+					clipped(locales.ResourcesCleanupHint()).Style(style.FontSize(11), style.TextColor(pal.TextFaint))
 				})
-				ui.Text(c, locales.ResourcesCleanupLink()).FontSize(12).FontWeight(500).
-					TextColor(pal.AccentInk).Shrink(0).SingleLine()
+				ui.Text(locales.ResourcesCleanupLink()).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(pal.AccentInk), style.NoShrink(true), style.SingleLine(true))
 			})
 		})
 	})
 }
 
-func (a *App) resourcesNetworkCard(c *ui.Context, snap *sysmon.Snapshot) {
-	t := c.Theme()
-	pal := Colors(t)
-	net := snap.Network
+func (a *App) resourcesNetworkCard() {
+	c := ui.Current()
 
-	// Compute auto-scale ceiling from recent 1-minute history (minimum 64 KB/s).
-	peakRate := 64_000.0
-	for _, pt := range snap.NetHistory {
-		if pt.RxBytesPerSec > peakRate {
-			peakRate = pt.RxBytesPerSec
+	type netChartData struct {
+		hasThroughput bool
+		hasData       bool
+		peakRate      float64
+		rxRate        float64
+		txRate        float64
+		rxSession     uint64
+		txSession     uint64
+		xs            []float32
+		ysRx          []float32
+		ysTx          []float32
+	}
+	netMemo := ui.NewMemo(func() *netChartData {
+		a.readResources()
+		snap := a.Resources
+		if snap == nil {
+			return &netChartData{}
 		}
-		if pt.TxBytesPerSec > peakRate {
-			peakRate = pt.TxBytesPerSec
-		}
-	}
-	if net.RxBytesPerSec > peakRate {
-		peakRate = net.RxBytesPerSec
-	}
-	if net.TxBytesPerSec > peakRate {
-		peakRate = net.TxBytesPerSec
-	}
-
-	ui.Column(c.Key("resources-net-card")).Radius(12).Clip().Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Padding(14, 16, 8, 16).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.ResourcesNetCardTitle()).FontSize(14).FontWeight(600).
-				Grow(1).MinWidth(0).SingleLine()
-			if net.HasThroughput {
-				ui.Text(c, formatRate(peakRate)).Font(FontMono).FontSize(11).
-					TextColor(pal.TextFaint).Shrink(0).SingleLine()
+		net := snap.Network
+		peakRate := 64_000.0
+		for _, pt := range snap.NetHistory {
+			if pt.RxBytesPerSec > peakRate {
+				peakRate = pt.RxBytesPerSec
 			}
+			if pt.TxBytesPerSec > peakRate {
+				peakRate = pt.TxBytesPerSec
+			}
+		}
+		if net.RxBytesPerSec > peakRate {
+			peakRate = net.RxBytesPerSec
+		}
+		if net.TxBytesPerSec > peakRate {
+			peakRate = net.TxBytesPerSec
+		}
+		hasData := net.HasThroughput || len(snap.NetHistory) > 0
+		res := &netChartData{
+			hasThroughput: net.HasThroughput,
+			hasData:       hasData,
+			peakRate:      peakRate,
+			rxRate:        net.RxBytesPerSec,
+			txRate:        net.TxBytesPerSec,
+			rxSession:     net.RxSession,
+			txSession:     net.TxSession,
+		}
+		if !hasData {
+			return res
+		}
+		pts := snap.NetHistory
+		if len(pts) < 2 {
+			now := snap.Taken
+			if now.IsZero() {
+				now = c.Now()
+			}
+			pts = []sysmon.NetHistoryPoint{
+				{At: now.Add(-2 * time.Second), RxBytesPerSec: net.RxBytesPerSec, TxBytesPerSec: net.TxBytesPerSec},
+				{At: now, RxBytesPerSec: net.RxBytesPerSec, TxBytesPerSec: net.TxBytesPerSec},
+			}
+		}
+		n := len(pts)
+		xs := normalizeTimeAxis(pts, func(pt sysmon.NetHistoryPoint) time.Time { return pt.At }, 60.0, 0.001)
+		ysRx := make([]float32, n)
+		ysTx := make([]float32, n)
+		for i, pt := range pts {
+			ysRx[i] = float32(min(max(pt.RxBytesPerSec/peakRate, 0), 1))
+			ysTx[i] = float32(min(max(pt.TxBytesPerSec/peakRate, 0), 1))
+		}
+		res.xs = xs
+		res.ysRx = ysRx
+		res.ysTx = ysTx
+		return res
+	})
+
+	ui.Column().Key("resources-net-card").Style(style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
+		ui.Row().Style(style.Padding(14, 16, 8, 16), style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Text(locales.ResourcesNetCardTitle()).Style(style.FontSize(14), style.FontWeight(600), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+			ui.Show(func() bool { return netMemo.Get().hasThroughput }, func() {
+				ui.Text(func() string { return formatRate(netMemo.Get().peakRate) }).
+					Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.NoShrink(true), style.SingleLine(true)).ContentTransition(numericTransition)
+			})
 		})
 
-		if !net.HasThroughput && len(snap.NetHistory) == 0 {
-			ui.Box(c).Padding(2, 16, 14, 16).Children(func() {
-				ui.Text(c, locales.ResourcesNetIdle()).FontSize(12).TextColor(pal.TextFaint).Wrap()
+		ui.Show(func() bool { return netMemo.Get().hasData }, func() {
+			ui.Column().Style(style.Padding(2, 16, 12, 16), style.Gap(10)).Children(func() {
+				// Live Down / Up throughput row.
+				ui.Row().Style(style.Gap(12), style.Align(style.Center), style.Wrap(true)).Children(func() {
+					ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Grow(1), style.Basis(0), style.MinWidth(116)).Children(func() {
+						ui.Box().Style(style.Width(6.5), style.Height(6.5), style.Radius(3.25), style.Background(style.Palette.Success), style.NoShrink(true))
+						clipped(func() string { return "↓ " + locales.ResourcesNetRx(formatRate(netMemo.Get().rxRate)) }).
+							Style(style.Font(FontMono), style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text)).ContentTransition(numericTransition)
+					})
+					ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Grow(1), style.Basis(0), style.MinWidth(116)).Children(func() {
+						ui.Box().Style(style.Width(6.5), style.Height(6.5), style.Radius(3.25), style.Background(pal.Info), style.NoShrink(true))
+						clipped(func() string { return "↑ " + locales.ResourcesNetTx(formatRate(netMemo.Get().txRate)) }).
+							Style(style.Font(FontMono), style.FontSize(12), style.FontWeight(600), style.TextColor(style.Palette.Text)).ContentTransition(numericTransition)
+					})
+				})
+
+				// 1-minute dual throughput sparkline (Rx area+line, Tx line).
+				sparkBox := ui.Box().Key("resources-net-sparkline").Style(style.Height(52), style.Radius(8), style.Overflow(style.Clip), style.Background(pal.Subtle), style.BorderWidth(1), style.BorderColor(pal.Line)).
+					Draw(func(p *ui.Painter, r ui.Rect) {
+						d := netMemo.Peek()
+						if r.W <= 4 || r.H <= 4 || len(d.xs) < 2 {
+							return
+						}
+						pad := float32(4)
+						plot := ui.Rect{X: r.X + pad, Y: r.Y + pad, W: r.W - pad*2, H: r.H - pad*2}
+						midY := plot.Y + plot.H*0.5
+						p.Fill(ui.Rect{X: plot.X, Y: midY, W: plot.W, H: 1}, pal.Line, 0)
+						if rxArea := chart.Area(plot, d.xs, nil, d.ysRx, chart.CurveMonotone); rxArea != nil {
+							p.FillPathGradient(rxArea, ui.LinearGradient{
+								From:  style.Palette.Success.Alpha(0.24),
+								To:    style.Palette.Success.Alpha(0.02),
+								Angle: 180,
+							})
+						}
+						if rxLine := chart.Line(plot, d.xs, d.ysRx, chart.CurveMonotone); rxLine != nil {
+							p.StrokePath(rxLine, 1.75, style.Palette.Success)
+						}
+						if txLine := chart.Line(plot, d.xs, d.ysTx, chart.CurveMonotone); txLine != nil {
+							p.StrokePath(txLine, 1.5, pal.Info)
+						}
+					})
+				ui.Effect(func() {
+					_ = netMemo.Get()
+					sparkBox.Repaint()
+				})
 			})
-			return
-		}
 
-		ui.Column(c).Padding(2, 16, 12, 16).Gap(10).Children(func() {
-			// Live Down / Up throughput row.
-			ui.Row(c).Gap(12).AlignItems(ui.Center).Wrap().Children(func() {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Grow(1).Basis(0).MinWidth(116).Children(func() {
-					ui.Box(c).Size(6.5, 6.5).Radius(3.25).Background(t.Success).Shrink(0)
-					clipped(c, "↓ "+locales.ResourcesNetRx(formatRate(net.RxBytesPerSec))).
-						Font(FontMono).FontSize(12).FontWeight(600).TextColor(t.Text)
-				})
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Grow(1).Basis(0).MinWidth(116).Children(func() {
-					ui.Box(c).Size(6.5, 6.5).Radius(3.25).Background(pal.Info).Shrink(0)
-					clipped(c, "↑ "+locales.ResourcesNetTx(formatRate(net.TxBytesPerSec))).
-						Font(FontMono).FontSize(12).FontWeight(600).TextColor(t.Text)
-				})
+			// Session cumulative totals footer.
+			ui.Box().Style(style.Padding(9, 16), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+				clipped(func() string {
+					d := netMemo.Get()
+					return locales.ResourcesNetSession(formatResourcesMem(d.rxSession), formatResourcesMem(d.txSession))
+				}).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint))
 			})
-
-			// 1-minute dual throughput sparkline (Rx area+line, Tx line).
-			pts := snap.NetHistory
-			if len(pts) < 2 {
-				now := snap.Taken
-				if now.IsZero() {
-					now = c.Now()
-				}
-				pts = []sysmon.NetHistoryPoint{
-					{At: now.Add(-2 * time.Second), RxBytesPerSec: net.RxBytesPerSec, TxBytesPerSec: net.TxBytesPerSec},
-					{At: now, RxBytesPerSec: net.RxBytesPerSec, TxBytesPerSec: net.TxBytesPerSec},
-				}
-			}
-			n := len(pts)
-			xs := normalizeTimeAxis(pts, func(pt sysmon.NetHistoryPoint) time.Time { return pt.At }, 60.0, 0.001)
-			ysRx := make([]float32, n)
-			ysTx := make([]float32, n)
-			for i, pt := range pts {
-				ysRx[i] = float32(min(max(pt.RxBytesPerSec/peakRate, 0), 1))
-				ysTx[i] = float32(min(max(pt.TxBytesPerSec/peakRate, 0), 1))
-			}
-
-			ui.Box(c.Key("resources-net-sparkline")).Height(52).Radius(8).Clip().
-				Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).
-				Draw(func(p *ui.Painter, r ui.Rect) {
-					if r.W <= 4 || r.H <= 4 {
-						return
-					}
-					pad := float32(4)
-					plot := ui.Rect{X: r.X + pad, Y: r.Y + pad, W: r.W - pad*2, H: r.H - pad*2}
-					midY := plot.Y + plot.H*0.5
-					p.Fill(ui.Rect{X: plot.X, Y: midY, W: plot.W, H: 1}, pal.Line, 0)
-					if rxArea := chart.Area(plot, xs, nil, ysRx, chart.CurveMonotone); rxArea != nil {
-						p.FillPathGradient(rxArea, ui.LinearGradient{
-							From:  t.Success.Alpha(0.24),
-							To:    t.Success.Alpha(0.02),
-							Angle: 180,
-						})
-					}
-					if rxLine := chart.Line(plot, xs, ysRx, chart.CurveMonotone); rxLine != nil {
-						p.StrokePath(rxLine, 1.75, t.Success)
-					}
-					if txLine := chart.Line(plot, xs, ysTx, chart.CurveMonotone); txLine != nil {
-						p.StrokePath(txLine, 1.5, pal.Info)
-					}
-				})
-		})
-
-		// Session cumulative totals footer.
-		ui.Box(c).Padding(9, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-			clipped(c, locales.ResourcesNetSession(
-				formatResourcesMem(net.RxSession),
-				formatResourcesMem(net.TxSession),
-			)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
+		}, func() {
+			ui.Box().Style(style.Padding(2, 16, 14, 16)).Children(func() {
+				ui.Text(locales.ResourcesNetIdle()).Style(style.FontSize(12), style.TextColor(pal.TextFaint))
+			})
 		})
 	})
 }
 
-func devCategoryBucketVisual(t *ui.Theme, cat sysmon.DevCategory) (ui.Color, string) {
-	pal := Colors(t)
+func devCategoryBucketVisual(cat sysmon.DevCategory) (style.Color, string) {
 	switch cat {
 	case sysmon.CatModels:
-		return t.Warning, locales.ResourcesDevCatModels()
+		return style.Palette.Warning, locales.ResourcesDevCatModels()
 	case sysmon.CatEditorLSP:
 		return pal.Info, locales.ResourcesDevCatEditors()
 	case sysmon.CatDocker:
 		return Accent, locales.ResourcesDevCatDocker()
 	case sysmon.CatDevServer, sysmon.CatDatabase:
-		return t.Success, locales.ResourcesDevCatServers()
+		return style.Palette.Success, locales.ResourcesDevCatServers()
 	default:
 		return pal.TextFaint, ""
 	}
 }
 
-func (a *App) resourcesDevStackCard(c *ui.Context, dev sysmon.DevStackSummary) {
-	t := c.Theme()
-	pal := Colors(t)
-
-	// Merge DevServer and Database into a single "Dev servers & DBs" bucket matching Sketch 162.
-	type bucket struct {
+func (a *App) resourcesDevStackCard() {
+	type devBucket struct {
 		cat   sysmon.DevCategory
 		label string
-		color ui.Color
+		color style.Color
 		bytes uint64
 	}
-	var modelsBytes, editorsBytes, dockerBytes, serversBytes uint64
-	for _, cat := range dev.Categories {
-		switch cat.Category {
-		case sysmon.CatModels:
-			modelsBytes += cat.MemBytes
-		case sysmon.CatEditorLSP:
-			editorsBytes += cat.MemBytes
-		case sysmon.CatDocker:
-			dockerBytes += cat.MemBytes
-		case sysmon.CatDevServer, sysmon.CatDatabase:
-			serversBytes += cat.MemBytes
-		}
+	type devStackModel struct {
+		memBytes uint64
+		total    uint64
+		buckets  []devBucket
+		byCat    map[sysmon.DevCategory]devBucket
 	}
-	var buckets []bucket
-	for _, entry := range []struct {
-		cat   sysmon.DevCategory
-		bytes uint64
-	}{
-		{sysmon.CatModels, modelsBytes},
-		{sysmon.CatEditorLSP, editorsBytes},
-		{sysmon.CatDocker, dockerBytes},
-		{sysmon.CatDevServer, serversBytes},
-	} {
-		if entry.bytes > 0 {
-			col, lbl := devCategoryBucketVisual(t, entry.cat)
-			buckets = append(buckets, bucket{cat: entry.cat, label: lbl, color: col, bytes: entry.bytes})
-		}
-	}
-	slices.SortStableFunc(buckets, func(x, y bucket) int { return cmp.Compare(y.bytes, x.bytes) })
 
-	ui.Column(c.Key("resources-devstack-card")).Radius(12).Clip().Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Row(c).Padding(14, 16, 8, 16).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.ResourcesDevStackTitle()).FontSize(14).FontWeight(600).
-				Grow(1).MinWidth(0).SingleLine()
-			if dev.MemBytes > 0 {
-				ui.Text(c, formatResourcesMem(dev.MemBytes)).Font(FontMono).FontSize(12).
-					TextColor(t.TextMuted).Shrink(0).SingleLine()
+	devMemo := ui.NewMemo(func() *devStackModel {
+		a.readResources()
+		if a.Resources == nil {
+			return &devStackModel{}
+		}
+		dev := a.Resources.DevStack
+		var modelsBytes, editorsBytes, dockerBytes, serversBytes uint64
+		for _, cat := range dev.Categories {
+			switch cat.Category {
+			case sysmon.CatModels:
+				modelsBytes += cat.MemBytes
+			case sysmon.CatEditorLSP:
+				editorsBytes += cat.MemBytes
+			case sysmon.CatDocker:
+				dockerBytes += cat.MemBytes
+			case sysmon.CatDevServer, sysmon.CatDatabase:
+				serversBytes += cat.MemBytes
 			}
+		}
+		var buckets []devBucket
+		byCat := make(map[sysmon.DevCategory]devBucket, 4)
+		var total uint64
+		for _, entry := range []struct {
+			cat   sysmon.DevCategory
+			bytes uint64
+		}{
+			{sysmon.CatModels, modelsBytes},
+			{sysmon.CatEditorLSP, editorsBytes},
+			{sysmon.CatDocker, dockerBytes},
+			{sysmon.CatDevServer, serversBytes},
+		} {
+			if entry.bytes > 0 {
+				col, lbl := devCategoryBucketVisual(entry.cat)
+				b := devBucket{cat: entry.cat, label: lbl, color: col, bytes: entry.bytes}
+				buckets = append(buckets, b)
+				byCat[entry.cat] = b
+				total += entry.bytes
+			}
+		}
+		slices.SortStableFunc(buckets, func(x, y devBucket) int { return cmp.Compare(y.bytes, x.bytes) })
+		return &devStackModel{memBytes: dev.MemBytes, total: total, buckets: buckets, byCat: byCat}
+	})
+
+	ui.Column().Key("resources-devstack-card").Style(style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
+		ui.Row().Style(style.Padding(14, 16, 8, 16), style.Gap(8), style.Align(style.Center)).Children(func() {
+			ui.Text(locales.ResourcesDevStackTitle()).Style(style.FontSize(14), style.FontWeight(600), style.Grow(1), style.MinWidth(0), style.SingleLine(true))
+			ui.Show(func() bool { return devMemo.Get().memBytes > 0 }, func() {
+				ui.Text(func() string { return formatResourcesMem(devMemo.Get().memBytes) }).
+					Style(style.Font(FontMono), style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.NoShrink(true), style.SingleLine(true)).ContentTransition(numericTransition)
+			})
 		})
 
-		ui.Column(c).Padding(2, 0, 10, 0).Gap(8).Children(func() {
-			if len(buckets) == 0 {
-				ui.Box(c).Padding(0, 16, 4, 16).Children(func() {
-					ui.Text(c, locales.ResourcesDevStackEmpty()).FontSize(12).TextColor(pal.TextFaint).Wrap()
-				})
-				return
-			}
-
-			var total uint64
-			for _, b := range buckets {
-				total += b.bytes
-			}
-
-			// Proportional stacked bar.
-			ui.Box(c).Padding(0, 16).Children(func() {
-				ui.Box(c).Height(7).Radius(3.5).Clip().Background(pal.Muted).Draw(func(p *ui.Painter, r ui.Rect) {
-					if r.W <= 0 || total == 0 {
-						return
-					}
-					x := r.X
-					for i, b := range buckets {
-						w := float32(float64(b.bytes)/float64(total)) * r.W
-						if i == len(buckets)-1 {
-							w = r.X + r.W - x
+		ui.Column().Style(style.Padding(2, 0, 10, 0), style.Gap(8)).Children(func() {
+			ui.Show(func() bool { return len(devMemo.Get().buckets) > 0 }, func() {
+				// Proportional stacked bar.
+				ui.Box().Style(style.Padding(0, 16)).Children(func() {
+					barBox := ui.Box().Style(style.Height(7), style.Radius(3.5), style.Overflow(style.Clip), style.Background(pal.Muted)).Draw(func(p *ui.Painter, r ui.Rect) {
+						d := devMemo.Peek()
+						if r.W <= 0 || d.total == 0 {
+							return
 						}
-						if w <= 0 {
-							continue
-						}
-						p.Fill(ui.Rect{X: x, Y: r.Y, W: w, H: r.H}, b.color, 0)
-						x += w
-					}
-				})
-			})
-
-			ui.Column(c).Padding(0, 10).Gap(2).Children(func() {
-				for _, b := range buckets {
-					cat := b.cat
-					active := a.resourcesProcCatFilter == cat
-					row := ui.ButtonBase(c.Key("resources-devcat-"+strconv.Itoa(int(cat)))).Row().
-						Gap(7).Padding(4, 6).Radius(6).AlignItems(ui.Center).
-						Label(b.label).OnClick(func() {
-						if a.resourcesProcCatFilter == cat {
-							a.resourcesProcCatFilter = sysmon.CatOther
-						} else {
-							a.resourcesProcCatFilter = cat
-							a.resourcesProcTab = 0
+						x := r.X
+						for i, b := range d.buckets {
+							w := float32(float64(b.bytes)/float64(d.total)) * r.W
+							if i == len(d.buckets)-1 {
+								w = r.X + r.W - x
+							}
+							if w <= 0 {
+								continue
+							}
+							p.Fill(ui.Rect{X: x, Y: r.Y, W: w, H: r.H}, b.color, 0)
+							x += w
 						}
 					})
-					lblCol := t.TextMuted
-					valCol := t.Text
-					if active {
-						row.Background(pal.AccentSoft)
-						lblCol = t.Text
-					} else if row.Hovered() {
-						row.Background(pal.RowHover)
-						lblCol = t.Text
-					}
-					row.Children(func() {
-						ui.Box(c).Size(6, 6).Radius(3).Background(b.color).Shrink(0)
-						clipped(c, b.label).FontSize(12).FontWeight(500).TextColor(lblCol).Grow(1).MinWidth(0)
-						ui.Text(c, formatResourcesMem(b.bytes)).Font(FontMono).FontSize(12).TextColor(valCol).Shrink(0).SingleLine()
+					ui.Effect(func() {
+						_ = devMemo.Get()
+						barBox.Repaint()
 					})
-				}
+				})
+
+				ui.Column().Style(style.Padding(0, 10), style.Gap(2)).Children(func() {
+					ui.For(func() []devBucket { return devMemo.Get().buckets },
+						func(b devBucket) sysmon.DevCategory { return b.cat },
+						func(b devBucket) {
+							cat := b.cat
+							isActive := func() bool {
+								a.readResources()
+								return a.resourcesProcCatFilter == cat
+							}
+							isInactive := func() bool { return !isActive() }
+							row := ui.ButtonBase().Key("resources-devcat-"+strconv.Itoa(int(cat))).Style(
+								style.Direction(style.Horizontal), style.Gap(7), style.Padding(4, 6), style.Radius(6), style.Align(style.Center),
+								style.When(isInactive, style.TextColor(style.Palette.TextMuted), style.Hover(style.Background(pal.RowHover), style.TextColor(style.Palette.Text))),
+								style.When(isActive, style.Background(pal.AccentSoft), style.TextColor(style.Palette.Text)),
+								colorFade,
+							).Label(b.label).OnClick(func() {
+								if a.resourcesProcCatFilter == cat {
+									a.resourcesProcCatFilter = sysmon.CatOther
+								} else {
+									a.resourcesProcCatFilter = cat
+									a.resourcesProcTab = 0
+								}
+								a.NotifyResources()
+							})
+							row.Children(func() {
+								ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(b.color), style.NoShrink(true))
+								clipped(b.label).Style(style.FontSize(12), style.FontWeight(500), style.Grow(1), style.MinWidth(0))
+								ui.Text(func() string {
+									if cur, ok := devMemo.Get().byCat[cat]; ok {
+										return formatResourcesMem(cur.bytes)
+									}
+									return formatResourcesMem(0)
+								}).Style(style.Font(FontMono), style.FontSize(12), style.TextColor(style.Palette.Text), style.NoShrink(true), style.SingleLine(true))
+							})
+						})
+				})
+			}, func() {
+				ui.Box().Style(style.Padding(0, 16, 4, 16)).Children(func() {
+					ui.Text(locales.ResourcesDevStackEmpty()).Style(style.FontSize(12), style.TextColor(pal.TextFaint))
+				})
 			})
 		})
 	})
 }
 
-func resourcesThermalPill(c *ui.Context, state sysmon.ThermalState) {
-	pal := Colors(c.Theme())
-	var bg, fg ui.Color
+func resourcesThermalPill(state sysmon.ThermalState) {
+	var bg, fg style.Color
 	var label string
 	switch state {
 	case sysmon.ThermalNominal:
@@ -2036,47 +2682,51 @@ func resourcesThermalPill(c *ui.Context, state sysmon.ThermalState) {
 	default:
 		return
 	}
-	ui.Box(c).Padding(2, 8).Radius(6).Background(bg).Shrink(0).Children(func() {
-		ui.Text(c, label).FontSize(11).FontWeight(500).TextColor(fg).SingleLine()
+	ui.Box().Style(style.Padding(2, 8), style.Radius(6), style.Background(bg), style.NoShrink(true)).Children(func() {
+		ui.Text(label).Style(style.FontSize(11), style.FontWeight(500), style.TextColor(fg), style.SingleLine(true))
 	})
 }
 
-func resourcesLegendDot(c *ui.Context, color ui.Color, label string) {
-	ui.Row(c).Gap(5).AlignItems(ui.Center).Shrink(0).Children(func() {
-		ui.Box(c).Size(7, 7).Radius(3.5).Background(color).Shrink(0)
-		ui.Text(c, label).FontSize(11.5).TextColor(c.Theme().TextMuted).SingleLine()
+func resourcesLegendDot[V ui.StringValue](color style.Color, label V) {
+	ui.Row().Style(style.Gap(5), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+		ui.Box().Style(style.Width(7), style.Height(7), style.Radius(3.5), style.Background(color), style.NoShrink(true))
+		ui.Text(label).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 	})
 }
 
-func resourcesBreakdownRow(c *ui.Context, dot ui.Color, label, value string) {
-	t := c.Theme()
-	ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Size(6, 6).Radius(3).Background(dot).Shrink(0)
-		clipped(c, label).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
-		ui.Text(c, value).Font(FontMono).FontSize(12).TextColor(t.Text).Shrink(0).SingleLine()
+func resourcesBreakdownRowReactive(dot func() style.Color, label string, value func() string) {
+	ui.Row().Style(style.Gap(7), style.Align(style.Center)).Children(func() {
+		ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(dot), style.NoShrink(true), colorFade)
+		clipped(label).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0))
+		ui.Text(value).Style(style.Font(FontMono), style.FontSize(12), style.TextColor(style.Palette.Text), style.NoShrink(true), style.SingleLine(true)).ContentTransition(numericTransition)
 	})
 }
 
-func resourcesMiniBar(c *ui.Context, pct float64, color ui.Color, h float32) {
-	pal := Colors(c.Theme())
-	p := clampPct(pct)
+func resourcesMiniBarReactive(getPct func() float64, getColor func() style.Color, h float32) {
 	r := h / 2
-	ui.Box(c).Height(h).Radius(r).Clip().Background(pal.Muted).Draw(func(painter *ui.Painter, rect ui.Rect) {
-		if rect.W <= 0 || p <= 0.1 {
+	var curPct float64
+	var curColor style.Color
+	barBox := ui.Box().Style(style.Height(h), style.Radius(r), style.Overflow(style.Clip), style.Background(pal.Muted)).Draw(func(painter *ui.Painter, rect ui.Rect) {
+		if rect.W <= 0 || curPct <= 0.1 {
 			return
 		}
-		w := float32(p/100.0) * rect.W
+		w := float32(curPct/100.0) * rect.W
 		if w < h {
 			w = h
 		}
 		if w > rect.W {
 			w = rect.W
 		}
-		painter.Fill(ui.Rect{X: rect.X, Y: rect.Y, W: w, H: rect.H}, color, r)
+		painter.Fill(ui.Rect{X: rect.X, Y: rect.Y, W: w, H: rect.H}, curColor, r)
+	})
+	ui.Effect(func() {
+		curPct = clampPct(getPct())
+		curColor = getColor()
+		barBox.Repaint()
 	})
 }
 
-func devCategoryBadgeColors(pal Palette, cat sysmon.DevCategory) (bg, fg ui.Color) {
+func devCategoryBadgeColors(pal Palette, cat sysmon.DevCategory) (bg, fg style.Color) {
 	switch cat {
 	case sysmon.CatModels:
 		return pal.WarningSoft, pal.WarningText
@@ -2102,18 +2752,18 @@ func resourcesDiskPressure(usedPercent float64) sysmon.MemoryPressure {
 	}
 }
 
-func resourcesPressureColor(t *ui.Theme, p sysmon.MemoryPressure) ui.Color {
+func resourcesPressureColor(p sysmon.MemoryPressure) style.Color {
 	switch p {
 	case sysmon.PressureWarning:
-		return t.Warning
+		return style.Palette.Warning
 	case sysmon.PressureCritical:
-		return t.Danger
+		return style.Palette.Danger
 	default:
-		return t.Success
+		return style.Palette.Success
 	}
 }
 
-func resourcesPressurePillColors(pal Palette, p sysmon.MemoryPressure) (bg, fg ui.Color) {
+func resourcesPressurePillColors(pal Palette, p sysmon.MemoryPressure) (bg, fg style.Color) {
 	switch p {
 	case sysmon.PressureWarning:
 		return pal.WarningSoft, pal.WarningText

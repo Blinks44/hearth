@@ -15,10 +15,13 @@ const STACK = [
   { name: "docker", label: "Docker", hasDark: false },
   { name: "kubernetes", label: "Kubernetes", hasDark: false },
   { name: "postgresql", label: "PostgreSQL", hasDark: false },
+  { name: "mongodb", label: "MongoDB", hasDark: false },
+  { name: "clickhouse", label: "ClickHouse", hasDark: true },
   { name: "claude", label: "Claude", hasDark: false },
   { name: "openai", label: "Codex", hasDark: true },
   { name: "cursor", label: "Cursor", hasDark: true },
-  { name: "git", label: "Git", hasDark: false },
+  { name: "github", label: "GitHub", hasDark: true },
+  { name: "gitlab", label: "GitLab", hasDark: false },
 ] as const;
 
 export function EcosystemStrip({ theme }: EcosystemStripProps) {

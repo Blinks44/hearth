@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/kube"
@@ -20,6 +21,8 @@ type kvRow struct {
 	id      int
 	key     string
 	value   string
+	keySig  *ui.Signal[string]
+	valSig  *ui.Signal[string]
 	origKey string
 	origVal string
 	isNew   bool
@@ -38,6 +41,21 @@ type kvEditorState struct {
 	stop      func()
 	rows      []kvRow
 	nextID    int
+	rowsSig   *ui.Signal[uint64]
+	dirtySig  *ui.Signal[uint64]
+}
+
+func (k *kvEditorState) bumpRows() {
+	if k.rowsSig != nil {
+		k.rowsSig.Update(func(v uint64) uint64 { return v + 1 })
+	}
+	k.bumpDirty()
+}
+
+func (k *kvEditorState) bumpDirty() {
+	if k.dirtySig != nil {
+		k.dirtySig.Update(func(v uint64) uint64 { return v + 1 })
+	}
 }
 
 func (k *kvEditorState) reset() {
@@ -47,6 +65,9 @@ func (k *kvEditorState) reset() {
 	for i := range k.rows {
 		k.rows[i].value = ""
 		k.rows[i].origVal = ""
+		if k.rows[i].valSig != nil {
+			k.rows[i].valSig.Set("")
+		}
 	}
 	*k = kvEditorState{}
 }
@@ -68,9 +89,11 @@ func (a *App) startConfigMapKVEdit(item kube.Resource) {
 			st.nextID++
 			st.rows = append(st.rows, kvRow{id: st.nextID, key: key, origKey: key})
 		}
+		a.NotifyKube()
 		return
 	}
 	st.loading = true
+	a.NotifyKube()
 	in, _ := cliCopy(a.cliState(), "kubectl")
 	t := kube.Target{Kubectl: in.Path, Context: a.router.Query("context")}
 	uid := item.UID
@@ -82,6 +105,7 @@ func (a *App) startConfigMapKVEdit(item kube.Resource) {
 		st.stop = nil
 		if err != nil {
 			st.loadErr = locales.KubeKvReadFailed(err.Error())
+			a.NotifyKube()
 			return
 		}
 		keys := slices.Sorted(maps.Keys(data))
@@ -95,6 +119,8 @@ func (a *App) startConfigMapKVEdit(item kube.Resource) {
 				origVal: data[key],
 			})
 		}
+		st.bumpRows()
+		a.NotifyKube()
 	})
 }
 
@@ -114,11 +140,13 @@ func (a *App) startSecretKVEdit(secret kube.Secret) {
 			origKey: key.Name,
 		})
 	}
+	a.NotifyKube()
 }
 
 func (k *kvEditorState) addRow() {
 	k.nextID++
 	k.rows = append(k.rows, kvRow{id: k.nextID, isNew: true, touched: true})
+	k.bumpRows()
 }
 
 func (k *kvEditorState) buildChanges() (ops.KubeKVChanges, int, string) {
@@ -170,48 +198,67 @@ func (k *kvEditorState) buildChanges() (ops.KubeKVChanges, int, string) {
 	return changes, count, ""
 }
 
-func (a *App) renderKVEditor(c *ui.Context, immutable bool) {
+func (a *App) renderKVEditor(immutable bool) {
 	st := &a.cluster.kv
-	t := c.Theme()
-	pal := Colors(t)
 	isSecret := st.kind == "Secret"
+	rowsSig := initSig(&st.rowsSig, uint64(0))
+	dirtySig := initSig(&st.dirtySig, uint64(0))
 
-	ui.Column(c.Key("kv-editor-"+st.uid)).Gap(10).Padding(0, 16, 12, 16).Children(func() {
+	discard := func() {
+		st.reset()
+		a.NotifyKube()
+	}
+
+	ui.Column().Key("kv-editor-"+st.uid).Style(s.Gap(10), s.Padding(0, 16, 12, 16)).Children(func() {
 		if immutable {
-			warningRow(c, locales.KubeKvImmutable())
+			warningRow(locales.KubeKvImmutable())
 			return
 		}
 		if st.loading {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Spinner(c).Size(14, 14)
-				ui.Text(c, locales.KubeKvLoading()).FontSize(12).TextColor(t.TextMuted)
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Spinner().Style(s.Width(14), s.Height(14))
+				ui.Text(locales.KubeKvLoading()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 			})
 			return
 		}
 		if st.loadErr != "" {
-			warningRow(c, st.loadErr)
-			ui.Button(c.Key("kv-close-err"), locales.KubeKvDiscard()).Height(podActionHeight).OnClick(st.reset)
+			warningRow(st.loadErr)
+			ui.Button(locales.KubeKvDiscard()).Key("kv-close-err").Style(s.Height(podActionHeight)).OnClick(discard)
 			return
 		}
 
 		if isSecret {
-			ui.Row(c).AlignItems(ui.Center).Gap(8).Padding(8, 10).Radius(8).Background(pal.InfoSoft).Children(func() {
-				ui.Icon(c, Icon("info")).Size(14, 14).Shrink(0).TextColor(pal.Info)
-				ui.Text(c, locales.KubeKvSecretMasked()).FontSize(11.5).TextColor(pal.InfoText).MinWidth(0).Wrap()
+			ui.Row().Style(s.Align(s.Center), s.Gap(8), s.Padding(8, 10), s.Radius(8), s.Background(pal.InfoSoft)).Children(func() {
+				ui.Icon(Icon("info")).Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(pal.Info))
+				ui.Text(locales.KubeKvSecretMasked()).Style(s.FontSize(11.5), s.TextColor(pal.InfoText), s.MinWidth(0))
 			})
 		}
 
-		ui.Column(c).Gap(8).Children(func() {
-			for i := range st.rows {
-				r := &st.rows[i]
-				if r.deleted {
-					continue
+		ui.Column().Style(s.Gap(8)).Children(func() {
+			ui.For(func() []int {
+				rowsSig.Get()
+				var indices []int
+				for i := range st.rows {
+					if !st.rows[i].deleted {
+						indices = append(indices, i)
+					}
 				}
+				return indices
+			}, func(i int) int { return st.rows[i].id }, func(i int) {
+				r := &st.rows[i]
 				rowKey := "kv-row-" + strconv.Itoa(r.id)
-				ui.Row(c.Key(rowKey)).Gap(8).AlignItems(ui.Center).Children(func() {
-					keyInput := ui.TextInput(c.Key(rowKey+"-k"), &r.key).
-						Placeholder(locales.KubeKvNewKey()).Label(locales.KubeKvKey()).
-						Height(podActionHeight).Width(150)
+				keySig := initSig(&r.keySig, r.key)
+				valSig := initSig(&r.valSig, r.value)
+				ui.Row().Key(rowKey).Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+					keyInput := ui.TextInput(keySig).
+						Placeholder(locales.KubeKvNewKey()).
+						OnChange(func() {
+							r.key = keySig.Peek()
+							st.bumpDirty()
+						}).
+						Key(rowKey+"-k").
+						Label(locales.KubeKvKey()).
+						Style(s.Height(podActionHeight), s.Width(150))
 					if isSecret && !r.isNew {
 						keyInput.Disabled(true)
 					}
@@ -219,45 +266,56 @@ func (a *App) renderKVEditor(c *ui.Context, immutable bool) {
 					if isSecret && !r.isNew {
 						valPlaceholder = locales.KubeKvSecretPlaceholder()
 					}
-					valInput := ui.TextInput(c.Key(rowKey+"-v"), &r.value).
-						Placeholder(valPlaceholder).Label(locales.KubeKvValue()).
-						Height(podActionHeight).Grow(1)
-					if valInput.Changed() {
-						r.touched = true
-					}
-					iconButton(c.Key(rowKey+"-del"), "trash-2", locales.KubeKvDelete()).
-						Size(podActionHeight, podActionHeight).OnClick(func() {
+					ui.TextInput(valSig).
+						Placeholder(valPlaceholder).
+						OnChange(func() {
+							r.value = valSig.Peek()
+							r.touched = true
+							st.bumpDirty()
+						}).
+						Key(rowKey+"-v").
+						Label(locales.KubeKvValue()).
+						Style(s.Height(podActionHeight), s.Grow(1))
+					iconButton("trash-2", locales.KubeKvDelete()).
+						Style(s.Width(podActionHeight), s.Height(podActionHeight)).OnClick(func() {
 						r.deleted = true
 						r.value = ""
+						valSig.Set("")
+						st.bumpRows()
 					})
 				})
-			}
+			})
 		})
 
-		changes, changeCount, validErr := st.buildChanges()
-		if validErr != "" {
-			ui.Text(c, validErr).FontSize(11.5).TextColor(pal.DangerText).Wrap()
-		}
-
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-			kubeActionButton(c.Key("kv-add-row"), "plus", locales.KubeKvAdd(), podActionHeight).OnClick(st.addRow)
-			ui.Box(c).Grow(1)
-			if changeCount > 0 && validErr == "" {
-				ui.Text(c, locales.KubeKvUnsaved(changeCount)).FontSize(11.5).TextColor(pal.WarningText).SingleLine()
+		ui.Dynamic(func() {
+			dirtySig.Get()
+			a.readOps()
+			changes, changeCount, validErr := st.buildChanges()
+			if validErr != "" {
+				ui.Text(validErr).Style(s.FontSize(11.5), s.TextColor(pal.DangerText))
 			}
-			ui.Button(c.Key("kv-discard"), locales.KubeKvDiscard()).Height(podActionHeight).OnClick(st.reset)
-			ui.PrimaryButton(c.Key("kv-apply"), locales.KubeKvApply()).Height(podActionHeight).
-				Disabled(changeCount == 0 || validErr != "" || a.BuildPlan == nil || a.op.running()).
-				OnClick(func() {
-					ref := a.resourceRef(st.kind, st.namespace, st.name, st.uid)
-					ch := changes
-					a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
-						return ops.PlanKubeKVUpdate(context.Background(), run.Exec{}, env, ref, ch)
-					}, a.proposeThen(func() {
-						st.reset()
-						a.cluster.refresh++
-					}))
-				})
+
+			ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
+				kubeActionButton("plus", locales.KubeKvAdd(), podActionHeight).Key("kv-add").OnClick(st.addRow)
+				ui.Box().Style(s.Grow(1))
+				if changeCount > 0 && validErr == "" {
+					ui.Text(locales.KubeKvUnsaved(changeCount)).Style(s.FontSize(11.5), s.TextColor(pal.WarningText), s.SingleLine(true))
+				}
+				ui.Button(locales.KubeKvDiscard()).Key("kv-discard").Style(s.Height(podActionHeight)).OnClick(discard)
+				ui.PrimaryButton(locales.KubeKvApply()).Key("kv-apply").Style(s.Height(podActionHeight)).
+					Disabled(changeCount == 0 || validErr != "" || a.BuildPlan == nil || a.op.running()).
+					OnClick(func() {
+						ref := a.resourceRef(st.kind, st.namespace, st.name, st.uid)
+						ch := changes
+						a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+							return ops.PlanKubeKVUpdate(context.Background(), run.Exec{}, env, ref, ch)
+						}, a.proposeThen(func() {
+							st.reset()
+							a.cluster.refresh++
+							a.NotifyKube()
+						}))
+					})
+			})
 		})
 	})
 }

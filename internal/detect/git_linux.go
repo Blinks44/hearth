@@ -7,8 +7,9 @@ import (
 )
 
 const (
-	gitExe = "git"
-	ghExe  = "gh"
+	gitExe  = "git"
+	ghExe   = "gh"
+	glabExe = "glab"
 )
 
 // gitStub reports a stand-in git; Linux has none.
@@ -20,4 +21,12 @@ func ghConfigDir(env sysenv.Env, home string) string {
 		return dir
 	}
 	return filepath.Join(or(env.Get("XDG_CONFIG_HOME"), filepath.Join(home, ".config")), "gh")
+}
+
+// glabConfigDirs returns candidate directories where GitLab CLI keeps config.yml.
+func glabConfigDirs(env sysenv.Env, home string) []string {
+	if dir := env.Get("GLAB_CONFIG_DIR"); dir != "" {
+		return []string{dir}
+	}
+	return []string{filepath.Join(or(env.Get("XDG_CONFIG_HOME"), filepath.Join(home, ".config")), "glab-cli")}
 }

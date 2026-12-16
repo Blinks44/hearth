@@ -60,6 +60,18 @@ func PackageManaged(id string) bool {
 	return slices.Contains([]string{"brew", "winget", "choco", "scoop", "apt", "dnf", "zypper", "pacman", "apk", "snap", "flatpak"}, id)
 }
 
+// CanPackageAction reports cheaply whether Hearth can run action on a single
+// package pkg of m without allocating steps, notes, or verification closures.
+func CanPackageAction(action PackageAction, m inventory.PackageManager, pkg inventory.SystemPackage) bool {
+	if !PackageManaged(m.ID) || !packageName.MatchString(packageRef(m.ID, pkg)) {
+		return false
+	}
+	if action == PackageUninstall && slices.Contains(managerPackages[m.ID], strings.ToLower(pkg.Name)) {
+		return false
+	}
+	return true
+}
+
 // PackagePlan returns the plan that does action to pkgs, packages of m,
 // through m itself; ok is false when Hearth cannot do it through m.
 func PackagePlan(action PackageAction, m inventory.PackageManager, pkgs []inventory.SystemPackage, reread Reread) (p Plan, ok bool) {

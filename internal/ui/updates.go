@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/i18n"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -124,8 +125,8 @@ func hasPackageManager(s *inventory.Snapshot, id string) bool {
 // updateGroups are what can be updated: the versions of tools, fixes then
 // new lines, then the packages by manager, Homebrew's formulas apart from
 // its apps.
-func (a *App) updateGroups(c *ui.Context) []updateGroup {
-	now := c.Now()
+func (a *App) updateGroups() []updateGroup {
+	now := a.now()
 	lists := a.updateLists()
 	key := updatesMemoKey{
 		snapshot:       sigSnapshot(a.Snapshot),
@@ -339,6 +340,7 @@ func (a *App) pinUpdate(prefKey string) {
 		return strings.HasPrefix(entry, prefix)
 	})
 	a.savePreferences()
+	a.Notify()
 }
 
 func (a *App) unpinUpdate(prefKey string) {
@@ -346,6 +348,7 @@ func (a *App) unpinUpdate(prefKey string) {
 		return entry == prefKey
 	})
 	a.savePreferences()
+	a.Notify()
 }
 
 func (a *App) ignoreUpdate(prefKey, target string) {
@@ -357,6 +360,7 @@ func (a *App) ignoreUpdate(prefKey, target string) {
 		a.UpdatesIgnored = append(a.UpdatesIgnored, entry)
 	}
 	a.savePreferences()
+	a.Notify()
 }
 
 func (a *App) restoreIgnoredUpdate(entry string) {
@@ -364,12 +368,14 @@ func (a *App) restoreIgnoredUpdate(entry string) {
 		return v == entry
 	})
 	a.savePreferences()
+	a.Notify()
 }
 
 func (a *App) resetAllPinnedIgnored() {
 	a.UpdatesPinned = nil
 	a.UpdatesIgnored = nil
 	a.savePreferences()
+	a.Notify()
 }
 
 func isHearthCask(pkg inventory.SystemPackage) bool {
@@ -439,145 +445,251 @@ func updateRowMatches(g updateGroup, r updateRow, filter string) bool {
 	return strings.Contains(strings.ToLower(strings.Join(parts, " ")), filter)
 }
 
-func (a *App) updatesView(c *ui.Context, p page) {
-	ui.Column(c).Fill().Children(func() {
-		t := c.Theme()
-		pal := Colors(t)
-		groups := a.updateGroups(c)
-		visibleGroups := a.visibleUpdateGroups(groups)
-		var chosen []updateRow
-		for _, g := range visibleGroups {
-			for _, r := range g.rows {
-				if a.updateChosen(r) {
-					chosen = append(chosen, r)
-				}
-			}
-		}
-		nv, np := updateCounts(groups)
-		heldN := len(a.UpdatesPinned) + len(a.UpdatesIgnored)
-		checking := a.updatesChecking()
-		freshness := ""
-		if checking {
-			freshness = locales.Checking()
-		} else if when := a.updatesChecked(); !when.IsZero() {
-			freshness = locales.ProblemsChecked() + " " + ago(c, when)
-		}
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
+type updatesTabCounts struct {
+	nv, np, heldN int
+}
+
+type updatesBodyMode int
+
+const (
+	updatesModePinned updatesBodyMode = iota
+	updatesModeWaiting
+	updatesModeContent
+)
+
+func (a *App) updatesView(p page) {
+	tabSig := boundSignal(func() int {
+		a.readGeneral()
+		return a.updatesTab
+	}, func(v int) {
+		a.updatesTab = v
+		a.Notify()
+	})
+	filterSig := boundSignal(func() string {
+		a.readGeneral()
+		return a.updatesFilter
+	}, func(v string) {
+		a.updatesFilter = v
+		a.Notify()
+	})
+	isNarrow := narrowReader()
+
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		a.headerWith(p.title(), p.subtitle(), headerExtras{
 			before: func() {
-				headerFreshness(c, checking, freshness)
+				headerFreshness(
+					func() bool {
+						a.readSnap()
+						a.readGeneral()
+						return a.updatesChecking()
+					},
+					func() string {
+						a.readSnap()
+						a.readGeneral()
+						if a.updatesChecking() {
+							return locales.Checking()
+						}
+						if when := a.updatesChecked(); !when.IsZero() {
+							return locales.ProblemsChecked() + " " + ago(when)
+						}
+						return ""
+					},
+				)
 			},
 			after: func() {
-				a.checkUpdatesButton(c)
-				a.updateButton(c, chosen)
+				a.checkUpdatesButton()
+				a.updateButton()
 			},
 			help: func() {
-				helpSection(c, locales.CleanupAtOnce(), "", true, func() {
-					helpRow(c, locales.UpdatesAtOnceRow(), locales.UpdatesAtOnceCaption(), true)
-					if hasPackageManager(a.Snapshot, "brew") {
-						helpRow(c, locales.UpdatesNeededDepsRow(), locales.UpdatesNeededDepsCaption(), false)
-					}
+				helpSection(locales.CleanupAtOnce(), "", true, func() {
+					helpRow(locales.UpdatesAtOnceRow(), locales.UpdatesAtOnceCaption(), true)
+					ui.Show(func() bool {
+						a.readSnap()
+						return hasPackageManager(a.Snapshot, "brew")
+					}, func() {
+						helpRow(locales.UpdatesNeededDepsRow(), locales.UpdatesNeededDepsCaption(), false)
+					})
 				})
-				helpSection(c, locales.CleanupYourChoice(), "", false, func() {
-					helpRow(c, locales.UpdatesLinesRow(), locales.UpdatesLineCaption(), true)
-					helpRow(c, locales.UpdatesAppsRow(), locales.UpdatesAppsCaption(), false)
-					helpRow(c, locales.UpdatesDepsRow(), locales.UpdatesDepsCaption(), false)
+				helpSection(locales.CleanupYourChoice(), "", false, func() {
+					helpRow(locales.UpdatesLinesRow(), locales.UpdatesLineCaption(), true)
+					helpRow(locales.UpdatesAppsRow(), locales.UpdatesAppsCaption(), false)
+					helpRow(locales.UpdatesDepsRow(), locales.UpdatesDepsCaption(), false)
 				})
-				helpSection(c, locales.CleanupNotOffered(), "", false, func() {
-					helpRow(c, locales.UpdatesPinnedRow(), locales.UpdatesPinnedCaption(), true)
-					helpRow(c, locales.UpdatesSystemRow(), locales.UpdatesSystemCaption(), false)
-					helpRow(c, locales.UpdatesManualRow(), locales.UpdatesManualCaption(), false)
+				helpSection(locales.CleanupNotOffered(), "", false, func() {
+					helpRow(locales.UpdatesPinnedRow(), locales.UpdatesPinnedCaption(), true)
+					helpRow(locales.UpdatesSystemRow(), locales.UpdatesSystemCaption(), false)
+					helpRow(locales.UpdatesManualRow(), locales.UpdatesManualCaption(), false)
 				})
 			},
 		})
-		ui.Column(c).Grow(1).MinHeight(0).Gap(14).Padding(20, 28, 24, 28).Children(func() {
-			if a.AppUpdateAvailable != "" && a.CheckAppUpdate != nil {
-				ui.Row(c.Key("hearth-app-update-banner")).Shrink(0).Gap(12).Padding(12, 16).Radius(12).
-					Background(pal.AccentSoft).BorderWidth(1).BorderColor(Accent.Alpha(0.28)).AlignItems(ui.Center).Children(func() {
-					ui.Box(c).Size(32, 32).Shrink(0).Radius(8).Background(Accent.Alpha(0.14)).Center().Children(func() {
-						ui.Icon(c, Icon("circle-arrow-up")).Size(18, 18).TextColor(Accent)
+		ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Gap(14), style.Padding(20, 28, 24, 28)).Children(func() {
+			ui.DynamicOn(func() string {
+				a.readGeneral()
+				if a.CheckAppUpdate == nil {
+					return ""
+				}
+				return a.AppUpdateAvailable
+			}, func(ver string) {
+				if ver == "" {
+					return
+				}
+				ui.Row().Key("hearth-app-update-banner").Style(style.NoShrink(true), style.Gap(12), style.Padding(12, 16), style.Radius(12), style.Background(pal.AccentSoft), style.BorderWidth(1), style.BorderColor(Accent.Alpha(0.28)), style.Align(style.Center)).Children(func() {
+					ui.Box().Style(style.Width(32), style.Height(32), style.NoShrink(true), style.Radius(8), style.Background(Accent.Alpha(0.14)), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+						ui.Icon(Icon("circle-arrow-up")).Style(style.Width(18), style.Height(18), style.TextColor(Accent))
 					})
-					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-						ui.Text(c, locales.AppUpdateBannerTitle(a.AppUpdateAvailable)).FontSize(13.5).FontWeight(600).TextColor(t.Text)
-						ui.Text(c, locales.AppUpdateBannerHint()).FontSize(12).TextColor(t.TextMuted)
+					ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+						ui.Text(locales.AppUpdateBannerTitle(ver)).Style(style.FontSize(13.5), style.FontWeight(600), style.TextColor(style.Palette.Text))
+						ui.Text(locales.AppUpdateBannerHint()).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 					})
-					ui.PrimaryButton(c.Key("hearth-app-update-btn"), locales.AppUpdateInstallButton()).Height(controlHeight).OnClick(a.CheckAppUpdate)
+					ui.PrimaryButton(locales.AppUpdateInstallButton()).Key("hearth-app-update-btn").Style(style.Height(controlHeight)).OnClick(a.CheckAppUpdate)
 				})
-			}
-			toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center).Shrink(0)
-			if narrow(c) {
-				toolbar.Wrap()
-			}
-			toolbar.Children(func() {
-				segments(c, "updates-tabs", &a.updatesTab, []segment{
-					{locales.TabAll(), strconv.Itoa(nv + np)},
-					{locales.UpdatesVersions(), strconv.Itoa(nv)},
-					{locales.UpdatesPackages(), strconv.Itoa(np)},
-					{locales.UpdatesSegmentPinned(), strconv.Itoa(heldN)},
-				})
-				ui.Box(c).Grow(1).Height(1)
-				ui.SearchField(c.Key("updates-filter"), &a.updatesFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
 			})
-			checking := a.updatesChecking()
-			errs := a.updateErrors()
-			if a.updatesTab == 3 {
-				a.updatesPinnedIgnoredIsland(c)
-				return
-			}
-			if a.Snapshot == nil {
-				toolNote(c, locales.UpdatesWaiting())
-				return
-			}
-			if checking {
-				ui.Box(c).Shrink(0).Children(func() { toolNote(c, locales.UpdatesChecking()) })
-			}
-			if !a.VersionLists {
-				ui.Box(c).Shrink(0).Children(func() { toolNote(c, locales.UpdatesOffline()) })
-			}
-			for _, msg := range errs {
-				m := msg
-				ui.Box(c).Shrink(0).Children(func() { warningRow(c, m) })
-			}
-			if a.updatesTab == 0 || a.updatesTab == 2 {
-				a.updatesLocalIndexNotices(c)
-			}
-			if nv+np == 0 {
-				switch {
-				case checking || !a.VersionLists:
-				case len(errs) > 0:
-					toolNote(c, locales.UpdatesCheckFailed())
-				default:
-					toolNote(c, locales.UpdatesEmpty())
+			ui.Row().Style(style.Gap(10), style.Align(style.Center), style.NoShrink(true), style.Wrap(isNarrow)).Children(func() {
+				ui.DynamicOn(func() updatesTabCounts {
+					a.readSnap()
+					a.readGeneral()
+					nv, np := updateCounts(a.updateGroups())
+					return updatesTabCounts{
+						nv:    nv,
+						np:    np,
+						heldN: len(a.UpdatesPinned) + len(a.UpdatesIgnored),
+					}
+				}, func(tc updatesTabCounts) {
+					segments("updates-tabs", tabSig, []segment{
+						{locales.TabAll(), strconv.Itoa(tc.nv + tc.np)},
+						{locales.UpdatesVersions(), strconv.Itoa(tc.nv)},
+						{locales.UpdatesPackages(), strconv.Itoa(tc.np)},
+						{locales.UpdatesSegmentPinned(), strconv.Itoa(tc.heldN)},
+					})
+				})
+				ui.Box().Style(style.Grow(1), style.Height(1))
+				ui.SearchField(filterSig).Placeholder(locales.CleanupFilter()).Key("updates-filter").Ref(&a.filterField).Style(style.Height(controlHeight), style.Width(200))
+			})
+			ui.DynamicOn(func() updatesBodyMode {
+				a.readSnap()
+				a.readGeneral()
+				if a.updatesTab == 3 {
+					return updatesModePinned
 				}
-				if heldN > 0 {
-					a.updatesPinnedIgnoredIsland(c)
+				if a.Snapshot == nil {
+					return updatesModeWaiting
 				}
-				return
-			}
-			a.canvasScroll(c, "updates-list-scroll", func() {
-				ui.Column(c).Gap(12).Children(func() {
-					shown := 0
-					for _, g := range visibleGroups {
-						grp := g
-						groupIsland(c, "group:"+grp.title, func() {
-							groupIslandHeader(c, func() {
-								a.updateGroupCheckbox(c, grp.title, grp.rows)
-							}, grp.title, func() {
-								ui.Text(c, strconv.Itoa(len(grp.rows))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-							})
-							for _, r := range grp.rows {
-								shown++
-								a.updateRowView(c, r)
+				return updatesModeContent
+			}, func(mode updatesBodyMode) {
+				switch mode {
+				case updatesModePinned:
+					a.updatesPinnedIgnoredIsland()
+					return
+				case updatesModeWaiting:
+					toolNote(locales.UpdatesWaiting())
+					return
+				}
+				ui.Show(func() bool {
+					a.readSnap()
+					a.readGeneral()
+					return a.updatesChecking()
+				}, func() {
+					ui.Box().Style(style.NoShrink(true)).Children(func() { toolNote(locales.UpdatesChecking()) })
+				})
+				ui.Show(func() bool {
+					a.readGeneral()
+					return !a.VersionLists
+				}, func() {
+					ui.Box().Style(style.NoShrink(true)).Children(func() { toolNote(locales.UpdatesOffline()) })
+				})
+				ui.Dynamic(func() {
+					a.readSnap()
+					a.readGeneral()
+					for _, msg := range a.updateErrors() {
+						m := msg
+						ui.Box().Style(style.NoShrink(true)).Children(func() { warningRow(m) })
+					}
+				})
+				ui.Show(func() bool {
+					a.readGeneral()
+					return a.updatesTab == 0 || a.updatesTab == 2
+				}, func() {
+					a.updatesLocalIndexNotices()
+				})
+				ui.DynamicOn(func() bool {
+					a.readSnap()
+					a.readGeneral()
+					nv, np := updateCounts(a.updateGroups())
+					return nv+np == 0
+				}, func(empty bool) {
+					if empty {
+						ui.Dynamic(func() {
+							a.readSnap()
+							a.readGeneral()
+							checking := a.updatesChecking()
+							errs := a.updateErrors()
+							switch {
+							case checking || !a.VersionLists:
+							case len(errs) > 0:
+								toolNote(locales.UpdatesCheckFailed())
+							default:
+								toolNote(locales.UpdatesEmpty())
 							}
 						})
-					}
-					if shown == 0 {
-						groupIsland(c, "updates-none", func() {
-							cardNote(c, locales.UpdatesNone())
+						ui.Show(func() bool {
+							a.readGeneral()
+							return len(a.UpdatesPinned)+len(a.UpdatesIgnored) > 0
+						}, func() {
+							a.updatesPinnedIgnoredIsland()
 						})
+						return
 					}
-					if a.updatesTab == 0 && heldN > 0 {
-						a.updatesPinnedIgnoredSection(c)
-					}
+					a.canvasScroll("updates-list-scroll", func() {
+						ui.Column().Style(style.Gap(12)).Children(func() {
+							ui.For(func() []string {
+								a.readSnap()
+								a.readGeneral()
+								visible := a.visibleUpdateGroups(a.updateGroups())
+								out := make([]string, len(visible))
+								for i, g := range visible {
+									out[i] = g.title
+								}
+								return out
+							}, func(title string) string { return title }, func(title string) {
+								getGroupRows := func() []updateRow {
+									a.readSnap()
+									a.readGeneral()
+									for _, g := range a.visibleUpdateGroups(a.updateGroups()) {
+										if g.title == title {
+											return g.rows
+										}
+									}
+									return nil
+								}
+								titledCheckGroupIsland("group:"+title, func() {
+									a.updateGroupCheckbox(title, getGroupRows)
+								}, title, func() {
+									ui.Text(func() string {
+										return strconv.Itoa(len(getGroupRows()))
+									}).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true)).ContentTransition(numericTransition)
+								}, func() {
+									ui.For(getGroupRows, func(r updateRow) string { return r.key }, func(r updateRow) {
+										a.updateRowView(r)
+									})
+								})
+							})
+							ui.Show(func() bool {
+								a.readSnap()
+								a.readGeneral()
+								return len(a.visibleUpdateGroups(a.updateGroups())) == 0
+							}, func() {
+								groupIsland("updates-none", func() {
+									cardNote(locales.UpdatesNone())
+								})
+							})
+							ui.Show(func() bool {
+								a.readGeneral()
+								return a.updatesTab == 0 && len(a.UpdatesPinned)+len(a.UpdatesIgnored) > 0
+							}, func() {
+								a.updatesPinnedIgnoredSection()
+							})
+						})
+					})
 				})
 			})
 		})
@@ -587,159 +699,215 @@ func (a *App) updatesView(c *ui.Context, p page) {
 // updatesLocalIndexNotices surfaces managers that cannot refresh package lists
 // rootlessly in the background (Zypper, APK, and Pacman without checkupdates),
 // offering an explicit confirmed index refresh where safe.
-func (a *App) updatesLocalIndexNotices(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
-	for _, m := range a.managersChecked() {
-		mgr := m
-		var text string
-		var plan ops.Plan
-		var hasPlan bool
-		switch mgr.ID {
-		case "zypper", "apk":
-			text = locales.UpdatesLocalIndexNotice(cmp.Or(mgr.Name, strings.ToUpper(mgr.ID)))
-			plan, hasPlan = ops.PackageRefreshPlan(mgr, a.reread(mgr))
-		case "pacman":
-			if !mgr.UpdatesFetched.IsZero() {
+func (a *App) updatesLocalIndexNotices() {
+	ui.Dynamic(func() {
+		a.readSnap()
+		a.readGeneral()
+		for _, m := range a.managersChecked() {
+			mgr := m
+			var text string
+			var plan ops.Plan
+			var hasPlan bool
+			switch mgr.ID {
+			case "zypper", "apk":
+				text = locales.UpdatesLocalIndexNotice(cmp.Or(mgr.Name, strings.ToUpper(mgr.ID)))
+				plan, hasPlan = ops.PackageRefreshPlan(mgr, a.reread(mgr))
+			case "pacman":
+				if !mgr.UpdatesFetched.IsZero() {
+					continue
+				}
+				text = locales.UpdatesPacmanCheckupdatesNotice()
+			default:
 				continue
 			}
-			text = locales.UpdatesPacmanCheckupdatesNotice()
-		default:
-			continue
-		}
-		key := mgr.Path
-		if key == "" {
-			key = mgr.ID
-		}
-		ui.Row(c.Key("local-index:"+key)).Shrink(0).Gap(10).Padding(8, 12).Radius(9).AlignItems(ui.Center).
-			Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-			ui.Icon(c, Icon("info")).Size(14, 14).Shrink(0).TextColor(pal.TextFaint)
-			ui.Text(c, text).FontSize(12).TextColor(t.TextMuted).Wrap().Grow(1).MinWidth(0)
-			if hasPlan {
-				p := plan
-				ui.Button(c.Key("refresh"), locales.PkgRefresh()).Height(rowControlHeight).Shrink(0).
-					Disabled(a.PackageChecks[mgr.Path] || a.Scanning).OnClick(func() { a.Propose(p) })
+			key := mgr.Path
+			if key == "" {
+				key = mgr.ID
 			}
-		})
-	}
-}
-
-func (a *App) updatesPinnedIgnoredIsland(c *ui.Context) {
-	pal := Colors(c.Theme())
-	total := len(a.UpdatesPinned) + len(a.UpdatesIgnored)
-	header := func() {
-		ui.Row(c).Padding(12, 16).Gap(8).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-			ui.Text(c, locales.UpdatesPinnedCardTitle()).FontSize(13.5).FontWeight(600).Grow(1).MinWidth(0).SingleLine()
-			if total > 0 {
-				ui.Button(c.Key("updates-reset-all"), locales.UpdatesResetAll()).Height(26).OnClick(a.resetAllPinnedIgnored)
-			}
-		})
-	}
-	scrollIsland(c, "updates-pinned-scroll", header, func() {
-		a.updatesPinnedIgnoredRows(c)
-	}, nil)
-}
-
-func (a *App) updatesPinnedIgnoredSection(c *ui.Context) {
-	total := len(a.UpdatesPinned) + len(a.UpdatesIgnored)
-	if total == 0 {
-		return
-	}
-	groupIsland(c, "updates-pinned-section", func() {
-		groupIslandHeader(c, nil, locales.UpdatesPinnedCardTitle(), func() {
-			ui.Button(c.Key("updates-reset-all"), locales.UpdatesResetAll()).Height(rowControlHeight).OnClick(a.resetAllPinnedIgnored)
-		})
-		a.updatesPinnedIgnoredRows(c)
+			ui.Row().Key("local-index:"+key).Style(style.NoShrink(true), style.Gap(10), style.Padding(8, 12), style.Radius(9), style.Align(style.Center), style.Background(pal.Subtle), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
+				ui.Icon(Icon("info")).Style(style.Width(14), style.Height(14), style.NoShrink(true), style.TextColor(pal.TextFaint))
+				ui.Text(text).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0))
+				if hasPlan {
+					p := plan
+					mgrPath := mgr.Path
+					ui.Button(locales.PkgRefresh()).Key("refresh").Style(style.Height(rowControlHeight), style.NoShrink(true)).
+						Disabled(func() bool {
+							a.readSnap()
+							a.readGeneral()
+							return a.PackageChecks[mgrPath] || a.Scanning
+						}).OnClick(func() { a.Propose(p) })
+				}
+			})
+		}
 	})
 }
 
-func (a *App) updatesPinnedIgnoredRows(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
-	filter := strings.ToLower(strings.TrimSpace(a.updatesFilter))
-	total := len(a.UpdatesPinned) + len(a.UpdatesIgnored)
-	if total == 0 {
-		cardNote(c, locales.UpdatesNone())
-		return
-	}
-	shown := 0
-	for _, prefKey := range a.UpdatesPinned {
-		title, source := updatePrefDisplay(prefKey)
-		if filter != "" && !strings.Contains(strings.ToLower(title+" "+source+" "+prefKey), filter) {
-			continue
-		}
-		shown++
-		key := prefKey
-		ui.Row(c.Key("pinned:"+key)).Gap(10).Padding(8, 16).MinHeight(44).AlignItems(ui.Center).
-			BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-			ui.Icon(c, Icon("pin")).Size(14, 14).TextColor(Accent).Shrink(0)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				clipped(c, title).FontSize(13).FontWeight(500)
-				if source != "" {
-					clipped(c, source).FontSize(10.5).TextColor(pal.TextFaint)
-				}
-			})
-			aiTag(c, locales.UpdatesPinnedBadge(), pal.AccentSoft, Accent)
-			ui.Button(c.Key("unpin"), locales.UpdatesUnpinVersion()).Height(26).OnClick(func() {
-				a.unpinUpdate(key)
+func (a *App) updatesPinnedIgnoredIsland() {
+	ui.Column().Style(style.Grow(1), style.MinHeight(0), style.Gap(6)).Children(func() {
+		groupSectionHeader(nil, locales.UpdatesPinnedCardTitle(), func() {
+			ui.Show(func() bool {
+				a.readGeneral()
+				return len(a.UpdatesPinned)+len(a.UpdatesIgnored) > 0
+			}, func() {
+				ui.Button(locales.UpdatesResetAll()).Key("updates-reset-all").Style(style.Height(rowControlHeight)).OnClick(a.resetAllPinnedIgnored)
 			})
 		})
-	}
-	for _, entry := range a.UpdatesIgnored {
+		scrollIsland("updates-pinned-scroll", nil, func() {
+			a.updatesPinnedIgnoredRows()
+		}, nil)
+	})
+}
+
+func (a *App) updatesPinnedIgnoredSection() {
+	titledGroupIsland("updates-pinned-section", nil, locales.UpdatesPinnedCardTitle(), func() {
+		ui.Button(locales.UpdatesResetAll()).Key("updates-reset-all").Style(style.Height(rowControlHeight)).OnClick(a.resetAllPinnedIgnored)
+	}, func() {
+		a.updatesPinnedIgnoredRows()
+	})
+}
+
+func (a *App) updatesPinnedIgnoredRows() {
+	ui.For(func() []string {
+		a.readGeneral()
+		filter := strings.ToLower(strings.TrimSpace(a.updatesFilter))
+		var out []string
+		for _, prefKey := range a.UpdatesPinned {
+			title, source := updatePrefDisplay(prefKey)
+			if filter != "" && !strings.Contains(strings.ToLower(title+" "+source+" "+prefKey), filter) {
+				continue
+			}
+			out = append(out, prefKey)
+		}
+		return out
+	}, func(prefKey string) string { return prefKey }, func(prefKey string) {
+		title, source := updatePrefDisplay(prefKey)
+		ui.Row().Key("pinned:"+prefKey).Style(rowMotion, style.Gap(10), style.Padding(8, 16), style.MinHeight(44), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Icon(Icon("pin")).Style(style.Width(14), style.Height(14), style.TextColor(Accent), style.NoShrink(true))
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+				clipped(title).Style(style.FontSize(13), style.FontWeight(500))
+				if source != "" {
+					clipped(source).Style(style.FontSize(10.5), style.TextColor(pal.TextFaint))
+				}
+			})
+			aiTag(locales.UpdatesPinnedBadge(), pal.AccentSoft, Accent)
+			ui.Button(locales.UpdatesUnpinVersion()).Key("unpin").Style(style.Height(26)).OnClick(func() {
+				a.unpinUpdate(prefKey)
+			})
+		})
+	})
+	ui.For(func() []string {
+		a.readGeneral()
+		filter := strings.ToLower(strings.TrimSpace(a.updatesFilter))
+		var out []string
+		for _, entry := range a.UpdatesIgnored {
+			prefKey, ver, _ := strings.Cut(entry, "@")
+			title, source := updatePrefDisplay(prefKey)
+			if filter != "" && !strings.Contains(strings.ToLower(title+" "+source+" "+ver+" "+entry), filter) {
+				continue
+			}
+			out = append(out, entry)
+		}
+		return out
+	}, func(entry string) string { return entry }, func(entry string) {
 		prefKey, ver, _ := strings.Cut(entry, "@")
 		title, source := updatePrefDisplay(prefKey)
-		if filter != "" && !strings.Contains(strings.ToLower(title+" "+source+" "+ver+" "+entry), filter) {
-			continue
-		}
-		shown++
-		raw := entry
 		shortVer, _, _ := strings.Cut(ver, ",")
-		ui.Row(c.Key("ignored:"+raw)).Gap(10).Padding(8, 16).MinHeight(44).AlignItems(ui.Center).
-			BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-			ui.Icon(c, Icon("eye-off")).Size(14, 14).TextColor(pal.TextFaint).Shrink(0)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				clipped(c, title).FontSize(13).FontWeight(500)
+		ui.Row().Key("ignored:"+entry).Style(rowMotion, style.Gap(10), style.Padding(8, 16), style.MinHeight(44), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Icon(Icon("eye-off")).Style(style.Width(14), style.Height(14), style.TextColor(pal.TextFaint), style.NoShrink(true))
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+				clipped(title).Style(style.FontSize(13), style.FontWeight(500))
 				if source != "" {
-					clipped(c, source).FontSize(10.5).TextColor(pal.TextFaint)
+					clipped(source).Style(style.FontSize(10.5), style.TextColor(pal.TextFaint))
 				}
 			})
-			aiTag(c, locales.UpdatesIgnoredBadge(shortVer), pal.Muted, t.TextMuted)
-			ui.Button(c.Key("restore"), locales.UpdatesRestoreRelease()).Height(26).OnClick(func() {
-				a.restoreIgnoredUpdate(raw)
+			aiTag(locales.UpdatesIgnoredBadge(shortVer), pal.Muted, style.Palette.TextMuted)
+			ui.Button(locales.UpdatesRestoreRelease()).Key("restore").Style(style.Height(26)).OnClick(func() {
+				a.restoreIgnoredUpdate(entry)
 			})
 		})
-	}
-	if shown == 0 {
-		cardNote(c, locales.UpdatesNone())
-	}
+	})
+	ui.Show(func() bool {
+		a.readGeneral()
+		if len(a.UpdatesPinned)+len(a.UpdatesIgnored) == 0 {
+			return true
+		}
+		filter := strings.ToLower(strings.TrimSpace(a.updatesFilter))
+		if filter == "" {
+			return false
+		}
+		for _, prefKey := range a.UpdatesPinned {
+			title, source := updatePrefDisplay(prefKey)
+			if strings.Contains(strings.ToLower(title+" "+source+" "+prefKey), filter) {
+				return false
+			}
+		}
+		for _, entry := range a.UpdatesIgnored {
+			prefKey, ver, _ := strings.Cut(entry, "@")
+			title, source := updatePrefDisplay(prefKey)
+			if strings.Contains(strings.ToLower(title+" "+source+" "+ver+" "+entry), filter) {
+				return false
+			}
+		}
+		return true
+	}, func() {
+		cardNote(locales.UpdatesNone())
+	})
 }
 
 // updateGroupCheckbox changes only the visible, supported rows of a group.
-func (a *App) updateGroupCheckbox(c *ui.Context, title string, rows []updateRow) {
-	var keys []string
-	selected := 0
-	for _, r := range rows {
-		if r.choosable {
-			keys = append(keys, r.key)
-			if a.updateChosen(r) {
-				selected++
+func (a *App) updateGroupCheckbox(title string, getRows func() []updateRow) {
+	compute := func() (ui.CheckState, []string) {
+		rows := getRows()
+		var keys []string
+		selected := 0
+		for _, r := range rows {
+			if r.choosable {
+				keys = append(keys, r.key)
+				if a.updateChosen(r) {
+					selected++
+				}
 			}
 		}
-	}
-	state := ui.CheckOff
-	if selected > 0 && selected == len(keys) {
-		state = ui.CheckOn
-	} else if selected > 0 {
-		state = ui.CheckMixed
-	}
-	if ui.CheckboxState(c.Key("all"), &state, "").Label(locales.UpdatesSelectGroup(title)).Disabled(len(keys) == 0).Changed() {
-		if a.updateChoice == nil {
-			a.updateChoice = map[string]bool{}
+		state := ui.CheckOff
+		if selected > 0 && selected == len(keys) {
+			state = ui.CheckOn
+		} else if selected > 0 {
+			state = ui.CheckMixed
 		}
-		for _, key := range keys {
-			a.updateChoice[key] = state == ui.CheckOn
-		}
+		return state, keys
 	}
+	state := ui.NewSignal(ui.Untrack(func() ui.CheckState {
+		st, _ := compute()
+		return st
+	}))
+	ui.Watch(func() ui.CheckState {
+		a.readSnap()
+		a.readGeneral()
+		st, _ := compute()
+		return st
+	}, func(st, _ ui.CheckState) {
+		if state.Peek() != st {
+			state.Set(st)
+		}
+	})
+	ui.CheckboxState(state, "").Key("all").Label(locales.UpdatesSelectGroup(title)).
+		Disabled(func() bool {
+			a.readSnap()
+			a.readGeneral()
+			_, keys := compute()
+			return len(keys) == 0
+		}).
+		OnChange(func() {
+			_, keys := compute()
+			if a.updateChoice == nil {
+				a.updateChoice = map[string]bool{}
+			}
+			want := state.Peek() == ui.CheckOn
+			for _, key := range keys {
+				a.updateChoice[key] = want
+			}
+			a.Notify()
+		})
 }
 
 // updatesChecked is when updates were last checked, the oldest of the
@@ -897,6 +1065,7 @@ func (a *App) updateRowAction(r updateRow) func() {
 			return func() {
 				a.cliTab = 0
 				a.cliFilter = u.Tool
+				a.Notify()
 				a.router.Push(cliPage)
 			}
 		}
@@ -912,27 +1081,36 @@ func (a *App) updateRowAction(r updateRow) func() {
 
 // updateRowView is an update in the table: its check box when Hearth
 // updates it, what it is and how it goes, and from what version to what.
-func (a *App) updateRowView(c *ui.Context, r updateRow) {
-	t := c.Theme()
-	pal := Colors(t)
-	row := ui.Row(c.Key(r.key)).Gap(12).Padding(6, 16).MinHeight(50).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
-	rowBg := t.Background.Alpha(0)
-	if row.Hovered() {
-		rowBg = pal.RowHover
-	}
-	row.Background(row.AnimateColor("bg", rowBg, ui.Animation{Duration: 120 * time.Millisecond}))
+func (a *App) updateRowView(r updateRow) {
+	row := ui.Row().Key(r.key).Group().Style(
+		rowMotion, colorFade,
+		style.Gap(12), style.Padding(6, 16), style.MinHeight(50), style.Align(style.Center),
+		style.Background(style.Palette.Background.Alpha(0)),
+		style.Hover(style.Background(pal.RowHover)),
+		style.BorderColor(pal.Line), style.BorderWidth(0, 0, 1, 0),
+	)
 	row.Children(func() {
 		if r.choosable {
-			on := a.updateChosen(r)
-			if ui.Checkbox(c.Key("check"), &on, "").Label(r.title).Changed() {
+			onSig := ui.NewSignal(a.updateChosen(r))
+			ui.Watch(func() bool {
+				a.readSnap()
+				a.readGeneral()
+				return a.updateChosen(r)
+			}, func(v, _ bool) {
+				if onSig.Peek() != v {
+					onSig.Set(v)
+				}
+			})
+			ui.Checkbox(onSig, "").Key("check").Label(r.title).OnChange(func() {
 				if a.updateChoice == nil {
 					a.updateChoice = map[string]bool{}
 				}
-				a.updateChoice[r.key] = on
-			}
+				a.updateChoice[r.key] = onSig.Peek()
+				a.Notify()
+			})
 		} else {
-			off := false
-			cb := ui.Checkbox(c.Key("check-disabled"), &off, "").Label(r.title).Disabled(true)
+			offSig := ui.NewSignal(false)
+			cb := ui.Checkbox(offSig, "").Key("check-disabled").Label(r.title).Disabled(true)
 			if tip := cmp.Or(r.captionTip, r.caption); tip != "" {
 				cb.Tooltip(tip)
 			}
@@ -945,19 +1123,19 @@ func (a *App) updateRowView(c *ui.Context, r updateRow) {
 			versions, whole = short(r.from)+" → "+versions, r.from+" → "+r.to
 		}
 		iconKey := updateRowIconKey(r)
-		body := func(chevronColor ui.Color) {
-			entityTile(c, iconKey, 28)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+		body := func(hasChevron bool) {
+			entityTile(iconKey, 28)
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
 				if r.newLine {
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						clipped(c, r.title).FontSize(13).FontWeight(500)
-						aiTag(c, locales.UpdatesNewBranchTag(), pal.Subtle, t.TextMuted).Shrink(0)
+					ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+						clipped(r.title).Style(style.FontSize(13), style.FontWeight(500))
+						aiTag(locales.UpdatesNewBranchTag(), pal.Subtle, style.Palette.TextMuted).Style(style.NoShrink(true))
 					})
 				} else {
-					clipped(c, r.title).FontSize(13).FontWeight(500)
+					clipped(r.title).Style(style.FontSize(13), style.FontWeight(500))
 				}
 				if r.caption != "" {
-					capEl := ui.Text(c, r.caption).SingleLine().FontSize(11).TextColor(pal.TextFaint)
+					capEl := ui.Text(r.caption).Style(style.SingleLine(true), style.FontSize(11), style.TextColor(pal.TextFaint))
 					if r.captionTip != "" && r.captionTip != r.caption {
 						capEl.Tooltip(r.captionTip)
 					} else {
@@ -965,38 +1143,38 @@ func (a *App) updateRowView(c *ui.Context, r updateRow) {
 					}
 				}
 			})
-			verEl := ui.Text(c, versions).Font(FontMono).FontSize(12).Shrink(0).MaxWidth(280).SingleLine()
+			verEl := ui.Text(versions).Style(style.Font(FontMono), style.FontSize(12), style.NoShrink(true), style.MaxWidth(280), style.SingleLine(true))
 			if whole != versions {
 				verEl.Tooltip(whole)
 			} else {
 				tipIfTruncated(verEl, whole)
 			}
-			ui.Box(c).Size(14, 14).Center().Shrink(0).Children(func() {
-				if chevronColor.A > 0 {
-					ui.Icon(c, Icon("chevron-right")).Size(14, 14).TextColor(chevronColor)
+			ui.Box().Style(style.Width(14), style.Height(14), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
+				if hasChevron {
+					ui.Icon(Icon("chevron-right")).Style(
+						style.Width(14), style.Height(14),
+						style.TextColor(pal.TextFaint),
+						style.GroupHover(style.TextColor(style.Palette.TextMuted)),
+					)
 				}
 			})
 		}
 		if open := a.updateRowAction(r); open != nil {
-			b := ui.ButtonBase(c.Key("open")).Grow(1).MinWidth(0).Gap(10).AlignItems(ui.Center).Label(locales.UpdatesOpenTool(r.title))
-			chev := pal.TextFaint
-			if row.Hovered() || b.Hovered() {
-				chev = t.TextMuted
-			}
-			b.Children(func() { body(chev) })
-			if b.Clicked() {
+			b := ui.ButtonBase().Key("open").Style(style.Grow(1), style.MinWidth(0), style.Gap(10), style.Align(style.Center)).Label(locales.UpdatesOpenTool(r.title))
+			b.Children(func() { body(true) })
+			b.OnClick(func() {
 				open()
-			}
+			})
 		} else {
-			ui.Row(c).Grow(1).MinWidth(0).Gap(10).AlignItems(ui.Center).Children(func() { body(ui.Color{}) })
+			ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Gap(10), style.Align(style.Center)).Children(func() { body(false) })
 		}
 		prefKey := updatePrefKey(r)
 		targetVer := r.to
-		ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-			subtleSquareIconButton(c, "pin", "pin", locales.UpdatesPinVersion(), 26, func() {
+		ui.Row().Style(style.Gap(2), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+			subtleSquareIconButton("pin", "pin", locales.UpdatesPinVersion(), 26, func() {
 				a.pinUpdate(prefKey)
 			})
-			subtleSquareIconButton(c, "ignore", "eye-off", locales.UpdatesIgnoreRelease(short(targetVer)), 26, func() {
+			subtleSquareIconButton("ignore", "eye-off", locales.UpdatesIgnoreRelease(short(targetVer)), 26, func() {
 				a.ignoreUpdate(prefKey, targetVer)
 			})
 		})
@@ -1005,68 +1183,104 @@ func (a *App) updateRowView(c *ui.Context, r updateRow) {
 
 // checkUpdatesButton revalidates version lists, agent releases, and
 // package-manager updates right now, bypassing the daily cache.
-func (a *App) checkUpdatesButton(c *ui.Context) {
-	headerRefreshButton(c, "updates-check", locales.UpdatesCheckNow(), a.updatesChecking(), a.CheckUpdates == nil || !a.VersionLists || a.Snapshot == nil, func() {
-		if a.CheckUpdates != nil {
-			a.CheckUpdates()
-		}
-	})
+func (a *App) checkUpdatesButton() {
+	headerRefreshButton("updates-check", locales.UpdatesCheckNow(),
+		func() bool {
+			a.readSnap()
+			a.readGeneral()
+			return a.updatesChecking()
+		},
+		func() bool {
+			a.readSnap()
+			a.readGeneral()
+			return a.CheckUpdates == nil || !a.VersionLists || a.Snapshot == nil
+		},
+		func() {
+			if a.CheckUpdates != nil {
+				a.CheckUpdates()
+			}
+		},
+	)
 }
 
 // updateButton is the header's button that updates the chosen rows, each
 // through the manager that keeps it, in one plan: the versions first, then
 // the packages by manager; nothing when none is chosen.
-func (a *App) updateButton(c *ui.Context, chosen []updateRow) {
-	if len(chosen) == 0 {
-		return
+func (a *App) updateButton() {
+	chosenRows := func() []updateRow {
+		visibleGroups := a.visibleUpdateGroups(a.updateGroups())
+		var chosen []updateRow
+		for _, g := range visibleGroups {
+			for _, r := range g.rows {
+				if a.updateChosen(r) {
+					chosen = append(chosen, r)
+				}
+			}
+		}
+		return chosen
 	}
-	ui.PrimaryButton(c.Key("updates-run"), locales.UpdatesRunChosen(len(chosen))).Height(controlHeight).OnClick(func() {
-		var plans []ops.Plan
-		var managers []inventory.PackageManager
-		byManager := map[string][]inventory.SystemPackage{}
-		mise := false
-		for _, r := range chosen {
-			if r.version != nil {
-				mise = mise || a.newMise(*r.version)
-				if p, ok := a.updatePlan(*r.version); ok {
+	hasChosen := ui.NewMemo(func() bool {
+		a.readSnap()
+		a.readGeneral()
+		return len(chosenRows()) > 0
+	})
+	ui.Show(hasChosen.Get, func() {
+		ui.PrimaryButton(func() string {
+			a.readSnap()
+			a.readGeneral()
+			return locales.UpdatesRunChosen(len(chosenRows()))
+		}).Key("updates-run").Style(style.Height(controlHeight)).ContentTransition(numericTransition).OnClick(func() {
+			chosen := chosenRows()
+			if len(chosen) == 0 {
+				return
+			}
+			var plans []ops.Plan
+			var managers []inventory.PackageManager
+			byManager := map[string][]inventory.SystemPackage{}
+			mise := false
+			for _, r := range chosen {
+				if r.version != nil {
+					mise = mise || a.newMise(*r.version)
+					if p, ok := a.updatePlan(*r.version); ok {
+						plans = append(plans, p)
+					}
+					continue
+				}
+				if _, seen := byManager[r.m.Path]; !seen {
+					managers = append(managers, r.m)
+				}
+				byManager[r.m.Path] = append(byManager[r.m.Path], r.pkg)
+			}
+			for _, m := range managers {
+				if p, ok := a.packagePlan(ops.PackageUpgrade, m, byManager[m.Path]); ok {
 					plans = append(plans, p)
 				}
-				continue
 			}
-			if _, seen := byManager[r.m.Path]; !seen {
-				managers = append(managers, r.m)
+			// The choice stays: what was updated leaves the table with the
+			// next scan, and a plan cancelled keeps what was checked.
+			p, ok := ops.UpdatePlan(plans)
+			switch {
+			case !ok:
+			case mise:
+				a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+					s, err := ops.SetUpMise(env)
+					return ops.WithMise(p, s), err
+				}, a.proposeOrSay)
+			default:
+				a.Propose(p)
 			}
-			byManager[r.m.Path] = append(byManager[r.m.Path], r.pkg)
-		}
-		for _, m := range managers {
-			if p, ok := a.packagePlan(ops.PackageUpgrade, m, byManager[m.Path]); ok {
-				plans = append(plans, p)
-			}
-		}
-		// The choice stays: what was updated leaves the table with the
-		// next scan, and a plan cancelled keeps what was checked.
-		p, ok := ops.UpdatePlan(plans)
-		switch {
-		case !ok:
-		case mise:
-			a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
-				s, err := ops.SetUpMise(env)
-				return ops.WithMise(p, s), err
-			}, a.proposeOrSay)
-		default:
-			a.Propose(p)
-		}
+		})
 	})
 }
 
 // updateCount is how many versions, packages, and app updates are available;
 // "—" before any is known or while checking with none found yet.
-func (a *App) updateCount(c *ui.Context) string {
+func (a *App) updateCount() string {
 	known := false
 	for _, m := range a.managersChecked() {
 		known = known || m.UpdatesKnown
 	}
-	nv, np := updateCounts(a.updateGroups(c))
+	nv, np := updateCounts(a.updateGroups())
 	appUpdate := 0
 	if a.AppUpdateAvailable != "" {
 		appUpdate = 1
@@ -1076,23 +1290,6 @@ func (a *App) updateCount(c *ui.Context) string {
 		return "—"
 	}
 	return strconv.Itoa(total)
-}
-
-// updatesEnd is the Updates item's end in the sidebar: how many there
-// are.
-func (a *App) updatesEnd(c *ui.Context) func() {
-	nv, np := updateCounts(a.updateGroups(c))
-	appUpdate := 0
-	if a.AppUpdateAvailable != "" {
-		appUpdate = 1
-	}
-	total := nv + np + appUpdate
-	if total == 0 {
-		return nil
-	}
-	return func() {
-		ui.Text(c, strconv.Itoa(total)).FontSize(11).TextColor(Colors(c.Theme()).TextFaint).SingleLine()
-	}
 }
 
 // updatePlan is the plan that installs u: a fix through the manager of the

@@ -33,7 +33,7 @@ func (h *appHost) wireOps() {
 		env := h.scanner.Terminal()
 		go func() {
 			err := run.OpenWith(context.Background(), run.Exec{}, app, command, path, env)
-			h.win.Update(func() { done(err) })
+			h.updateOps(func() { done(err) })
 		}()
 	}
 
@@ -41,7 +41,7 @@ func (h *appHost) wireOps() {
 		env, terminal, hint := h.scanner.Terminal(), a.Terminal, locales.KubeShellCloseHint()
 		go func() {
 			err := run.OpenTerminal(context.Background(), run.Exec{}, terminal, argv, env, env.Get("PATH"), "", hint)
-			h.win.Update(func() { done(err) })
+			h.updateOps(func() { done(err) })
 		}()
 	}
 	a.RunInTerminal = openTermCmd
@@ -55,12 +55,12 @@ func (h *appHost) wireOps() {
 		go func() {
 			clean, err := ops.ValidateSSHKeyPath(home, keyPath)
 			if err != nil {
-				h.win.Update(func() { done(err) })
+				h.updateOps(func() { done(err) })
 				return
 			}
 			argv := ops.SSHAddArgv(clean)
 			err = run.OpenTerminal(context.Background(), run.Exec{}, terminal, argv, env, env.Get("PATH"), "", hint)
-			h.win.Update(func() { done(err) })
+			h.updateOps(func() { done(err) })
 		}()
 	}
 
@@ -69,7 +69,7 @@ func (h *appHost) wireOps() {
 		terminal := a.Terminal
 		go func() {
 			err := run.OpenTerminal(context.Background(), run.Exec{}, terminal, run.DefaultShellArgs(env), env, env.Get("PATH"), env.Get("KUBECONFIG"), "")
-			h.win.Update(func() { done(err) })
+			h.updateOps(func() { done(err) })
 		}()
 	}
 	a.OpenTerminalInDir = func(dir string, done func(error)) {
@@ -77,7 +77,7 @@ func (h *appHost) wireOps() {
 		terminal := a.Terminal
 		go func() {
 			err := run.OpenTerminalInDir(context.Background(), run.Exec{}, terminal, dir, run.DefaultShellArgs(env), env, env.Get("PATH"), env.Get("KUBECONFIG"), "")
-			h.win.Update(func() { done(err) })
+			h.updateOps(func() { done(err) })
 		}()
 	}
 	a.RunScriptInTerminal = func(dir string, argv []string, done func(error)) {
@@ -87,7 +87,7 @@ func (h *appHost) wireOps() {
 		args := slices.Clone(argv)
 		go func() {
 			err := run.OpenTerminalInDir(context.Background(), run.Exec{}, terminal, dir, args, env, env.Get("PATH"), env.Get("KUBECONFIG"), closeHint)
-			h.win.Update(func() { done(err) })
+			h.updateOps(func() { done(err) })
 		}()
 	}
 
@@ -95,7 +95,7 @@ func (h *appHost) wireOps() {
 		env := slices.Clone(h.scanner.Terminal())
 		go func() {
 			res, err := projects.ListGitBranches(context.Background(), run.Exec{}, env, dir)
-			h.win.Update(func() { done(res, err) })
+			h.updateOps(func() { done(res, err) })
 		}()
 	}
 	a.RunProjectGit = func(req ops.GitOpRequest, done func(ops.GitOpResult)) {
@@ -108,7 +108,7 @@ func (h *appHost) wireOps() {
 				p := projects.ReadWithEnv(req.Dir, env)
 				refreshed = &p
 			}
-			h.win.Update(func() {
+			h.updateOps(func() {
 				if refreshed != nil {
 					h.list.update(*refreshed)
 				}
@@ -127,7 +127,7 @@ func (h *appHost) wireOps() {
 			defer cancel()
 			err := ops.RunScript(ctx, run.CombinedLines, env, spec, func(pid int) {
 				if h.scriptCtx.Err() == nil {
-					h.win.Update(func() {
+					h.updateOps(func() {
 						onStart(pid)
 						if h.tray != nil {
 							h.tray.invalidatePopover()
@@ -136,11 +136,11 @@ func (h *appHost) wireOps() {
 				}
 			}, func(lines []containerlog.LogLine) {
 				if h.scriptCtx.Err() == nil {
-					h.win.Update(func() { onLines(lines) })
+					h.updateOps(func() { onLines(lines) })
 				}
 			})
 			if h.scriptCtx.Err() == nil {
-				h.win.Update(func() {
+				h.updateOps(func() {
 					done(err)
 					if h.tray != nil {
 						h.tray.invalidatePopover()
@@ -157,7 +157,7 @@ func (h *appHost) wireOps() {
 			ctx, cancel := context.WithTimeout(context.Background(), detect.CloudAuthTimeout)
 			defer cancel()
 			res := detect.CheckCloudAuth(ctx, run.Exec{}, tool, bin, env)
-			h.win.Update(func() { done(res) })
+			h.updateOps(func() { done(res) })
 		}()
 	}
 	a.ListGcloudProjects = func(bin string, done func([]string, error)) {
@@ -166,7 +166,7 @@ func (h *appHost) wireOps() {
 			ctx, cancel := context.WithTimeout(context.Background(), detect.CloudAuthTimeout)
 			defer cancel()
 			res, err := detect.ListGcloudProjects(ctx, run.Exec{}, bin, env)
-			h.win.Update(func() { done(res, err) })
+			h.updateOps(func() { done(res, err) })
 		}()
 	}
 	a.RefreshCloudContexts = func() {
@@ -176,7 +176,7 @@ func (h *appHost) wireOps() {
 		}
 		go func() {
 			cloud := detect.ReadCloudContexts(env)
-			h.win.Update(func() {
+			h.updateOps(func() {
 				a.ApplyCloudContexts(cloud)
 			})
 		}()
@@ -187,7 +187,7 @@ func (h *appHost) wireOps() {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			defer cancel()
 			lat, err := detect.PingDatabase(ctx, kind, host, port)
-			h.win.Update(func() { done(lat, err) })
+			h.updateOps(func() { done(lat, err) })
 		}()
 	}
 	a.CheckSSHHost = func(alias string, done func(detect.SSHHostCheck)) {
@@ -196,7 +196,7 @@ func (h *appHost) wireOps() {
 			ctx, cancel := context.WithTimeout(context.Background(), detect.SSHCheckTimeout+2*time.Second)
 			defer cancel()
 			res := detect.CheckSSHHost(ctx, run.Exec{}, alias, env)
-			h.win.Update(func() { done(res) })
+			h.updateOps(func() { done(res) })
 		}()
 	}
 	a.ProbeMobileDevices = func(m inventory.MobileState, done func(detect.MobileDevicesResult)) {
@@ -205,7 +205,7 @@ func (h *appHost) wireOps() {
 			ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 			defer cancel()
 			res := detect.ProbeMobileDevices(ctx, run.Exec{}, env, m)
-			h.win.Update(func() { done(res) })
+			h.updateOps(func() { done(res) })
 		}()
 	}
 	a.ProbeLaravelCLI = func(force bool, done func(ops.LaravelCLIStatus)) {
@@ -228,7 +228,7 @@ func (h *appHost) wireOps() {
 					status.Latest = latest.Version
 				}
 			}
-			h.win.Update(func() { done(status) })
+			h.updateOps(func() { done(status) })
 		}()
 	}
 	a.ControlMobileDevice = func(kind, action, id, serial, sdkRoot string, done func(error)) {
@@ -249,7 +249,7 @@ func (h *appHost) wireOps() {
 			default:
 				err = ops.ErrNoFix
 			}
-			h.win.Update(func() { done(err) })
+			h.updateOps(func() { done(err) })
 		}()
 	}
 	a.RunFlutterDoctor = func(flutterBin string, done func(detect.FlutterDoctorResult)) {
@@ -258,12 +258,12 @@ func (h *appHost) wireOps() {
 			ctx, cancel := context.WithTimeout(context.Background(), 65*time.Second)
 			defer cancel()
 			res := detect.RunFlutterDoctor(ctx, run.Exec{}, env, flutterBin)
-			h.win.Update(func() { done(res) })
+			h.updateOps(func() { done(res) })
 		}()
 	}
 
 	a.SecretTimer = func(delay time.Duration, done func()) func() {
-		timer := time.AfterFunc(delay, func() { h.win.Update(done) })
+		timer := time.AfterFunc(delay, func() { h.updateOps(done) })
 		return func() { timer.Stop() }
 	}
 
@@ -312,7 +312,7 @@ func (h *appHost) wireStartupMeasurement() {
 			if isClosed {
 				return
 			}
-			h.win.Update(func() {
+			h.updateOps(func() {
 				mu.Lock()
 				stale := curSeq != seq
 				mu.Unlock()
@@ -345,7 +345,7 @@ func (h *appHost) wirePlanExecution() {
 	a.DetectTool = func(ctx context.Context, tool string) (inventory.ToolState, error) {
 		st, err := h.scanner.Detect(ctx, tool)
 		if err == nil && st.Tool != "" {
-			h.win.Update(func() {
+			h.updateOps(func() {
 				a.ApplyToolState(st)
 				if h.tray != nil && (st.Tool == "docker" || st.Tool == "cli" || st.Tool == "databases") {
 					h.tray.refresh()
@@ -364,7 +364,7 @@ func (h *appHost) wirePlanExecution() {
 		go func() {
 			terminal := func(ctx context.Context) (sysenv.Env, error) { return sysenv.Terminal(ctx, run.Exec{}) }
 			p, err := build(env, terminal)
-			h.win.Update(func() { done(p, err) })
+			h.updateOps(func() { done(p, err) })
 		}()
 	}
 	a.PlanPath = func(entries []inventory.PathEntry, dirs []string, done func(ops.Plan, error)) {
@@ -372,7 +372,7 @@ func (h *appHost) wirePlanExecution() {
 		go func() {
 			terminal := func(ctx context.Context) (sysenv.Env, error) { return sysenv.Terminal(ctx, run.Exec{}) }
 			p, err := ops.PathPlan(entries, dirs, env, terminal)
-			h.win.Update(func() { done(p, err) })
+			h.updateOps(func() { done(p, err) })
 		}()
 	}
 	a.RunPlan = func(p ops.Plan, update func(ops.State)) func() {
@@ -394,7 +394,7 @@ func (h *appHost) wirePlanExecution() {
 				}
 			}
 			ops.Execute(ctx, run.Exec{}, p, journal, func(s ops.State) {
-				h.win.Update(func() {
+				h.updateOps(func() {
 					update(s)
 					if h.tray != nil {
 						h.tray.invalidatePopover()
@@ -418,7 +418,7 @@ func (h *appHost) wireSystemTools() {
 			if h.resourcesCtx.Err() != nil {
 				return
 			}
-			h.win.Update(func() { done(rep) })
+			h.updateOps(func() { done(rep) })
 		}()
 	}
 
@@ -429,7 +429,7 @@ func (h *appHost) wireSystemTools() {
 			if h.resourcesCtx.Err() != nil {
 				return
 			}
-			h.win.Update(func() { done(vars) })
+			h.updateOps(func() { done(vars) })
 		}()
 	}
 
@@ -440,7 +440,7 @@ func (h *appHost) wireSystemTools() {
 			if h.resourcesCtx.Err() != nil {
 				return
 			}
-			h.win.Update(func() { done(tv, gv) })
+			h.updateOps(func() { done(tv, gv) })
 		}()
 	}
 
@@ -465,7 +465,7 @@ func (h *appHost) wireSystemTools() {
 			if h.resourcesCtx.Err() != nil {
 				return
 			}
-			h.win.Update(func() {
+			h.updateOps(func() {
 				if storageSeq != seq {
 					return
 				}
@@ -489,7 +489,7 @@ func (h *appHost) wireSystemTools() {
 			defer cancel()
 			res := detect.RefreshPorts(ctx, run.Exec{}, env, snap)
 			if ctx.Err() != nil {
-				h.win.Update(func() {
+				h.updateOps(func() {
 					if seq == h.portsSeq {
 						a.ClearPortsRefreshing()
 						if h.tray != nil {
@@ -499,7 +499,7 @@ func (h *appHost) wireSystemTools() {
 				})
 				return
 			}
-			h.win.Update(func() {
+			h.updateOps(func() {
 				done(res)
 				h.reconcileLocalProxy()
 				if h.tray != nil {

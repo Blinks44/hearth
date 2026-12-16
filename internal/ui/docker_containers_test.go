@@ -40,6 +40,7 @@ func TestDockerContainersView(t *testing.T) {
 	a.engine.view = dockerContainers
 	a.router.Push(dockerEnginePath("colima"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	a.engine.data = new(colimaEngine())
 	web := docker.Container{ID: strings.Repeat("a", 64), Name: "shop-web-1", Image: "nginx", CPU: "4.18%", Ports: "5432/tcp, 0.0.0.0:8080->80/tcp, [::]:8080->80/tcp",
@@ -50,9 +51,10 @@ func TestDockerContainersView(t *testing.T) {
 	kind := docker.Container{ID: strings.Repeat("c", 64), Name: "dev-node", Kind: "dev"}
 	kind.State.Status = "running"
 	receive([]docker.Container{web, crash, kind}, nil, nil)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	for _, size := range [][2]int{{1280, 820}, {1000, 680}} {
-		tt.SetSize(size[0], size[1])
+		tt.Resize(float32(size[0]), float32(size[1]))
 		tt.Advance(time.Second)
 		head, headOK := tt.Find("CPU")
 		cell, cellOK := tt.Find(web.CPU)
@@ -74,6 +76,7 @@ func TestDockerContainersView(t *testing.T) {
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
 	a.engine.containers.query = "8080"
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if tt.HasText("shop-api-1") || !tt.HasText("shop-web-1") {
 		t.Fatalf("port search: %q", tt.Texts())
@@ -97,6 +100,7 @@ func TestDockerContainersView(t *testing.T) {
 	}
 	tt.Advance(time.Second)
 	a.engine.refresh++
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if stops != 1 || !tt.HasText("8080 → 80") || !a.engine.containers.bulk.selected[web.ID] {
 		t.Fatalf("refresh lost the visible list or selection: %q", tt.Texts())
@@ -171,6 +175,7 @@ func TestProjectComposeUpSplitButton(t *testing.T) {
 	a.router.Push(projectPath(dir))
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Stopped stack shows split-button Bring up environment + caret, without duplicate Rebuild button.
@@ -261,8 +266,9 @@ func TestProjectComposeUpSplitButton(t *testing.T) {
 	dockerState.ComposeContainers[0].StatusText = "Up 10 minutes"
 	for _, loc := range []string{"en", "ru"} {
 		i18n.SetLocaleFunc(func() string { return loc })
+		a.NotifyAll()
 		for _, size := range [][2]int{{1280, 820}, {1000, 680}} {
-			tt.SetSize(size[0], size[1])
+			tt.Resize(float32(size[0]), float32(size[1]))
 			tt.Advance(time.Second)
 			if !tt.HasText(ops.DockerStop.Label()) || !tt.HasText(ops.DockerUpBuild.Label()) {
 				t.Fatalf("running stack (%s %v) missing Stop/Rebuild split controls: %q", loc, size, tt.Texts())
@@ -287,6 +293,7 @@ func TestDockerContainersFooterPinnedToBottom(t *testing.T) {
 	a.engine.view = dockerContainers
 	a.router.Push(dockerEnginePath("colima"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	a.engine.data = new(colimaEngine())
 	c1 := docker.Container{
@@ -298,6 +305,7 @@ func TestDockerContainersFooterPinnedToBottom(t *testing.T) {
 	c1.State.Status = "exited"
 	c1.State.ExitCode = 1
 	receive([]docker.Container{c1}, nil, nil)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	footerRect, ok := tt.Find(locales.DockerContainersCount(1, 0))

@@ -91,7 +91,7 @@ func TestLayoutScreenshots(t *testing.T) {
 				},
 			})
 			a.Snapshot = &snap
-			a.NodeVersions = nodeVersions(time.Now())
+			a.NodeVersions = nodeVersions(time.Unix(1_000_000, 0))
 			a.NodeVersions.Releases = append(a.NodeVersions.Releases, versions.Release{Version: "18.20.5"})
 			projs := testProjects()
 			projs[1].Databases = []projects.DatabaseReference{
@@ -105,7 +105,7 @@ func TestLayoutScreenshots(t *testing.T) {
 		{"node-projects-tab", func() *App {
 			a := NewApp()
 			a.Snapshot = many
-			a.NodeVersions = nodeVersions(time.Now())
+			a.NodeVersions = nodeVersions(time.Unix(1_000_000, 0))
 			a.NodeVersions.Releases = append(a.NodeVersions.Releases, versions.Release{Version: "18.20.5"})
 			a.Projects = testProjects()
 			a.router.Push("/tools/node")
@@ -120,7 +120,7 @@ func TestLayoutScreenshots(t *testing.T) {
 			if strings.HasPrefix(tc.name, "overview") {
 				h = 1500
 			}
-			tt := ui.NewTester(a.View, w, h)
+			tt := ui.NewTester(a.View, float32(w), float32(h))
 			tt.Advance(time.Second)
 			name := tc.name
 			if w == 1000 {

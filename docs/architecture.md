@@ -1,6 +1,6 @@
 # Hearth Architecture
 
-Hearth is a local desktop application written in Go 1.27 using [mygo](https://mygo.egoist.dev) v0.11 (native immediate-mode UI, no cgo, no WebView).
+Hearth is a local desktop application written in Go 1.27 using [mygo](https://mygo.egoist.dev) v1.0 (native retained signal-based UI, no cgo, no WebView).
 
 ## Design Principles
 
@@ -33,11 +33,14 @@ internal/
   disk/                  background disk-usage calculator (tool copies, caches, package sizes, docker system df)
   docker/                live local Docker engine viewer pinned to a local socket (--host), polled only while open
   kube/                  live Kubernetes viewer (kubectl + client-go JSONPath + Helm), polled only while open
-  dbview/                on-demand database viewer & query runner (Postgres, MySQL/MariaDB, SQLite, Redis, SSH tunnels)
+  dbview/                on-demand database viewer & query runner (Postgres, MySQL/MariaDB, SQLite, MSSQL, ClickHouse, Redis, MongoDB, Elasticsearch/OpenSearch/Meilisearch, SSH tunnels)
+  apiclient/             native HTTP/HTTPS/WS/SSE API client (.http parser, curl/OpenAPI/Postman importers, timings, JSONPath, diff, Prod guard)
+  sshhost/               pure-Go zero-agent SSH client, ~/.ssh/config parser, /proc + systemd probe, port-forwarding, and single-file preview/transfer
+  forge/                 GitHub & GitLab API client (PRs/MRs, diffs, comments, CI pipelines, job logs, corporate CA support)
   secretstore/           OS keychain secret storage (go-keyring) with session-only in-memory fallback
   containerlog/          shared streaming log buffer, filtering, and export for Docker and Kubernetes
-  localtls/              local Root CA (ECDSA P-256) and on-demand SNI leaf certs for *.localhost / *.test
-  localproxy/            on-demand loopback HTTP/HTTPS reverse proxy and minimal *.test UDP DNS responder
+  localtls/              local Root CA (ECDSA P-256) and on-demand SNI leaf certs for *.localhost / *.test (and allowlisted proxy MITM)
+  localproxy/            on-demand loopback HTTP/HTTPS reverse proxy, *.test UDP DNS, opt-in traffic tap buffer, and opt-in forward MITM proxy
   tunnel/                supervised public preview tunnel manager (cloudflared, ngrok, tailscale)
   catalog/               "New Computer" / Install catalog: per-OS install methods, dependencies, and conflict rules
   blueprint/             declarative Machine/Team Blueprint (hearth-blueprint.yaml) export, secret-free sanitization, legacy set parsing, and pure diffing

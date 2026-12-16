@@ -5,8 +5,8 @@
 <h1 align="center">Hearth</h1>
 
 <p align="center">
-  <strong>Free, open-source native Go alternative to Docker Desktop, Lens, Headlamp, and DBngin.</strong><br />
-  Manage Docker/Colima, Kubernetes, local databases, runtimes, dev servers, system resources, and AI coding agents (MCP, skills, 18-provider quotas) in one ~70 MB RAM desktop app - no Electron, no WebView, zero telemetry.
+  <strong>Free, open-source native Go alternative to Docker Desktop, Lens, TablePlus, Postman, and Termius.</strong><br />
+  Manage Docker/Colima, Kubernetes, local & remote databases (Postgres, MySQL, SQLite, Redis, MongoDB, MSSQL, ClickHouse, Elasticsearch), HTTP/GraphQL/WS APIs, zero-agent SSH servers, GitHub & GitLab PRs/CI, runtimes, dev servers, system resources, and AI coding agents (MCP, skills, 18-provider quotas) in one ~70 MB RAM desktop app - no Electron, no WebView, zero telemetry.
 </p>
 
 <p align="center">
@@ -50,7 +50,7 @@ Hearth puts that daily workflow into a single native Go desktop app built with [
 
 | | Typical multi-app setup | Hearth |
 | --- | --- | --- |
-| **Stack** | Docker Desktop + Lens/Headlamp + DBngin + menu-bar monitors | One native Go binary (`mygo`, zero Electron, zero WebView) |
+| **Stack** | Docker Desktop + Lens/Headlamp + TablePlus/DBngin + Postman/Bruno + Termius + menu-bar monitors | One native Go binary (`mygo`, zero Electron, zero WebView) |
 | **Memory** | ~1.5-2.5 GB RAM across multiple Electron windows | ~70 MB idle / ~150 MB active |
 | **Download / Disk** | 1+ GB across separate installers | ~13-19 MB download (~44-48 MB installed) |
 | **Safety** | Silent edits or manual copy-paste into `~/.zshrc` | Read-only scans; every fix shows a plan, diff, and `.bak` backup first |
@@ -67,6 +67,14 @@ Hearth puts that daily workflow into a single native Go desktop app built with [
     <img src="docs/screenshots/db-viewer-light.webp" alt="Hearth built-in Database Viewer screenshot" width="960" />
   </picture>
 </p>
+
+| API Client (REST, GraphQL, WS, SSE) | Live HTTP & Webhook Inspector |
+| --- | --- |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/api-dark.webp" /><img src="docs/screenshots/api-light.webp" alt="Hearth API Client workspace" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/api-traffic-dark.webp" /><img src="docs/screenshots/api-traffic-light.webp" alt="Hearth Live HTTP Traffic Inspector" /></picture> |
+
+| Remote Servers (Zero-Agent SSH) | GitHub & GitLab Hub |
+| --- | --- |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/servers-dark.webp" /><img src="docs/screenshots/servers-light.webp" alt="Hearth Remote Servers SSH live inspector" /></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/forge-repo-dark.webp" /><img src="docs/screenshots/forge-repo-light.webp" alt="Hearth GitHub and GitLab Hub" /></picture> |
 
 | Project Starters (13 Frameworks) | Disk Cleanup |
 | --- | --- |
@@ -88,10 +96,13 @@ Hearth puts that daily workflow into a single native Go desktop app built with [
 
 ## What Hearth Does
 
-### 1. Docker, Kubernetes, Local Databases & Ports
+### 1. Docker, Kubernetes, Databases, API Client, SSH Servers & Ports
 - **Docker & WSL2:** Manage local engines (first-class open-source **Colima** setup and VM resource controls on macOS, native Docker Engine on Linux, and WSL2 distributions + Docker Engine setup on Windows), Compose-grouped containers, streaming logs, interactive terminal shell, images, volumes, networks, and disk cleanup.
-- **Kubernetes:** Browse merged `KUBECONFIG` contexts without background cluster polling, create local `kind` clusters, inspect Pods/Deployments/Jobs/Services/PVCs/Nodes/Helm/CRDs, stream pod or owner logs, manage `127.0.0.1` port-forwards, and apply manifests with server-side dry-run.
-- **Built-in Database Viewer & Local Servers:** Browse PostgreSQL, MySQL/MariaDB, SQLite, and Redis/Valkey tables and keys right in Hearth (with row inspector, staged SQL edits, SQL runner, SSH/K8s tunnels, and backup plans), manage local database services and Docker containers, catch Compose port conflicts, and inspect listening TCP ports with CPU/RAM usage and framework detection.
+- **Kubernetes:** Browse merged `KUBECONFIG` contexts without background cluster polling, create local clusters, inspect and manage Pods/Deployments/Jobs/Services/ConfigMaps/Secrets/PVCs/Nodes/Helm/CRDs (with inline KV editing, multi-kind bulk cleanup, scale/restart/rollback/drain, embedded terminal, and `127.0.0.1` port-forwards), stream pod or owner logs, and apply manifests with server-side dry-run.
+- **Built-in Database Client & Local Servers:** Connect to local, SSH-tunneled, K8s port-forwarded, or remote/prod PostgreSQL (including TimescaleDB/CockroachDB), MySQL/MariaDB, SQLite, SQL Server (MSSQL), ClickHouse, Redis/Valkey/Dragonfly, MongoDB, and Elasticsearch/OpenSearch/Meilisearch instances (row inspector, inline edits via transactional staged SQL diff, SQL runner with toggleable Read-Only guard for remote/prod, Redis/MongoDB/Search browsers, and backup/restore plans), manage local database services and Docker containers, catch Compose port conflicts, and inspect listening TCP ports with CPU/RAM usage and framework detection.
+- **API Client & Live HTTP Inspector:** Native HTTP/HTTPS (REST & GraphQL), WebSocket, and SSE client with `.http`/`.rest` file editing, `curl`/OpenAPI/Postman imports, OS Keychain secret variables, `Local`/`Staging`/`Prod` environments (with a `Prod` guard and session unlock), JSONPath extraction, structural response diff, and an opt-in Live HTTP & Webhook Inspector with 1-click replay.
+- **Zero-Agent Remote Servers (SSH):** Pure-Go SSH catalog and live Linux inspector reading `~/.ssh/config` (with recursive `Include`), strict `known_hosts` verification, OS Keychain password storage, and `ProxyJump`. Monitor CPU/RAM/disk/processes without installing remote agents, inspect `systemd` units and `journalctl -f` logs, forward ports, preview/download/upload files (`.env` masked), open embedded SSH terminal tabs, and bridge directly to Database Viewer and Docker over SSH.
+- **GitHub & GitLab Hub:** Connect GitHub (`gh`) and GitLab (`glab` or self-hosted with custom CA `.pem`) hosts to review PR/MR inboxes, browse diffs and comments, stream CI job logs, and run confirmed Merge, Approve, Retry, and manual job actions.
 
 ### 2. AI Coding Agents: Quotas, MCP, Skills & Agent Radar
 - **AI Quotas & Limits:** Read-only subscription and rate-limit tracking across 18 providers (Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, Windsurf, JetBrains AI, Antigravity, Grok, Cline, Kimi, OpenCode Go, Kiro, Kilo, Amp, Augment, CodeRabbit, HuggingFace) with burn-pace markers, reset times, and optional low-quota desktop notifications.
@@ -131,9 +142,9 @@ Or configure any MCP client manually:
 }
 ```
 
-- **Read-only tools:** `get_environment_diagnostics`, `get_ai_overview`, `get_runtime_logs`, `docker_inspect`, `kube_list_contexts`, `kube_inspect`, `db_list_profiles`, `db_schema`, `db_query` (only on databases you explicitly allow for read-only MCP access), and `get_proposal_status`. Env var values, MCP commands/args/URLs, instruction/hook bodies, and raw detector errors are strictly excluded.
-- **Read-only resources:** `hearth://summary`, `hearth://projects`, `hearth://issues`, `hearth://ports`.
-- **Human-in-the-loop proposals:** `propose_fix`, `propose_docker_action`, `propose_kube_action`, `propose_workspace_action`, and `propose_db_query` ask the open Hearth window to prepare a standard plan with diff preview; no MCP tool can confirm or execute a change.
+- **Read-only tools:** `get_environment_diagnostics`, `get_ai_overview`, `get_runtime_logs`, `get_recent_http_traffic`, `docker_inspect`, `kube_list_contexts`, `kube_inspect`, `db_list_profiles`, `db_schema`, `db_query` (only on databases you explicitly allow for read-only MCP access), and `get_proposal_status`. Env var values, auth/cookie headers, MCP commands/args/URLs, instruction/hook bodies, and raw detector errors are strictly excluded.
+- **Resources & prompts:** `hearth://summary`, `hearth://issues`, and prompt `diagnose-project`.
+- **Human-in-the-loop proposals:** `propose_fix`, `propose_docker_action`, `propose_kube_action`, `propose_workspace_action`, and `propose_db_query` ask the open Hearth window to prepare a standard plan with diff preview (or an editable SQL draft tab); no MCP tool can confirm or execute a change.
 
 Browse Hearth's MCP tools, quality score, and online inspection on [Glama](https://glama.ai/mcp/servers/Blinks44/hearth).
 
@@ -141,7 +152,7 @@ Browse Hearth's MCP tools, quality score, and online inspection on [Glama](https
 
 ## Installation
 
-Prebuilt binaries are available for **macOS (Apple Silicon & Intel)**, **Windows (x64 & ARM64)**, and **Linux (x64 & ARM64)** on the [Releases page](https://github.com/Blinks44/hearth/releases/latest). Release filenames use the bare version number without the `v` prefix (for example, `1.5.1` for tag `v1.5.1`). All releases include `SHA256SUMS.txt` and signed auto-updates.
+Prebuilt binaries are available for **macOS (Apple Silicon & Intel)**, **Windows (x64 & ARM64)**, and **Linux (x64 & ARM64)** on the [Releases page](https://github.com/Blinks44/hearth/releases/latest). Release filenames use the bare version number without the `v` prefix (for example, `1.6.0` for tag `v1.6.0`). All releases include `SHA256SUMS.txt` and signed auto-updates.
 
 ### macOS
 
@@ -157,7 +168,7 @@ Or via the install script (verifies the Ed25519 signature and skips Gatekeeper q
 curl -fsSL https://github.com/Blinks44/hearth/releases/latest/download/install.sh | sh
 ```
 
-Or download `hearth-<X.Y.Z>-arm64.dmg` (Apple Silicon) or `hearth-<X.Y.Z>-amd64.dmg` (Intel) from [Releases](https://github.com/Blinks44/hearth/releases/latest) (e.g. `hearth-1.5.1-arm64.dmg`) and drag Hearth to **Applications**.
+Or download `hearth-<X.Y.Z>-arm64.dmg` (Apple Silicon) or `hearth-<X.Y.Z>-amd64.dmg` (Intel) from [Releases](https://github.com/Blinks44/hearth/releases/latest) (e.g. `hearth-1.6.0-arm64.dmg`) and drag Hearth to **Applications**.
 
 > **First-launch note:** Hearth is free open-source software and currently ad-hoc signed (not yet notarized with a paid Apple Developer ID). Installing via Homebrew or `install.sh` avoids the macOS quarantine prompt automatically. If you install manually from the `.dmg` and macOS Gatekeeper warns about an unverified developer, open **System Settings -> Privacy & Security**, scroll to the Hearth notice, and click **Open Anyway** (or run `xattr -dr com.apple.quarantine /Applications/Hearth.app`).
 
@@ -169,7 +180,7 @@ Install via PowerShell (verifies SHA-256 against `SHA256SUMS` and installs per-u
 irm https://github.com/Blinks44/hearth/releases/latest/download/install.ps1 | iex
 ```
 
-Or download `hearth-setup-<X.Y.Z>-amd64.exe` (or `arm64.exe`, e.g. `hearth-setup-1.5.1-amd64.exe`) from [Releases](https://github.com/Blinks44/hearth/releases/latest) and run the installer.
+Or download `hearth-setup-<X.Y.Z>-amd64.exe` (or `arm64.exe`, e.g. `hearth-setup-1.6.0-amd64.exe`) from [Releases](https://github.com/Blinks44/hearth/releases/latest) and run the installer.
 
 > **First-launch note:** Because releases do not yet carry a paid Authenticode certificate, Windows SmartScreen may show "Windows protected your PC". Click **More info -> Run anyway**.
 
@@ -180,17 +191,17 @@ Or download `hearth-setup-<X.Y.Z>-amd64.exe` (or `arm64.exe`, e.g. `hearth-setup
   curl -fsSL https://github.com/Blinks44/hearth/releases/latest/download/install.sh | sh
   ```
   Installs to `~/.local/hearth.app` with a desktop entry and verifies the Ed25519 signature (requires OpenSSL 3.0+).
-  To install offline from a downloaded archive instead: `sh install.sh ./hearth-1.5.1-linux-amd64.tar.gz` (or `arm64`).
+  To install offline from a downloaded archive instead: `sh install.sh ./hearth-1.6.0-linux-amd64.tar.gz` (or `arm64`).
   To uninstall while keeping settings: `curl -fsSL https://github.com/Blinks44/hearth/releases/latest/download/install.sh | sh -s -- --uninstall`.
 
-- **Debian / Ubuntu (`.deb`):** Download `hearth_<X.Y.Z>_amd64.deb` (or `arm64`) from [Releases](https://github.com/Blinks44/hearth/releases/latest), then install (version without the `v` prefix, e.g. `1.5.1`):
+- **Debian / Ubuntu (`.deb`):** Download `hearth_<X.Y.Z>_amd64.deb` (or `arm64`) from [Releases](https://github.com/Blinks44/hearth/releases/latest), then install (version without the `v` prefix, e.g. `1.6.0`):
   ```sh
-  sudo apt install ./hearth_1.5.1_amd64.deb   # replace 1.5.1 (and amd64/arm64) with the downloaded file
+  sudo apt install ./hearth_1.6.0_amd64.deb   # replace 1.6.0 (and amd64/arm64) with the downloaded file
   ```
 
 - **Fedora / RHEL / openSUSE (`.rpm`):** Download `hearth-<X.Y.Z>-1.x86_64.rpm` (or `aarch64`) from [Releases](https://github.com/Blinks44/hearth/releases/latest), then install:
   ```sh
-  sudo dnf install ./hearth-1.5.1-1.x86_64.rpm   # replace 1.5.1 (and x86_64/aarch64) with the downloaded file
+  sudo dnf install ./hearth-1.6.0-1.x86_64.rpm   # replace 1.6.0 (and x86_64/aarch64) with the downloaded file
   ```
 
 Runtime requirement on Linux: **GTK 3** only (no WebKitGTK needed). `.deb` and `.rpm` install system-wide under `/opt/hearth` (update by installing a newer package); use `install.sh` if you want built-in auto-updates.

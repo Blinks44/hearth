@@ -8,12 +8,15 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/Blinks44/hearth/internal/forge"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/issues"
 	"github.com/Blinks44/hearth/internal/kube"
 	"github.com/Blinks44/hearth/internal/projects"
+	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/versions"
 	"github.com/Blinks44/hearth/locales"
 )
@@ -36,6 +39,7 @@ type searchCacheKey struct {
 	forwardsN          int
 	workspacesSig      string
 	mcpProfilesSig     string
+	forgeSig           string
 	hasBrewDoctor      bool
 	hasBlueprintExport bool
 	hasBlueprintImport bool
@@ -90,21 +94,27 @@ func (a *App) clearSearchRecent() {
 	a.RecentSearches = nil
 	a.search.selected = 0
 	a.savePreferences()
+	a.NotifyNav()
 }
 
 func (a *App) toggleSearch() {
 	a.syncSearchRecent()
-	a.search.open = !a.search.open
+	next := !a.search.open
+	a.search.open = next
 	a.search.available = false
 	a.search.query = ""
 	a.search.selected = 0
 	a.search.scroll = false
+	initSig(&a.searchOpen, false).Set(next)
+	initSig(&a.searchQuery, "").Set("")
+	a.NotifyNav()
 }
 
 // searchAvailable switches between the local results and the versions to
 // install, from the first result.
 func (a *App) searchAvailable(on bool) {
 	a.search.available, a.search.selected = on, 0
+	a.NotifyNav()
 }
 
 func (a *App) clusterSearchCounts() (podsN, servicesN int) {
@@ -137,6 +147,7 @@ func (a *App) searchKey(now time.Time) searchCacheKey {
 		forwardsN:          len(a.activeForwards()),
 		workspacesSig:      a.workspaceSearchSig(),
 		mcpProfilesSig:     a.mcpProfilesSearchSig(),
+		forgeSig:           a.forgeSearchSig(),
 		hasBrewDoctor:      a.RunBrewDoctor != nil,
 		hasBlueprintExport: a.SaveBlueprint != nil && a.Snapshot != nil,
 		hasBlueprintImport: a.OpenBlueprint != nil,
@@ -168,6 +179,27 @@ func (a *App) mcpProfilesSearchSig() string {
 		b.WriteByte(':')
 		b.WriteString(p.Name)
 	}
+	return b.String()
+}
+
+func (a *App) forgeSearchSig() string {
+	if len(a.ForgeHosts) == 0 && len(a.forge.inbox.Authored) == 0 && len(a.forge.inbox.ReviewRequested) == 0 && len(a.forge.repo.prs) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	for _, h := range a.ForgeHosts {
+		b.WriteString(h.ID)
+		b.WriteByte(':')
+		b.WriteString(h.Name)
+		b.WriteByte(':')
+		b.WriteString(h.Username)
+		b.WriteByte('|')
+	}
+	b.WriteString(strconv.Itoa(len(a.forge.inbox.Authored)))
+	b.WriteByte('/')
+	b.WriteString(strconv.Itoa(len(a.forge.inbox.ReviewRequested)))
+	b.WriteByte('/')
+	b.WriteString(strconv.Itoa(len(a.forge.repo.prs)))
 	return b.String()
 }
 
@@ -258,6 +290,24 @@ func (a *App) searchIndexAt(now time.Time) []searchResult {
 		words: "changes history diff scan log", icon: changesPage.icon,
 		open: func() { a.router.Push(changesPage.path) },
 	})
+	add(searchResult{
+		id: apiInspectorPage, group: locales.SearchTools(),
+		title: locales.ApiInspectorTitle(), detail: locales.ApiInspectorSubtitle(),
+		words: "http https webhook proxy proxyman traffic inspector", icon: "lucide/activity",
+		open: func() { a.router.Push(apiInspectorPage) },
+	})
+	for _, src := range a.apiSources() {
+		item := src
+		add(searchResult{
+			id:     "api:" + item.id,
+			group:  locales.ApiTitle(),
+			title:  item.name,
+			detail: item.subtitle,
+			words:  "api http rest openapi swagger postman collection",
+			icon:   "lucide/globe",
+			open:   func() { a.openAPISource(item) },
+		})
+	}
 	if a.Snapshot != nil {
 		for _, tool := range a.Snapshot.Tools {
 			target := "/tools/" + tool.Tool
@@ -366,6 +416,102 @@ func (a *App) searchIndexAt(now time.Time) []searchResult {
 				},
 			})
 		}
+	}
+	for _, h := range a.ForgeHosts {
+		host := h
+		detail := store.ForgeHostname(host.BaseURL)
+		if host.Username != "" {
+			detail += " · @" + host.Username
+		}
+		add(searchResult{
+			id:     "forge-host:" + host.ID,
+			group:  locales.ForgePaletteGroup(),
+			title:  host.DisplayName(),
+			detail: detail,
+			words:  host.Kind + " " + host.BaseURL + " " + host.Username + " github gitlab pr mr pipeline",
+			badge:  forgeProviderTitle(host.Kind),
+			icon:   "brand/git",
+			open: func() {
+				a.openForgeHost(host.ID)
+			},
+		})
+	}
+	addForgePR := func(hostID string, pr forge.PullRequest) {
+		if hostID == "" || pr.RepoFullName == "" || pr.Number <= 0 {
+			return
+		}
+		h, ok := store.FindForgeHost(a.ForgeHosts, hostID)
+		kind := store.ForgeKindGitHub
+		if ok {
+			kind = h.Kind
+		}
+		pfx := forgePRPrefix(kind)
+		add(searchResult{
+			id:     "forge-pr:" + hostID + ":" + pr.RepoFullName + ":" + strconv.Itoa(pr.Number),
+			group:  locales.ForgePaletteGroup(),
+			title:  pfx + strconv.Itoa(pr.Number) + " " + pr.Title,
+			detail: pr.RepoFullName + " · " + pr.SourceBranch,
+			words:  pr.RepoFullName + " " + pr.SourceBranch + " " + pr.Author + " pr mr pull merge request",
+			badge:  forgeProviderTitle(kind),
+			icon:   "lucide/git-branch",
+			open: func() {
+				a.openForgeRepo(hostID, pr.RepoFullName, "prs", pr.Number)
+			},
+		})
+	}
+	for _, pr := range a.forge.inbox.ReviewRequested {
+		addForgePR(a.forge.hostID, pr)
+	}
+	for _, pr := range a.forge.inbox.Authored {
+		addForgePR(a.forge.hostID, pr)
+	}
+	for _, pr := range a.forge.repo.prs {
+		addForgePR(a.forge.repo.hostID, pr)
+	}
+	for _, sp := range a.ServerProfiles {
+		prof := sp
+		add(searchResult{
+			id:     "server:" + prof.ID,
+			group:  locales.ServersPaletteGroup(),
+			title:  prof.DisplayName(),
+			detail: prof.TargetAddress(),
+			words:  "ssh server vps vm " + prof.Host + " " + prof.SSHAlias + " " + prof.User + " " + prof.Env + " " + prof.Notes,
+			badge:  prof.NormalizedEnv(),
+			icon:   "lucide/server",
+			open: func() {
+				a.openServerLive(prof, "", "", false)
+			},
+		})
+		add(searchResult{
+			id:     "server-term:" + prof.ID,
+			group:  locales.ServersPaletteGroup(),
+			title:  locales.ServersPaletteTerm(prof.DisplayName()),
+			detail: prof.TargetAddress(),
+			words:  "ssh terminal shell " + prof.Host + " " + prof.SSHAlias + " " + prof.User,
+			badge:  "SSH",
+			icon:   "lucide/terminal",
+			open: func() {
+				a.openServerLive(prof, "", "", true)
+			},
+		})
+	}
+	for _, cfg := range a.SSHConfigHosts {
+		if a.isSSHConfigSaved(cfg.Alias) {
+			continue
+		}
+		prof := a.serverProfileFromConfigEntry(cfg)
+		add(searchResult{
+			id:     "server-cfg:" + cfg.Alias,
+			group:  locales.ServersPaletteGroup(),
+			title:  cfg.Alias,
+			detail: prof.TargetAddress() + " · ~/.ssh/config",
+			words:  "ssh config host server " + cfg.Alias + " " + cfg.HostName + " " + cfg.User,
+			badge:  "ssh_config",
+			icon:   "lucide/server",
+			open: func() {
+				a.openServerLive(prof, "", "", false)
+			},
+		})
 	}
 	for _, ag := range a.agents() {
 		id := ag.ID
@@ -608,6 +754,8 @@ func (a *App) searchIndexAt(now time.Time) []searchResult {
 		words: "version", badge: locales.SearchBadgeAction(), icon: "lucide/download",
 		open: func() {
 			a.search.open, a.search.query = true, ""
+			initSig(&a.searchOpen, false).Set(true)
+			initSig(&a.searchQuery, "").Set("")
 			a.searchAvailable(true)
 		},
 	})
@@ -885,7 +1033,9 @@ func (a *App) searchResultsAt(now time.Time) []searchResult {
 
 func (a *App) openSearchResult(r searchResult) {
 	a.search.open = false
+	initSig(&a.searchOpen, false).Set(false)
 	if strings.HasPrefix(r.id, "action:") {
+		a.NotifyNav()
 		r.open()
 		return
 	}
@@ -897,131 +1047,233 @@ func (a *App) openSearchResult(r searchResult) {
 	}
 	a.RecentSearches = slices.Clone(a.search.recent)
 	a.savePreferences()
+	a.NotifyNav()
 	r.open()
 }
 
-func (a *App) searchButton(c *ui.Context) {
-	pal := Colors(c.Theme())
-	btn := ui.ButtonBase(c.Key("open-search")).Height(30).Shrink(0).Margin(0, 0, 10, 0).Padding(0, 9).Gap(7).AlignItems(ui.Center).
-		Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.ControlBorder).Label(locales.SearchPlaceholder()).OnClick(a.toggleSearch)
-	if btn.Hovered() {
-		btn.Background(pal.Muted)
+var (
+	searchBtnSolidStyle = s.Of(
+		s.Background(pal.SidebarChosen.Alpha(0.75)),
+		s.Hover(s.Background(pal.SidebarChosen)),
+	)
+	searchBtnVibrantStyle = s.Of(
+		s.Background(pal.Subtle.Alpha(0.55)),
+		s.Hover(s.Background(pal.SidebarGlassHover)),
+	)
+)
+
+func (a *App) searchButton() {
+	vibrant := ui.Current().Vibrancy()
+	placeholder := func() string {
+		a.readGeneral()
+		return locales.SearchPlaceholder()
 	}
+	btn := ui.ButtonBase().Key("open-search").Style(
+		s.Height(30), s.NoShrink(true), s.Margin(0, 0, 10, 0), s.Padding(0, 9),
+		s.Gap(7), s.Align(s.Center), s.Radius(8),
+		s.BorderWidth(1), s.BorderColor(pal.ControlBorder),
+		s.Dynamic(func() s.Attr {
+			if vibrant.Get() {
+				return searchBtnVibrantStyle
+			}
+			return searchBtnSolidStyle
+		}),
+		colorFade,
+	).Label(placeholder).OnClick(a.toggleSearch)
 	btn.Children(func() {
-		ui.Icon(c, Icon("search")).Size(14, 14).TextColor(pal.TextFaint)
-		ui.Text(c, locales.SearchPlaceholder()).FontSize(12.5).TextColor(pal.TextFaint).Grow(1).SingleLine()
-		ui.Text(c, ui.ShortcutText(ui.Cmd, ui.KeyK)).FontSize(11).TextColor(pal.TextFaint)
+		ui.Icon(Icon("search")).Style(s.Width(14), s.Height(14), s.TextColor(pal.TextFaint))
+		ui.Text(placeholder).Style(s.FontSize(12.5), s.TextColor(pal.TextFaint), s.Grow(1), s.SingleLine(true))
+		ui.Text(ui.ShortcutText(ui.Cmd, ui.KeyK)).Style(s.FontSize(11), s.TextColor(pal.TextFaint))
 	})
 }
 
-func searchKbdHint(c *ui.Context, keyLabel, desc string) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Row(c).Gap(5).AlignItems(ui.Center).Shrink(0).Children(func() {
-		ui.Box(c).Padding(1, 5).Radius(4).Background(t.Background).BorderWidth(1).BorderColor(pal.ControlBorder).Shrink(0).Children(func() {
-			ui.Text(c, keyLabel).Font(FontMono).FontSize(10).FontWeight(500).TextColor(t.TextMuted).SingleLine()
+func searchKbdHint(keyLabel, desc string) {
+	ui.Row().Style(s.Gap(5), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+		ui.Box().Style(s.Padding(1, 5), s.Radius(4), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(pal.ControlBorder), s.NoShrink(true)).Children(func() {
+			ui.Text(keyLabel).Style(s.Font(FontMono), s.FontSize(10), s.FontWeight(500), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 		})
-		ui.Text(c, desc).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+		ui.Text(desc).Style(s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
 	})
 }
 
-func (a *App) searchDialog(c *ui.Context) {
-	if !a.search.open {
-		return
+func (a *App) searchDialog() {
+	c := ui.Current()
+	openSig := initSig(&a.searchOpen, a.search.open)
+	querySig := initSig(&a.searchQuery, a.search.query)
+	if openSig.Peek() != a.search.open {
+		openSig.Set(a.search.open)
 	}
-	t := c.Theme()
-	pal := Colors(t)
-	width, height := c.Size()
-	dialogBase(c.Key("global-search"), &a.search.open, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, t, 640)
-		backdrop.Background(ui.RGBA(0, 0, 0, 0.18)).Justify(ui.Start).Padding(min(float32(80), height/10), 0, 0, 0)
-		panel.MaxWidth(width - 32)
-		ui.Column(c).Children(func() {
-			now := c.Now()
-			ui.Row(c).Padding(14, 16, 12, 16).Children(func() {
-				ui.SearchField(c.Key("global-query"), &a.search.query).Label(locales.SearchPlaceholder()).Placeholder(locales.SearchEmptyPlaceholder()).AutoFocus().Grow(1).Height(37).
-					OnChange(func() { a.search.selected = 0 }).OnSubmit(func() { a.submitSearchAt(now) })
+	if querySig.Peek() != a.search.query {
+		querySig.Set(a.search.query)
+	}
+	ui.Watch(func() bool { a.readNav(); return a.search.open }, func(open, _ bool) {
+		if openSig.Peek() != open {
+			openSig.Set(open)
+		}
+	})
+	ui.Watch(openSig.Get, func(open, _ bool) {
+		if a.search.open != open {
+			a.search.open = open
+			a.NotifyNav()
+		}
+	})
+	ui.Watch(func() string { a.readNav(); return a.search.query }, func(q, _ string) {
+		if querySig.Peek() != q {
+			querySig.Set(q)
+		}
+	})
+	ui.Watch(querySig.Get, func(q, _ string) {
+		if a.search.query != q {
+			a.search.query = q
+			a.search.selected = 0
+			a.NotifyNav()
+		}
+	})
+
+	size := c.Size()
+	readResults := func() []searchResult {
+		a.readNav()
+		a.readSnap()
+		a.readGeneral()
+		a.readDocker()
+		a.readKube()
+		a.readAI()
+		a.readAPI()
+		a.readForge()
+		querySig.Get()
+		return a.searchResultsAt(c.Now())
+	}
+
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		styleDialogPanel(backdrop, panel, 640)
+		backdrop.Style(
+			s.Justify(s.Start),
+			s.PaddingTop(func() float32 { return min(float32(80), size.Get().Height/10) }),
+		)
+		panel.Style(s.MaxWidth(func() float32 { return max(0, size.Get().Width-32) }))
+
+		move := func(by int) {
+			results := a.searchResultsAt(c.Now())
+			if n := len(results); n > 0 {
+				sel := min(a.search.selected, n-1)
+				a.search.selected = (sel + by + n) % n
+				a.search.scroll = true
+				a.NotifyNav()
+			}
+		}
+		ui.Shortcut(ui.Cmd, ui.KeyK, a.toggleSearch)
+		ui.Shortcut(0, ui.KeyDown, func() { move(1) })
+		ui.Shortcut(0, ui.KeyUp, func() { move(-1) })
+		ui.Shortcut(0, ui.KeyTab, func() { a.searchAvailable(!a.search.available) })
+		ui.Shortcut(0, ui.KeyEnter, func() { a.submitSearchAt(c.Now()) })
+
+		var queryField *ui.TextInputElement
+		ui.Column().Children(func() {
+			ui.Row().Style(s.Padding(14, 16, 12, 16)).Children(func() {
+				queryField = ui.SearchField(querySig)
+				queryField.
+					Placeholder(func() string { a.readGeneral(); return locales.SearchEmptyPlaceholder() }).
+					OnSubmit(func() { a.submitSearchAt(c.Now()) }).
+					Key("global-query").
+					Label(func() string { a.readGeneral(); return locales.SearchPlaceholder() }).
+					AutoFocus().
+					Style(s.Grow(1), s.Height(37)).
+					OnChange(func() {
+						a.search.query = querySig.Peek()
+						a.search.selected = 0
+						a.NotifyNav()
+					})
 			})
-			if a.search.available {
-				ui.Button(c, locales.SearchLocal()).Margin(0, 16, 8, 16).OnClick(func() { a.searchAvailable(false) })
-			}
-			results := a.searchResultsAt(now)
-			selected := min(a.search.selected, max(len(results)-1, 0))
-			scroll := a.search.scroll
-			a.search.scroll = false
-			move := func(by int) {
-				if n := len(results); n > 0 {
-					a.search.selected = (selected + by + n) % n
-					a.search.scroll = true
-				}
-			}
-			c.OnShortcut(ui.Cmd, ui.KeyK, a.toggleSearch)
-			c.OnShortcut(0, ui.KeyDown, func() { move(1) })
-			c.OnShortcut(0, ui.KeyUp, func() { move(-1) })
-			c.OnShortcut(0, ui.KeyTab, func() { a.searchAvailable(!a.search.available) })
-			ui.Scroll(c.Key("search-results")).MaxHeight(min(float32(472), height-220)).Children(func() {
-				ui.Column(c).Children(func() {
-					if len(results) == 0 {
-						ui.Column(c).Padding(32, 20).Gap(12).AlignItems(ui.Center).Children(func() {
-							ui.Icon(c, Icon("search")).Size(24, 24).TextColor(pal.TextFaint)
-							ui.Text(c, locales.SearchNoResults(a.search.query)).FontSize(14)
-							ui.Button(c, locales.SearchAvailable()).Disabled(a.search.available).OnClick(func() { a.searchAvailable(true) })
-						})
-					}
-					group := ""
-					for i, r := range results {
-						if r.group != group {
-							group = r.group
-							ui.Row(c).Padding(9, 20, 6, 20).Gap(8).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Divider).Children(func() {
-								ui.Text(c, strings.ToUpper(group)).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Grow(1).SingleLine()
-								if group == locales.SearchRecent() && len(a.search.recent) > 0 {
-									clr := ui.ButtonBase(c.Key("search-clear-recent")).Padding(2, 6).Radius(4).Shrink(0).
-										Label(locales.SearchClearRecent()).OnClick(a.clearSearchRecent)
-									if clr.Hovered() {
-										clr.Background(pal.Subtle)
+			ui.Show(func() bool { a.readNav(); return a.search.available }, func() {
+				ui.Button(func() string { a.readGeneral(); return locales.SearchLocal() }).
+					Style(s.Margin(0, 16, 8, 16)).
+					OnClick(func() {
+						a.searchAvailable(false)
+						if queryField != nil {
+							queryField.Focus()
+						}
+					})
+			})
+			ui.ScrollView().Key("search-results").Style(
+				s.MaxHeight(func() float32 { return min(float32(472), max(120, size.Get().Height-220)) }),
+			).Children(func() {
+				ui.Column().Children(func() {
+					ui.Dynamic(func() {
+						results := readResults()
+						selected := min(a.search.selected, max(len(results)-1, 0))
+						scroll := a.search.scroll
+						a.search.scroll = false
+						if len(results) == 0 {
+							ui.Column().Style(s.Padding(32, 20), s.Gap(12), s.Align(s.Center)).Children(func() {
+								ui.Icon(Icon("search")).Style(s.Width(24), s.Height(24), s.TextColor(pal.TextFaint))
+								ui.Text(locales.SearchNoResults(a.search.query)).Style(s.FontSize(14))
+								ui.Button(locales.SearchAvailable()).Disabled(a.search.available).OnClick(func() { a.searchAvailable(true) })
+							})
+							return
+						}
+						group := ""
+						for i, item := range results {
+							r := item
+							if r.group != group {
+								group = r.group
+								ui.Row().Style(s.Padding(9, 20, 6, 20), s.Gap(8), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+									ui.Text(strings.ToUpper(group)).Style(s.FontSize(11), s.FontWeight(600), s.TextColor(pal.TextFaint), s.Grow(1), s.SingleLine(true))
+									if group == locales.SearchRecent() && len(a.search.recent) > 0 {
+										ui.ButtonBase().Key("search-clear-recent").Style(
+											s.Padding(2, 6), s.Radius(4), s.NoShrink(true),
+											s.Hover(s.Background(pal.Subtle)),
+										).Label(locales.SearchClearRecent()).OnClick(func() {
+											a.clearSearchRecent()
+											if queryField != nil {
+												queryField.Focus()
+											}
+										}).Children(func() {
+											ui.Text(locales.SearchClearRecent()).Style(s.FontSize(11), s.FontWeight(500), s.TextColor(pal.TextFaint), s.SingleLine(true))
+										})
 									}
-									clr.Children(func() {
-										ui.Text(c, locales.SearchClearRecent()).FontSize(11).FontWeight(500).TextColor(pal.TextFaint).SingleLine()
+								})
+							}
+							row := ui.ButtonBase().Key(r.id).Style(
+								s.Height(44), s.NoShrink(true), s.Padding(7, 20), s.Gap(12), s.Align(s.Center),
+							).Label(r.title).OnClick(func() { a.openSearchResult(r) })
+							if i == selected {
+								row.Style(s.Background(pal.AccentSoft))
+								if scroll {
+									row.ScrollIntoView(ui.ScrollIntoViewOptions{})
+								}
+							} else {
+								row.Style(s.Hover(s.Background(pal.RowHover)))
+							}
+							row.Children(func() {
+								iconOrLogo(r.icon, 16, s.Palette.TextMuted)
+								ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+									clipped(r.title).Style(s.FontSize(13))
+									if r.detail != "" {
+										clipped(r.detail).Style(s.FontSize(11), s.TextColor(pal.TextFaint))
+									}
+								})
+								if i == selected {
+									ui.Text(locales.SearchOpen()).Style(s.FontSize(11), s.FontWeight(500), s.TextColor(s.Palette.Accent), s.NoShrink(true), s.SingleLine(true))
+								} else if r.badge != "" {
+									ui.Box().Style(s.Padding(2, 6), s.Radius(5), s.Background(pal.Subtle), s.BorderWidth(1), s.BorderColor(pal.Line), s.NoShrink(true)).Children(func() {
+										ui.Text(r.badge).Style(s.FontSize(10.5), s.TextColor(pal.TextFaint), s.SingleLine(true))
 									})
 								}
 							})
 						}
-						row := ui.ButtonBase(c.Key(r.id)).Height(44).Shrink(0).Padding(7, 20).Gap(12).AlignItems(ui.Center).Label(r.title).OnClick(func() { a.openSearchResult(r) })
-						if i == selected {
-							row.Background(pal.AccentSoft)
-							if scroll {
-								row.ScrollIntoView()
-							}
-						} else if row.Hovered() {
-							row.Background(pal.RowHover)
-						}
-						row.Children(func() {
-							iconOrLogo(c, r.icon, 16, t.TextMuted)
-							ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-								clipped(c, r.title).FontSize(13)
-								if r.detail != "" {
-									clipped(c, r.detail).FontSize(11).TextColor(pal.TextFaint)
-								}
-							})
-							if i == selected {
-								ui.Text(c, locales.SearchOpen()).FontSize(11).FontWeight(500).TextColor(t.Accent).Shrink(0).SingleLine()
-							} else if r.badge != "" {
-								ui.Box(c).Padding(2, 6).Radius(5).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Shrink(0).Children(func() {
-									ui.Text(c, r.badge).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
-								})
-							}
-						})
-					}
+					})
 				})
 			})
-			ui.Row(c).MinHeight(44).Shrink(0).Padding(8, 16).Gap(12).AlignItems(ui.Center).Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Row(c).Gap(10).AlignItems(ui.Center).Grow(1).MinWidth(0).Wrap().Children(func() {
-					searchKbdHint(c, "↑↓", locales.SearchKeySelect())
-					searchKbdHint(c, "↵", locales.SearchKeyOpen())
-					searchKbdHint(c, "Tab", locales.SearchKeyVersions())
-					searchKbdHint(c, "Esc", locales.SearchKeyClose())
+			ui.Row().Style(s.MinHeight(44), s.NoShrink(true), s.Padding(8, 16), s.Gap(12), s.Align(s.Center), s.Background(s.Palette.Background), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+				ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Grow(1), s.MinWidth(0), s.Wrap(true)).Children(func() {
+					searchKbdHint("↑↓", locales.SearchKeySelect())
+					searchKbdHint("↵", locales.SearchKeyOpen())
+					searchKbdHint("Tab", locales.SearchKeyVersions())
+					searchKbdHint("Esc", locales.SearchKeyClose())
 				})
-				ui.Text(c, locales.SearchCount(len(results))).FontSize(11).TextColor(pal.TextFaint).Shrink(0).SingleLine()
+				ui.Text(func() string {
+					return locales.SearchCount(len(readResults()))
+				}).Style(s.FontSize(11), s.TextColor(pal.TextFaint), s.NoShrink(true), s.SingleLine(true))
 			})
 		})
 	})
@@ -1091,6 +1343,9 @@ func (a *App) availableSearchIndex(now time.Time) []searchResult {
 }
 
 func (a *App) submitSearchAt(now time.Time) {
+	if !a.search.open {
+		return
+	}
 	results := a.searchResultsAt(now)
 	if len(results) > 0 {
 		a.openSearchResult(results[min(a.search.selected, len(results)-1)])

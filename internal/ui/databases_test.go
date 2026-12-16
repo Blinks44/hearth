@@ -31,6 +31,7 @@ func TestDatabasesPage(t *testing.T) {
 	a.Projects = []projects.Project{{Dir: home + "/dev/shop-web", Databases: []projects.DatabaseReference{{Kind: "PostgreSQL", Service: "db", File: "compose.yaml", Ports: []string{"5432"}}}}}
 	a.router.Push("/tools/databases")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "databases")
 	for _, text := range []string{"PostgreSQL 17.2", "postgres:16", "sqlite3 3.43.2", "MongoDB 8.0.4", "client mongosh 2.3.8", "127.0.0.1:27017", "mcr.microsoft.com/mssql/server:2022-latest", "Database port listeners", "Port 5432 is already in use"} {
@@ -52,6 +53,7 @@ func TestDatabasesPage(t *testing.T) {
 		t.Fatal(tt.Texts())
 	}
 	a.Snapshot.Tools[1].Docker.Databases = nil
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if !tt.HasText("No matching database servers found.") {
@@ -69,6 +71,7 @@ func TestDatabaseServiceOperations(t *testing.T) {
 	a.Projects = []projects.Project{{Dir: home + "/dev/shop-web", Databases: []projects.DatabaseReference{{Kind: "PostgreSQL", Service: "db", File: "compose.yaml", Ports: []string{"5432"}}}}}
 	a.router.Push("/tools/databases")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "databases-actions")
 	// The conflict's button stops the service on the port.
@@ -114,6 +117,7 @@ func TestDatabaseInstallAndAutostart(t *testing.T) {
 	}
 	a.router.Push("/tools/databases")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "databases-install")
 	hasTexts(t, tt, "postgresql://dev@localhost:5432/postgres", "mysql://root@localhost:3306", "Autostart")
@@ -121,13 +125,13 @@ func TestDatabaseInstallAndAutostart(t *testing.T) {
 	if err := tt.Click("Install server"); err != nil {
 		t.Fatal(err)
 	}
-	if menu := tt.Menu(); !slices.Equal(menu, []string{"PostgreSQL", "Redis", "MySQL", "MariaDB", "MongoDB"}) {
+	if menu := drawnMenuItems(tt); !slices.Equal(menu, []string{"PostgreSQL", "Redis", "MySQL", "MariaDB", "MongoDB"}) {
 		t.Fatalf("menu %q", menu)
 	}
-	if err := tt.ChooseMenuItem("MariaDB"); err == nil {
+	if err := chooseDrawnMenuItem(tt, "MariaDB"); err == nil {
 		t.Error("MariaDB offered beside MySQL")
 	}
-	if err := tt.ChooseMenuItem("Redis"); err != nil {
+	if err := chooseDrawnMenuItem(tt, "Redis"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -218,13 +222,14 @@ func TestDatabaseObservedPortDockerAndClient(t *testing.T) {
 
 	a.router.Push("/tools/databases")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "mysql://root@localhost:3307", "postgresql://postgres@localhost:5433/postgres")
 	screenshot(t, tt, "databases-s13-06-1280")
-	tt.SetSize(1000, 680)
+	tt.Resize(1000, 680)
 	tt.Advance(time.Second)
 	screenshot(t, tt, "databases-s13-06-1000")
-	tt.SetSize(1280, 820)
+	tt.Resize(1280, 820)
 	tt.Advance(time.Second)
 
 	// Launch mysql CLI against observed port 3307 using TCP 127.0.0.1.
@@ -280,11 +285,11 @@ func TestWindowsDatabaseInstallMenu(t *testing.T) {
 	if err := tt.Click("Install server"); err != nil {
 		t.Fatal(err)
 	}
-	menu := tt.Menu()
+	menu := drawnMenuItems(tt)
 	if !slices.Contains(menu, "MySQL") || slices.Contains(menu, "MariaDB") {
 		t.Fatalf("unexpected Windows database menu: %v", menu)
 	}
-	if err := tt.ChooseMenuItem("MySQL"); err != nil {
+	if err := chooseDrawnMenuItem(tt, "MySQL"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -320,6 +325,7 @@ func TestDatabaseStoppedNoCLIProjectsFilterAndRefresh(t *testing.T) {
 	}
 	a.router.Push("/tools/databases")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Refresh button triggers scan.
@@ -335,7 +341,7 @@ func TestDatabaseStoppedNoCLIProjectsFilterAndRefresh(t *testing.T) {
 	if err := tt.Click(locales.MoreActions()); err != nil {
 		t.Fatal(err)
 	}
-	if menu := tt.Menu(); slices.Contains(menu, locales.DatabaseOpenClient("mysql")) {
+	if menu := drawnMenuItems(tt); slices.Contains(menu, locales.DatabaseOpenClient("mysql")) {
 		t.Fatalf("stopped DB menu must not offer CLI launch: %q", menu)
 	}
 	tt.Key(0, ui.KeyEscape)
@@ -347,15 +353,17 @@ func TestDatabaseStoppedNoCLIProjectsFilterAndRefresh(t *testing.T) {
 	if !okS || !okC {
 		t.Fatalf("missing Services (%v) or Containers (%v) tab", okS, okC)
 	}
-	tt.ClickAt((svcTab.X+svcTab.W+cntTab.X)/2, svcTab.Y+svcTab.H/2)
+	tt.ClickAt(ui.Point{X: (svcTab.X + svcTab.W + cntTab.X) / 2, Y: svcTab.Y + svcTab.H/2})
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "alpha", "beta")
 	a.databaseFilter = "redis"
+	a.NotifyAll()
 	tt.Frame()
 	if tt.HasText("alpha") || !tt.HasText("beta") {
 		t.Fatalf("Projects tab filter failed: %q", tt.Texts())
 	}
 	a.databaseFilter = "no-such-db"
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, locales.NothingMatches())
 }
@@ -375,8 +383,8 @@ func TestDatabaseInstallVersionSubmenu(t *testing.T) {
 	}
 	tt.Frame()
 	screenshot(t, tt, "databases-install-menu-1280")
-	if err := tt.ChooseMenuItem("PostgreSQL", "PostgreSQL 16"); err != nil {
-		t.Fatalf("choose PostgreSQL 16 from submenu: %v (menu=%v)", err, tt.Menu())
+	if err := chooseDrawnMenuItem(tt, "PostgreSQL", "PostgreSQL 16"); err != nil {
+		t.Fatalf("choose PostgreSQL 16 from submenu: %v (menu=%v)", err, drawnMenuItems(tt))
 	}
 	tt.Advance(time.Second)
 	if a.op == nil || len(a.op.plan.Steps) == 0 {
@@ -445,6 +453,7 @@ func TestDatabasesStage4PingDSNDataDirAndSQLite(t *testing.T) {
 
 	a.router.Push("/tools/databases")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	hasTexts(t, tt,
@@ -490,7 +499,7 @@ func TestDatabasesStage4PingDSNDataDirAndSQLite(t *testing.T) {
 	}
 
 	// Verify narrow layout renders without errors and preserves column order.
-	tt.SetSize(1000, 680)
+	tt.Resize(1000, 680)
 	tt.Advance(time.Second)
 	checkCols("1000x680")
 }
@@ -511,6 +520,7 @@ func TestDatabasesAddressLayoutWithProjectAndPassword(t *testing.T) {
 	}
 	a.router.Push("/tools/databases")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Password note should not be rendered as inline text next to the project chip (it is a compact key icon with tooltip).

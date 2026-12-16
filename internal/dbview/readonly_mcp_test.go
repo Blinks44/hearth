@@ -119,3 +119,26 @@ func TestIsMCPAllowedRedisCommand(t *testing.T) {
 		}
 	}
 }
+
+func TestRunMCPReadOnlyMongoAndClickHouseRejectWrites(t *testing.T) {
+	ctx := context.Background()
+	mongoProf := store.DatabaseProfile{Engine: string(EngineMongo), Host: "127.0.0.1", Port: 27017}
+	for _, q := range []string{
+		`{"collection":"users","aggregate":[{"$match":{}},{"$out":"copy"}]}`,
+		`{"collection":"users","aggregate":[{"$merge":{"into":"other"}}]}`,
+	} {
+		_, err := RunMCPReadOnlyMongo(ctx, mongoProf, Credentials{}, "app", q, MCPQueryOptions{})
+		if !errors.Is(err, ErrMCPWriteDenied) {
+			t.Errorf("RunMCPReadOnlyMongo(%s): got %v, want ErrMCPWriteDenied", q, err)
+		}
+	}
+
+	chProf := store.DatabaseProfile{Engine: string(EngineClickHouse), Host: "127.0.0.1", Port: 8123}
+	if _, err := RunMCPReadOnlyQuery(ctx, chProf, Credentials{}, "default", "DROP TABLE events", MCPQueryOptions{}); !errors.Is(err, ErrMCPWriteDenied) {
+		t.Errorf("RunMCPReadOnlyQuery(ClickHouse DROP): got %v, want ErrMCPWriteDenied", err)
+	}
+	msProf := store.DatabaseProfile{Engine: string(EngineMSSQL), Host: "127.0.0.1", Port: 1433}
+	if _, err := RunMCPReadOnlyQuery(ctx, msProf, Credentials{}, "master", "DELETE FROM users", MCPQueryOptions{}); !errors.Is(err, ErrMCPWriteDenied) {
+		t.Errorf("RunMCPReadOnlyQuery(MSSQL DELETE): got %v, want ErrMCPWriteDenied", err)
+	}
+}

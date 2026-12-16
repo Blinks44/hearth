@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/catalog"
@@ -106,32 +107,44 @@ func installWhy(parts []ops.SetupPart) string {
 
 // installToolButton is the button that installs the catalog's tool id,
 // shown when Hearth can.
-func (a *App) installToolButton(c *ui.Context, id string) {
-	if a.canInstallTool(id) {
-		ui.Button(c.Key("install:"+id), locales.AgentInstall()).Shrink(0).OnClick(func() { a.installTool(id) })
-	}
+func (a *App) installToolButton(id string) {
+	ui.Show(func() bool {
+		a.readSnap()
+		return a.canInstallTool(id)
+	}, func() {
+		ui.Button(locales.AgentInstall()).Key("install:" + id).Style(style.NoShrink(true)).OnClick(func() { a.installTool(id) })
+	})
 }
 
 // installToolIconButton is a compact download icon button that installs the
 // catalog's tool id, keeping list rows clean and consistent with language
 // available-version rows.
-func (a *App) installToolIconButton(c *ui.Context, id string) {
-	if a.canInstallTool(id) {
-		iconButton(c.Key("install:"+id), "download", locales.InstallNamed(setupTitle(id))).OnClick(func() { a.installTool(id) })
-	}
+func (a *App) installToolIconButton(id string) {
+	ui.Show(func() bool {
+		a.readSnap()
+		return a.canInstallTool(id)
+	}, func() {
+		iconButton("download", locales.InstallNamed(setupTitle(id))).OnClick(func() { a.installTool(id) })
+	})
 }
 
 // installPrimary is the prominent button of an empty state that installs
 // the catalog's tool id, shown when Hearth can.
-func (a *App) installPrimary(c *ui.Context, id string) {
-	if id != "" && a.canInstallTool(id) {
-		ui.Row(c).Padding(6, 0, 0, 0).Children(func() {
-			ui.PrimaryButton(c.Key("install:"+id), "").Height(controlHeight).OnClick(func() { a.installTool(id) }).Children(func() {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Icon(c, Icon("plus")).Size(14, 14)
-					ui.Text(c, locales.InstallNamed(setupTitle(id)))
+func (a *App) installPrimary(id string) {
+	if id == "" {
+		return
+	}
+	ui.Show(func() bool {
+		a.readSnap()
+		return a.canInstallTool(id)
+	}, func() {
+		ui.Row().Style(style.Padding(6, 0, 0, 0)).Children(func() {
+			ui.PrimaryButton("").Key("install:" + id).Style(style.Height(controlHeight)).OnClick(func() { a.installTool(id) }).Children(func() {
+				ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+					ui.Icon(Icon("plus")).Style(style.Width(14), style.Height(14))
+					ui.Text(locales.InstallNamed(setupTitle(id)))
 				})
 			})
 		})
-	}
+	})
 }

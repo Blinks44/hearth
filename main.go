@@ -14,7 +14,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/updater"
-	"github.com/egoist/mygo/plugins/updater/native"
+
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/aiquota"
@@ -111,6 +111,9 @@ type appHost struct {
 	cancelDB                    context.CancelFunc
 	secrets                     *secretstore.Manager
 	dbMgr                       *dbHostManager
+	apiMgr                      *apiHostManager
+	forgeMgr                    *forgeHostManager
+	serversMgr                  *serversHostManager
 	catalogCtx                  context.Context
 	stopCatalog                 context.CancelFunc
 	cancelSizes, cancelVersions context.CancelFunc
@@ -179,7 +182,7 @@ func main() {
 		debug.SetMemoryLimit(96 << 20)
 	}
 	// Native UI updater window: needs no webview (no WebKitGTK / WebView2).
-	mygo.Use(native.New(updater.Options{Icon: resources.Logo}))
+	mygo.Use(updater.New(updater.Options{Icon: resources.Logo}))
 	if err := hearthui.RegisterFonts(); err != nil {
 		log.Fatal(err)
 	}
@@ -342,7 +345,7 @@ func (h *appHost) showMainWindow() {
 	if h.win.IsMinimized() {
 		h.win.Restore()
 	}
-	h.win.Invalidate()
+	h.app.NotifyAll()
 	h.win.Show()
 	h.win.Focus()
 	h.wakePollers()
@@ -421,9 +424,12 @@ func (h *appHost) onReady() {
 		TitleBarHeight: titleBarHeight,
 		// Centered in the sidebar island's top area on macOS.
 		TrafficLightPosition: &mygo.Point{X: 20, Y: 20},
-		Content: ui.View(func(c *ui.Context) {
-			a.View(c)
-			h.syncUIHints()
+		Content: ui.View(func() {
+			a.View()
+			ui.Effect(func() {
+				a.WatchHints()
+				h.syncUIHints()
+			})
 		}),
 	})
 	if startHidden {
@@ -455,6 +461,7 @@ func (h *appHost) onReady() {
 	offUpdater := updater.OnChange(func() {
 		h.win.Update(func() {
 			syncUpdater()
+			a.Notify()
 			if h.tray != nil {
 				h.tray.refresh()
 			}
@@ -492,6 +499,9 @@ func (h *appHost) onReady() {
 	h.wireKube()
 	h.wireDocker()
 	h.wireDatabases()
+	h.wireAPIClient()
+	h.wireForge()
+	h.wireServers()
 	h.wireOps()
 	h.wireLocalDomains()
 	h.wireWorkspaces()
@@ -506,8 +516,8 @@ func (h *appHost) onReady() {
 		Start: func(ctx context.Context, path string) (watch.Watcher, error) {
 			return mygo.WatchFiles(ctx, path, mygo.FileWatchOptions{Debounce: 300 * time.Millisecond})
 		},
-		Project:    func(p projects.Project) { h.win.Update(func() { h.list.update(p) }) },
-		Shell:      func() { h.win.Update(a.Scan) },
+		Project:    func(p projects.Project) { h.updateScan(func() { h.list.update(p) }) },
+		Shell:      func() { h.updateScan(a.Scan) },
 		KubeConfig: h.refreshKubeConfig,
 		Lines:      run.Lines,
 		Containers: h.refreshDocker,
@@ -583,6 +593,9 @@ func (h *appHost) onWindowClosed() {
 	if h.dbMgr != nil {
 		go h.dbMgr.closeIf(0)
 	}
+	if h.serversMgr != nil {
+		go h.serversMgr.closeAll()
+	}
 	go h.closeLocalDomains()
 	if h.list.watch != nil {
 		go h.list.watch.Close()
@@ -619,6 +632,15 @@ func (h *appHost) shutdown() {
 	h.cancelDB()
 	if h.dbMgr != nil {
 		h.dbMgr.closeIf(0)
+	}
+	if h.apiMgr != nil {
+		h.apiMgr.closeAll()
+	}
+	if h.forgeMgr != nil {
+		h.forgeMgr.closeAll()
+	}
+	if h.serversMgr != nil {
+		h.serversMgr.closeAll()
 	}
 	if h.list.watch != nil {
 		h.list.watch.Close()

@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 
@@ -80,6 +81,7 @@ func (a *App) openCreateProjectInstructions(dir string) {
 		text: locales.ProjectInstructionsTemplate(),
 		open: true,
 	}
+	a.NotifyAI()
 }
 
 func hasDetectedProjectStack(p projects.Project) bool {
@@ -168,33 +170,56 @@ func (a *App) openGenerateProjectInstructions(p projects.Project) {
 		detected: hasDetectedProjectStack(p),
 		open:     true,
 	}
+	a.NotifyAI()
 }
 
-func (a *App) projectInstructionsCreateDialog(c *ui.Context) {
-	d := a.projectInstructionsCreate
-	if d == nil || !d.open {
-		return
-	}
-	name := filepath.Base(d.dir)
-	path := filepath.Join(d.dir, "AGENTS.md")
-	dialogBase(c.Key("project-instructions-create"), &d.open, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, c.Theme(), 640)
+func (a *App) projectInstructionsCreateDialog() {
+	openSig := boundSignal(func() bool {
+		a.readAI()
+		return a.projectInstructionsCreate != nil && a.projectInstructionsCreate.open
+	}, func(v bool) {
+		if !v && a.projectInstructionsCreate != nil {
+			a.projectInstructionsCreate.open = false
+			a.NotifyAI()
+		}
+	})
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		d := a.projectInstructionsCreate
+		if d == nil {
+			return
+		}
+		closeDlg := func() {
+			d.open = false
+			a.NotifyAI()
+		}
+		textSig := boundSignal(func() string {
+			a.readAI()
+			return d.text
+		}, func(v string) {
+			d.text = v
+			a.NotifyAI()
+		})
+		name := filepath.Base(d.dir)
+		path := filepath.Join(d.dir, "AGENTS.md")
+		styleDialogPanel(backdrop, panel, 640)
 		prompt := locales.InstructionsCreatePrompt(name)
 		if d.detected {
 			prompt = locales.InstructionsStarterDetected()
 		}
-		ui.Column(c).Children(func() {
-			dialogHeader(c, locales.InstructionsCreateTitle(name), prompt, "project-instructions-x", func() { d.open = false })
-			ui.Column(c).Padding(16, dialogPadX).Gap(10).Children(func() {
-				ui.Text(c, tilde(path, a.Home)).Font(FontMono).FontSize(12)
-				ui.TextArea(c.Key("project-instructions-text"), &d.text).Height(240).Font(FontMono).Label(locales.InstructionsCreateTitle(name))
+		ui.Column().Children(func() {
+			dialogHeader(locales.InstructionsCreateTitle(name), prompt, "project-instructions-x", closeDlg)
+			ui.Column().Style(s.Padding(16, dialogPadX), s.Gap(10)).Children(func() {
+				ui.Text(tilde(path, a.Home)).Style(s.Font(FontMono), s.FontSize(12))
+				codeEditorBox("project-instructions-text", locales.InstructionsCreateTitle(name), "AGENTS.md", "", textSig, 240, false, nil)
 			})
-			dialogFooter(c, func() {
-				ui.Button(c, locales.Cancel()).Height(controlHeight).OnClick(func() { d.open = false })
-				ui.PrimaryButton(c, locales.GlobalInstructionsPlan()).Height(controlHeight).Disabled(strings.TrimSpace(d.text) == "").OnClick(func() {
-					d.open = false
-					a.createProjectInstructions(d.dir, d.text)
-				})
+			dialogFooter(func() {
+				ui.Button(locales.Cancel()).Style(s.Height(controlHeight)).OnClick(closeDlg)
+				ui.PrimaryButton(locales.GlobalInstructionsPlan()).Style(s.Height(controlHeight)).
+					Disabled(func() bool { return strings.TrimSpace(textSig.Get()) == "" }).
+					OnClick(func() {
+						closeDlg()
+						a.createProjectInstructions(d.dir, d.text)
+					})
 			})
 		})
 	})
@@ -238,25 +263,33 @@ func sharedWithInstalledAgent(ag inventory.Agent, all []inventory.Agent) bool {
 	return false
 }
 
-func (a *App) instructionsView(c *ui.Context, p page) {
-	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
-			help: func() {
-				helpSection(c, locales.InstructionsTitle(), "", true, func() {
-					helpRow(c, "", locales.InstructionsScope(), true)
-				})
-			},
-		})
-		pal := Colors(c.Theme())
+func (a *App) instructionsView(p page) {
+	querySig := boundSignal(func() string {
+		a.readAI()
+		return a.instructionsQuery
+	}, func(v string) {
+		a.instructionsQuery = v
+		a.NotifyAI()
+	})
+	hasAny := ui.NewMemo(func() bool {
+		a.readSnap()
+		a.readGeneral()
+		return len(a.Projects) > 0 || len(a.globalInstructionAgents()) > 0
+	})
+	isNarrow := narrowReader()
+
+	type resolvedInstructions struct {
+		query             string
+		shownGlobal       []inventory.Agent
+		visibleGlobal     []inventory.Agent
+		hiddenGlobalCount int
+		shownProjects     []projects.Project
+		chosenAgent       *inventory.Agent
+		chosenProject     *projects.Project
+	}
+	resolve := func() resolvedInstructions {
 		globalAgents := a.globalInstructionAgents()
-		if len(a.Projects) == 0 && len(globalAgents) == 0 {
-			ui.Column(c).Grow(1).Padding(20, 28, 24, 28).Gap(16).Children(func() {
-				a.sharedInstructionsBanner(c)
-				listFrame(c, func() { a.noProjects(c, locales.InstructionsEmpty()) })
-			})
-			return
-		}
-		query := strings.ToLower(strings.TrimSpace(a.instructionsQuery))
+		query := strings.ToLower(strings.TrimSpace(querySig.Get()))
 		var shownGlobal []inventory.Agent
 		for _, ag := range globalAgents {
 			title := strings.ToLower(agentTitle(ag.ID))
@@ -317,149 +350,218 @@ func (a *App) instructionsView(c *ui.Context, p page) {
 				hiddenGlobalCount = len(other)
 			}
 		}
-		searchHeader := func() {
-			ui.SearchField(c.Key("instructions-search"), &a.instructionsQuery).Bind(&a.filterField).
-				Placeholder(locales.InstructionsSearch()).Height(controlHeight).FillWidth()
+		return resolvedInstructions{
+			query:             query,
+			shownGlobal:       shownGlobal,
+			visibleGlobal:     visibleGlobal,
+			hiddenGlobalCount: hiddenGlobalCount,
+			shownProjects:     shownProjects,
+			chosenAgent:       chosenAgent,
+			chosenProject:     chosenProject,
 		}
-		listBody := func() {
-			ui.Column(c).Gap(12).Children(func() {
-				if query != "" && len(shownGlobal) == 0 && len(shownProjects) == 0 {
-					groupIsland(c, "instructions-none", func() {
-						cardNote(c, locales.NothingMatches())
-					})
-					return
-				}
-				if len(visibleGlobal) > 0 {
-					groupIsland(c, "instructions-global", func() {
-						groupIslandHeader(c, nil, locales.InstructionsGlobal(), func() {
-							ui.Text(c, strconv.Itoa(len(shownGlobal))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+	}
+
+	searchHeader := func() {
+		ui.SearchField(querySig).
+			Placeholder(locales.InstructionsSearch()).Key("instructions-search").Ref(&a.filterField).
+			Style(s.Height(controlHeight), s.Width(s.Fill))
+	}
+
+	renderList := func(r resolvedInstructions) {
+		ui.Column().Style(s.Gap(12)).Children(func() {
+			if r.query != "" && len(r.shownGlobal) == 0 && len(r.shownProjects) == 0 {
+				groupIsland("instructions-none", func() {
+					cardNote(locales.NothingMatches())
+				})
+				return
+			}
+			if len(r.visibleGlobal) > 0 {
+				titledGroupIsland("instructions-global", nil, locales.InstructionsGlobal(), func() {
+					ui.Text(strconv.Itoa(len(r.shownGlobal))).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
+				}, func() {
+					for i := range r.visibleGlobal {
+						ag := r.visibleGlobal[i]
+						agentID := ag.ID
+						selected := r.chosenAgent != nil && r.chosenAgent.ID == agentID
+						title := agentTitle(agentID)
+						path := ag.Instructions.Native.Path
+						if path == "" {
+							path = ag.Instructions.Shared.Path
+						}
+						bgAttr := s.Hover(s.Background(pal.RowHover))
+						if selected {
+							bgAttr = s.Background(pal.ActiveRow)
+						}
+						e := ui.ButtonBase().Key("instructions:agent:"+agentID).Style(
+							s.Padding(9, 16), s.Gap(10), s.Align(s.Center), bgAttr, colorFade,
+						).Label(title)
+						if i > 0 {
+							e.Style(s.BorderWidth(1, 0, 0, 0), s.BorderColor(pal.Line))
+						}
+						e.Children(func() {
+							ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+								ui.Text(title).Style(s.FontSize(13.5), s.SingleLine(true))
+								clipped(tilde(path, a.Home)).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+							})
+							ui.Text(globalInstructionState(ag.Instructions.State)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 						})
-						for i := range visibleGlobal {
-							ag := visibleGlobal[i]
-							selected := chosenAgent != nil && chosenAgent.ID == ag.ID
-							title := agentTitle(ag.ID)
-							path := ag.Instructions.Native.Path
-							if path == "" {
-								path = ag.Instructions.Shared.Path
-							}
-							e := ui.ButtonBase(c.Key("instructions:agent:"+ag.ID)).Padding(9, 16).Gap(10).AlignItems(ui.Center).Label(title)
-							if i > 0 {
-								e.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
-							}
-							if selected {
-								e.Background(pal.ActiveRow)
-							} else if e.Hovered() {
-								e.Background(pal.RowHover)
-							}
-							e.Children(func() {
-								ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-									ui.Text(c, title).FontSize(13.5).SingleLine()
-									clipped(c, tilde(path, a.Home)).Font(FontMono).FontSize(11).TextColor(c.Theme().TextMuted)
-								})
-								ui.Text(c, globalInstructionState(ag.Instructions.State)).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine()
-							})
-							if e.Clicked() {
-								a.instructionsChosen = "agent:" + ag.ID
-							}
-						}
-						if hiddenGlobalCount > 0 {
-							moreLabel := locales.PkgShowMore(hiddenGlobalCount)
-							more := ui.ButtonBase(c.Key("instructions:more-global")).Padding(8, 16).Gap(6).AlignItems(ui.Center).
-								BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Label(moreLabel).OnClick(func() {
-								a.instructionsShowAllGlobal = true
-							})
-							if more.Hovered() {
-								more.Background(pal.RowHover)
-							}
-							more.Children(func() {
-								ui.Text(c, moreLabel).FontSize(12).TextColor(c.Theme().TextMuted).Grow(1).SingleLine()
-								ui.Icon(c, Icon("chevron-down")).Size(13, 13).TextColor(pal.TextFaint)
-							})
-						}
-					})
-				}
-				if len(shownProjects) > 0 || (len(a.Projects) == 0 && query == "") {
-					groupIsland(c, "instructions-projects", func() {
-						groupIslandHeader(c, nil, locales.InstructionsProjects(), func() {
-							ui.Text(c, strconv.Itoa(len(shownProjects))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+						e.OnClick(func() {
+							a.instructionsChosen = "agent:" + agentID
+							a.NotifyAI()
 						})
-						if len(a.Projects) == 0 && query == "" {
-							a.noProjects(c, locales.InstructionsEmpty())
-						}
-						for i := range shownProjects {
-							pr := shownProjects[i]
-							selected := chosenProject != nil && chosenProject.Dir == pr.Dir
-							e := ui.ButtonBase(c.Key("instructions:"+pr.Dir)).Padding(9, 16).Gap(10).AlignItems(ui.Center).Label(filepath.Base(pr.Dir))
-							if i > 0 {
-								e.BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
-							}
-							if selected {
-								e.Background(pal.ActiveRow)
-							} else if e.Hovered() {
-								e.Background(pal.RowHover)
-							}
-							e.Children(func() {
-								ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-									ui.Text(c, filepath.Base(pr.Dir)).FontSize(13.5).SingleLine()
-									clipped(c, tilde(pr.Dir, a.Home)).Font(FontMono).FontSize(11).TextColor(c.Theme().TextMuted)
-								})
-								ui.Text(c, instructionProjectState(pr.Instructions)).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine()
-							})
-							if e.Clicked() {
-								a.instructionsChosen = "project:" + pr.Dir
-							}
-						}
-					})
-				}
-			})
-		}
-		if narrow(c) {
-			a.canvasScroll(c, "instructions-narrow-scroll", func() {
-				ui.Column(c).Gap(14).Padding(20, 28, 24, 28).Children(func() {
-					a.sharedInstructionsBanner(c)
-					searchHeader()
-					listBody()
-					switch {
-					case chosenAgent != nil:
-						ui.Column(c).Gap(12).Children(func() {
-							a.globalInstructionsCard(c, chosenAgent.ID, chosenAgent.Instructions)
-							a.globalInstructionMarkdownCard(c, chosenAgent.ID, chosenAgent.Instructions)
+					}
+					if r.hiddenGlobalCount > 0 {
+						moreLabel := locales.PkgShowMore(r.hiddenGlobalCount)
+						more := ui.ButtonBase().Key("instructions:more-global").Style(
+							s.Padding(8, 16), s.Gap(6), s.Align(s.Center),
+							s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0),
+							s.Hover(s.Background(pal.RowHover)), colorFade,
+						).Label(moreLabel).OnClick(func() {
+							a.instructionsShowAllGlobal = true
+							a.NotifyAI()
 						})
-					case chosenProject != nil:
-						a.instructionDetail(c, *chosenProject)
+						more.Children(func() {
+							ui.Text(moreLabel).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.Grow(1), s.SingleLine(true))
+							ui.Icon(Icon("chevron-down")).Style(s.Width(13), s.Height(13), s.TextColor(pal.TextFaint))
+						})
 					}
 				})
-			})
-			return
-		}
-		ui.Column(c).Grow(1).MinHeight(0).Gap(14).Padding(20, 28, 24, 28).Children(func() {
-			a.sharedInstructionsBanner(c)
-			ui.Row(c).Grow(1).MinHeight(0).Gap(18).AlignItems(ui.Stretch).Children(func() {
-				ui.Column(c).Grow(1).Basis(0).MinWidth(0).MinHeight(0).Gap(12).Children(func() {
-					ui.Box(c).Shrink(0).Children(searchHeader)
-					a.canvasScroll(c, "instructions-list-scroll", listBody)
+			}
+			if len(r.shownProjects) > 0 || (len(a.Projects) == 0 && r.query == "") {
+				titledGroupIsland("instructions-projects", nil, locales.InstructionsProjects(), func() {
+					ui.Text(strconv.Itoa(len(r.shownProjects))).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
+				}, func() {
+					if len(a.Projects) == 0 && r.query == "" {
+						a.noProjects(locales.InstructionsEmpty())
+					}
+					for i := range r.shownProjects {
+						pr := r.shownProjects[i]
+						dir := pr.Dir
+						selected := r.chosenProject != nil && r.chosenProject.Dir == dir
+						bgAttr := s.Hover(s.Background(pal.RowHover))
+						if selected {
+							bgAttr = s.Background(pal.ActiveRow)
+						}
+						e := ui.ButtonBase().Key("instructions:"+dir).Style(
+							s.Padding(9, 16), s.Gap(10), s.Align(s.Center), bgAttr, colorFade,
+						).Label(filepath.Base(dir))
+						if i > 0 {
+							e.Style(s.BorderWidth(1, 0, 0, 0), s.BorderColor(pal.Line))
+						}
+						e.Children(func() {
+							ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+								ui.Text(filepath.Base(dir)).Style(s.FontSize(13.5), s.SingleLine(true))
+								clipped(tilde(dir, a.Home)).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+							})
+							ui.Text(instructionProjectState(pr.Instructions)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+						})
+						e.OnClick(func() {
+							a.instructionsChosen = "project:" + dir
+							a.NotifyAI()
+						})
+					}
 				})
-				switch {
-				case chosenAgent != nil:
-					ag := *chosenAgent
-					ui.Scroll(c.Key("instructions-detail-scroll")).Width(422).Shrink(0).MinHeight(0).Children(func() {
-						ui.Column(c).Gap(12).Children(func() {
-							a.globalInstructionsCard(c, ag.ID, ag.Instructions)
-							a.globalInstructionMarkdownCard(c, ag.ID, ag.Instructions)
+			}
+		})
+	}
+
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		a.headerWith(p.title(), p.subtitle(), headerExtras{
+			help: func() {
+				helpSection(locales.InstructionsTitle(), "", true, func() {
+					helpRow("", locales.InstructionsScope(), true)
+				})
+			},
+		})
+		ui.Show(hasAny.Get, func() {
+			ui.Show(isNarrow, func() {
+				a.canvasScroll("instructions-narrow-scroll", func() {
+					ui.Column().Style(s.Gap(14), s.Padding(20, 28, 24, 28)).Children(func() {
+						ui.Dynamic(func() {
+							a.readSnap()
+							a.readAI()
+							a.readGeneral()
+							a.sharedInstructionsBanner()
+						})
+						searchHeader()
+						ui.Dynamic(func() {
+							a.readSnap()
+							a.readAI()
+							a.readOps()
+							a.readGeneral()
+							r := resolve()
+							renderList(r)
+							switch {
+							case r.chosenAgent != nil:
+								ui.Column().Style(s.Gap(12)).Children(func() {
+									a.globalInstructionsCard(r.chosenAgent.ID, r.chosenAgent.Instructions)
+									a.globalInstructionMarkdownCard(r.chosenAgent.ID, r.chosenAgent.Instructions)
+								})
+							case r.chosenProject != nil:
+								a.instructionDetail(*r.chosenProject)
+							}
 						})
 					})
-				case chosenProject != nil:
-					pr := *chosenProject
-					a.instructionDetailIsland(c, pr)
-				}
+				})
+			}, func() {
+				ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Gap(14), s.Padding(20, 28, 24, 28)).Children(func() {
+					ui.Dynamic(func() {
+						a.readSnap()
+						a.readAI()
+						a.readGeneral()
+						a.sharedInstructionsBanner()
+					})
+					ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Gap(18), s.Align(s.Stretch)).Children(func() {
+						ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.MinHeight(0), s.Gap(12)).Children(func() {
+							ui.Box().Style(s.NoShrink(true)).Children(searchHeader)
+							a.canvasScroll("instructions-list-scroll", func() {
+								ui.Dynamic(func() {
+									a.readSnap()
+									a.readAI()
+									a.readGeneral()
+									renderList(resolve())
+								})
+							})
+						})
+						ui.Dynamic(func() {
+							a.readSnap()
+							a.readAI()
+							a.readOps()
+							a.readGeneral()
+							r := resolve()
+							switch {
+							case r.chosenAgent != nil:
+								ag := *r.chosenAgent
+								ui.ScrollView().Key("instructions-detail-scroll").Style(s.Width(422), s.NoShrink(true), s.MinHeight(0)).Children(func() {
+									ui.Column().Style(s.Gap(12)).Children(func() {
+										a.globalInstructionsCard(ag.ID, ag.Instructions)
+										a.globalInstructionMarkdownCard(ag.ID, ag.Instructions)
+									})
+								})
+							case r.chosenProject != nil:
+								a.instructionDetailIsland(*r.chosenProject)
+							}
+						})
+					})
+				})
+			})
+		}, func() {
+			ui.Dynamic(func() {
+				a.readSnap()
+				a.readAI()
+				a.readGeneral()
+				ui.Column().Style(s.Grow(1), s.Padding(20, 28, 24, 28), s.Gap(16)).Children(func() {
+					a.sharedInstructionsBanner()
+					listFrame(func() { a.noProjects(locales.InstructionsEmpty()) })
+				})
 			})
 		})
 	})
 }
 
-func (a *App) instructionMarkdownBody(c *ui.Context, key, text string) {
+func (a *App) instructionMarkdownBody(key, text string) {
 	if strings.TrimSpace(text) == "" {
-		cardNote(c, locales.InstructionsPreviewEmpty())
+		cardNote(locales.InstructionsPreviewEmpty())
 		return
 	}
 	const maxPreviewRunes = 4000
@@ -467,35 +569,33 @@ func (a *App) instructionMarkdownBody(c *ui.Context, key, text string) {
 	if len(runes) > maxPreviewRunes {
 		text = string(runes[:maxPreviewRunes]) + "\n…"
 	}
-	pal := Colors(c.Theme())
-	ui.Column(c.Key(key)).Padding(8, 16, 12, 16).Children(func() {
-		a.containScroll("inst-md:"+key, ui.Scroll(c.Key("inst-md-scroll:"+key))).MaxHeight(280).Radius(8).Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
-			ui.Column(c).Padding(10, 12).Children(func() {
-				markdown.View(c, text, &a.markdown)
+	ui.Column().Key(key).Style(s.Padding(8, 16, 12, 16)).Children(func() {
+		a.containScroll("inst-md:"+key, ui.ScrollView().Key("inst-md-scroll:"+key)).Style(s.MaxHeight(280), s.Radius(8), s.Background(pal.Subtle), s.BorderWidth(1), s.BorderColor(pal.Line)).Children(func() {
+			ui.Column().Style(s.Padding(10, 12)).Children(func() {
+				markdown.View(text, &a.markdown)
 			})
 		})
 	})
 }
 
-func (a *App) instructionDetailIsland(c *ui.Context, p projects.Project) {
-	title, aside, body := a.instructionDetailParts(c, p)
-	pal := Colors(c.Theme())
-	scrollIslandSized(c, ui.Column(c).Width(422).Shrink(0), "instructions-detail-scroll", func() {
-		ui.Row(c).Gap(8).Padding(13, 16).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-			ui.Text(c, title).FontSize(13.5).FontWeight(600).Grow(1).MinWidth(0).SingleLine()
+func (a *App) instructionDetailIsland(p projects.Project) {
+	title, aside, body := a.instructionDetailParts(p)
+	scrollIslandSized(ui.Column().Style(s.Width(422), s.NoShrink(true)), "instructions-detail-scroll", func() {
+		ui.Row().Style(s.Gap(8), s.Padding(13, 16), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Text(title).Style(s.FontSize(13.5), s.FontWeight(600), s.Grow(1), s.MinWidth(0), s.SingleLine(true))
 			if aside != "" {
-				ui.Text(c, aside).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).Shrink(0).SingleLine()
+				ui.Text(aside).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.NoShrink(true), s.SingleLine(true))
 			}
 		})
 	}, body, nil)
 }
 
-func (a *App) instructionDetail(c *ui.Context, p projects.Project) {
-	title, aside, body := a.instructionDetailParts(c, p)
-	listCard(c, title, aside, body)
+func (a *App) instructionDetail(p projects.Project) {
+	title, aside, body := a.instructionDetailParts(p)
+	listCard(title, aside, body)
 }
 
-func (a *App) instructionDetailParts(c *ui.Context, p projects.Project) (string, string, func()) {
+func (a *App) instructionDetailParts(p projects.Project) (string, string, func()) {
 	in := p.Instructions
 	state := in.State()
 	files := []struct {
@@ -528,58 +628,59 @@ func (a *App) instructionDetailParts(c *ui.Context, p projects.Project) (string,
 			if f.file.Err == "" {
 				tok = projects.EstimateTokens(f.file.Text)
 			}
-			listRow(c, f.name, true, tilde(fullPath, a.Home), func() {
+			listRow(f.name, true, tilde(fullPath, a.Home), func() {
 				if tok > 0 {
-					ui.Text(c, locales.InstructionsTokensApprox(usageCompactTokens(int64(tok)))).
-						Font(FontMono).FontSize(11).TextColor(Colors(c.Theme()).TextFaint).Shrink(0).SingleLine()
+					ui.Text(locales.InstructionsTokensApprox(usageCompactTokens(int64(tok)))).
+						Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.NoShrink(true), s.SingleLine(true))
 				}
-				if a.canOpenFile() && iconButton(c.Key("inst-open:"+fullPath), "external-link", locales.OpenInEditor()).Clicked() {
-					a.openFile(c, fullPath)
+				if a.canOpenFile() {
+					iconButton("external-link", locales.OpenInEditor()).OnClick(func() {
+						a.openFile(fullPath)
+					})
 				}
 			})
 			if f.file.Err != "" {
-				cardNote(c, f.file.Err)
+				cardNote(f.file.Err)
 			} else {
-				a.instructionMarkdownBody(c, "proj-md:"+f.name, f.file.Text)
+				a.instructionMarkdownBody("proj-md:"+f.name, f.file.Text)
 			}
 		}
 		if state == "different" {
-			pal := Colors(c.Theme())
-			ui.Column(c).Gap(6).Padding(10, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, locales.InstructionsDiffTitle()).FontSize(12).FontWeight(600).TextColor(c.Theme().TextMuted)
+			ui.Column().Style(s.Gap(6), s.Padding(10, 16), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+				ui.Text(locales.InstructionsDiffTitle()).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(s.Palette.TextMuted))
 				if len(in.Agents.Text) > 32*1024 || len(in.Claude.Text) > 32*1024 || strings.Count(in.Agents.Text, "\n") > 500 || strings.Count(in.Claude.Text, "\n") > 500 {
-					ui.Text(c, locales.GlobalInstructionsTextLimit()).FontSize(12).TextColor(c.Theme().TextMuted)
+					ui.Text(locales.GlobalInstructionsTextLimit()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 				} else {
-					a.containScroll("inst-diff:"+p.Dir, ui.Scroll(c.Key("inst-diff-scroll:"+p.Dir))).MaxHeight(280).Children(func() {
+					a.containScroll("inst-diff:"+p.Dir, ui.ScrollView().Key("inst-diff-scroll:"+p.Dir)).Style(s.MaxHeight(280)).Children(func() {
 						diff := (ops.FileEdit{Before: in.Agents.Text, After: in.Claude.Text}).PreviewDiff()
-						compareDiffCard(c, "AGENTS.md ↔ CLAUDE.md", diff)
+						compareDiffCard("AGENTS.md ↔ CLAUDE.md", diff)
 					})
 				}
 			})
 		}
 		if state == "agents" {
-			cardNote(c, locales.InstructionsReviewAgents())
+			cardNote(locales.InstructionsReviewAgents())
 		} else {
-			cardNote(c, locales.InstructionsReviewText())
+			cardNote(locales.InstructionsReviewText())
 		}
 		canConnect := a.BuildPlan != nil && state != "missing" && state != "linked" && state != "unreadable" && !in.Agents.Link && !in.Claude.Link
 		canCreate := a.BuildPlan != nil && !in.Agents.Exists && in.Agents.Err == ""
 		if canConnect || canCreate {
-			ui.Row(c).Gap(8).Padding(12, 16).Wrap().Children(func() {
+			ui.Row().Style(s.Gap(8), s.Padding(12, 16), s.Wrap(true)).Children(func() {
 				if canConnect {
-					if ui.Button(c.Key("instructions-connect:"+p.Dir), instructionConnectLabel(state)).Height(controlHeight).Clicked() {
+					ui.Button(instructionConnectLabel(state)).Key("instructions-connect:" + p.Dir).Style(s.Height(controlHeight)).OnClick(func() {
 						a.connectInstructions(p.Dir)
-					}
+					})
 				}
 				if canCreate {
 					if hasDetectedProjectStack(p) {
-						if ui.PrimaryButton(c.Key("instructions-generate:"+p.Dir), locales.InstructionsGenerateStarter()).Height(controlHeight).Clicked() {
+						ui.PrimaryButton(locales.InstructionsGenerateStarter()).Key("instructions-generate:" + p.Dir).Style(s.Height(controlHeight)).OnClick(func() {
 							a.openGenerateProjectInstructions(p)
-						}
+						})
 					}
-					if ui.Button(c.Key("instructions-create:"+p.Dir), locales.InstructionsCreate()).Height(controlHeight).Clicked() {
+					ui.Button(locales.InstructionsCreate()).Key("instructions-create:" + p.Dir).Style(s.Height(controlHeight)).OnClick(func() {
 						a.openCreateProjectInstructions(p.Dir)
-					}
+					})
 				}
 			})
 		}

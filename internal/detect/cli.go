@@ -59,6 +59,7 @@ var catalogCliSpecs = []catalogCliSpec{
 	{tool: "sops", bins: []string{"sops"}, args: []string{"--version"}},
 	{tool: "ansible", bins: []string{"ansible"}, args: []string{"--version"}},
 	{tool: "gh", bins: []string{"gh"}, args: []string{"--version"}},
+	{tool: "glab", bins: []string{"glab"}, args: []string{"--version"}},
 	{tool: "kubectx", bins: []string{"kubectx"}, args: []string{"--version"}},
 	{tool: "kubens", bins: []string{"kubens"}, args: []string{"--version"}},
 	{tool: "jq", bins: []string{"jq"}, args: []string{"--version"}},

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/kube"
@@ -28,9 +29,7 @@ const (
 
 func lastCronFailed(j kube.CronJob) bool { return len(j.Runs) > 0 && j.Runs[0].State == kube.JobFailed }
 
-func jobState(c *ui.Context, state kube.JobState) (text string, bg, fg ui.Color) {
-	t := c.Theme()
-	pal := Colors(t)
+func jobState(state kube.JobState) (text string, bg, fg style.Color) {
 	switch state {
 	case kube.JobFailed:
 		return locales.KubeJobFailed(), pal.DangerSoft, pal.DangerText
@@ -39,18 +38,16 @@ func jobState(c *ui.Context, state kube.JobState) (text string, bg, fg ui.Color)
 	case kube.JobRunning:
 		return locales.KubeJobRunning(), pal.InfoSoft, pal.InfoText
 	case kube.JobSuspended:
-		return locales.KubeJobSuspended(), pal.Muted, t.TextMuted
+		return locales.KubeJobSuspended(), pal.Muted, style.Palette.TextMuted
 	default:
 		return locales.KubeJobPending(), pal.WarningSoft, pal.WarningText
 	}
 }
 
-func cronStatusTag(c *ui.Context, j kube.CronJob) (text string, bg, fg ui.Color) {
-	t := c.Theme()
-	pal := Colors(t)
+func cronStatusTag(j kube.CronJob) (text string, bg, fg style.Color) {
 	switch {
 	case j.Suspended:
-		return locales.KubeJobSuspended(), pal.Muted, t.TextMuted
+		return locales.KubeJobSuspended(), pal.Muted, style.Palette.TextMuted
 	case j.Active > 0:
 		return locales.KubeJobRunning(), pal.InfoSoft, pal.InfoText
 	case lastCronFailed(j):
@@ -77,17 +74,36 @@ func batchKindFilter(selected int, failed, running, suspended bool) bool {
 	}
 }
 
-func (a *App) batchFilters(c *ui.Context, filter *int, counts [4]int, placeholder string) {
+func (a *App) batchFilters(filter *int, counts func() [4]int, placeholder string) {
 	s := &a.cluster
-	kubeToolbar(c, func() {
-		segments(c, "batch-filter", filter, []segment{
-			{locales.TabAll(), strconv.Itoa(counts[batchAll])},
-			{locales.KubeJobFilterFailed(), strconv.Itoa(counts[batchFailed])},
-			{locales.KubeJobRunning(), strconv.Itoa(counts[batchRunning])},
-			{locales.KubeJobSuspended(), strconv.Itoa(counts[batchSuspended])},
+	filterSig := boundSignal(func() int {
+		a.readKube()
+		return *filter
+	}, func(v int) {
+		*filter = v
+		a.NotifyKube()
+	})
+	querySig := boundSignal(func() string {
+		a.readKube()
+		return s.query
+	}, func(v string) {
+		s.query = v
+		a.NotifyKube()
+	})
+	kubeToolbar(func() {
+		ui.DynamicOn(func() [4]int {
+			a.readKube()
+			return counts()
+		}, func(c [4]int) {
+			segments("batch-filter", filterSig, []segment{
+				{locales.TabAll(), strconv.Itoa(c[batchAll])},
+				{locales.KubeJobFilterFailed(), strconv.Itoa(c[batchFailed])},
+				{locales.KubeJobRunning(), strconv.Itoa(c[batchRunning])},
+				{locales.KubeJobSuspended(), strconv.Itoa(c[batchSuspended])},
+			})
 		})
 	}, func() {
-		kubeSearchField(c, "cluster-query", &s.query, &s.queryField, placeholder)
+		kubeSearchField("cluster-query", querySig, &s.queryField, placeholder)
 	})
 }
 
@@ -95,492 +111,1291 @@ func (a *App) openJob(j kube.Job) {
 	s := &a.cluster
 	s.kind, s.query, s.jobFilter, s.resourceLink = kindJobs, "", batchAll, resourceLink{}
 	s.job, s.tab, s.revealWorkload = j.UID, 0, j.UID
+	a.NotifyKube()
 }
 
 func (a *App) openCronJob(cj kube.CronJob) {
 	s := &a.cluster
 	s.kind, s.query, s.cronJobFilter, s.resourceLink = kindCronJobs, "", batchAll, resourceLink{}
 	s.cronJob, s.tab, s.revealWorkload = cj.UID, 0, cj.UID
+	a.NotifyKube()
 }
 
-func (a *App) jobsView(c *ui.Context, cl *kube.Cluster) {
-	batch := cl.Batch
-	if batch.JobsErr != nil {
-		warningRow(c, locales.KubeBatchReadError("Jobs", a.accessWords(batch.JobsErr)))
-		return
-	}
+func (a *App) jobsView(cl *kube.Cluster) {
 	s := &a.cluster
-	var counts [4]int
-	var shown []kube.Job
-	for _, j := range batch.Jobs {
-		failed, running, suspended := j.State == kube.JobFailed, j.State == kube.JobRunning, j.State == kube.JobSuspended
-		for i := range counts {
-			if batchKindFilter(i, failed, running, suspended) {
-				counts[i]++
-			}
+	currentCluster := func() *kube.Cluster {
+		if s.data != nil && s.data.Batch != nil {
+			return s.data
 		}
-		if batchKindFilter(s.jobFilter, failed, running, suspended) && batchMatches(s.query, j.Name, j.Namespace) {
-			shown = append(shown, j)
-		}
+		return cl
 	}
-	a.batchFilters(c.Key("jobs"), &s.jobFilter, counts, locales.KubeJobSearch())
-	if len(shown) == 0 {
-		toolNote(c, locales.KubeBatchEmpty("Jobs"))
-		return
-	}
-	slices.SortStableFunc(shown, func(a, b kube.Job) int {
-		return cmp.Compare(batchIssueOrder(a.State == kube.JobFailed), batchIssueOrder(b.State == kube.JobFailed))
-	})
-	sort := s.sortOf(kindJobs)
-	sortRows(*sort, shown, map[string]func(x, y kube.Job) int{
-		"name":      func(x, y kube.Job) int { return cmp.Compare(x.Name, y.Name) },
-		"status":    func(x, y kube.Job) int { return cmp.Compare(x.State, y.State) },
-		"completed": func(x, y kube.Job) int { return cmp.Compare(x.Completed, y.Completed) },
-		"age":       func(x, y kube.Job) int { return y.Created.Compare(x.Created) },
-	})
-	var selected kube.Job
-	for _, j := range batch.Jobs {
-		if j.UID != "" && j.UID == s.job {
-			selected = j
-			break
-		}
-	}
-	compact := selected.UID != ""
-	tracks := []ui.Track{ui.Fr(1.35), ui.Fr(1), ui.Fr(0.85), ui.Fixed(66), ui.Fixed(28)}
-	headers := []sortColumn{
-		sortCol(locales.KubeClusterName(), "name"), sortCol(locales.KubeClusterStatus(), "status"),
-		sortCol(locales.KubeJobCompleted(), "completed"), sortColRight(locales.KubeClusterAge(), "age"), {},
-	}
-	if compact {
-		tracks = []ui.Track{ui.Fr(1.35), ui.Fr(0.85)}
-		headers = []sortColumn{sortCol(locales.KubeClusterName(), "name"), sortCol(locales.KubeClusterStatus(), "status")}
-	}
-	pal := Colors(c.Theme())
-	dataTracks := tracks
-	if !compact {
-		dataTracks = tracks[:len(tracks)-1]
-	}
-	workloadPanes(c.Key("jobs-panes"), func() {
-		sortHead(c, tracks, nil, sort, headers...)
-	}, func() {
-		for _, j := range shown {
-			ref := a.resourceRef("Job", j.Namespace, j.Name, j.UID)
-			var issue *rowIssue
-			if failure := jobFailure(j); failure != "" {
-				title := locales.KubeJobFailed()
-				if j.Reason != "" && j.Message != "" {
-					title = j.Reason
-				}
-				issue = &rowIssue{
-					key:      "kube-job:" + j.UID,
-					label:    locales.Details() + " · " + j.Name,
-					severity: issueDanger,
-					title:    title,
-					body:     failure,
-				}
-			}
-			line := workloadSelectionRow(c.Key(j.UID), pal.Line)
-			line.Children(func() {
-				row := resourceGrid(ui.ButtonBase(c.Key("select-job")), dataTracks).
-					Padding(6, 0).MinHeight(kubeRowMinHeight).Grow(1).MinWidth(0).Label(j.Name).
-					OnClick(func() { s.toggleWorkload(&s.job, j.UID) })
-				switch {
-				case j.UID == selected.UID:
-					line.Background(pal.ActiveRow)
-				case row.Hovered():
-					line.Background(pal.RowHover)
-				case j.State == kube.JobFailed:
-					line.Background(pal.DangerSoft.Alpha(0.35))
-				}
-				a.resourceContextMenu(c, row, ref, func(m *ui.Menu) {
-					if a.StreamLogs != nil && a.WatchCluster != nil && ref.Kubectl != "" && m.Item(locales.KubeLogsOpen()).Icon(menuIcon("scroll-text")).Chosen() {
-						a.openOwnerLogs(ref)
-					}
-				})
-				s.revealWorkloadRow(row, j.UID)
-				row.Children(func() {
-					ui.Column(c).MinWidth(0).Gap(1).Children(func() {
-						clippedTip(c, j.Name, "", 13, 500)
-						clipped(c, j.Namespace).FontSize(10.5).TextColor(pal.TextFaint)
-					})
-					ui.Row(c).MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
-						text, bg, fg := jobState(c, j.State)
-						tipIfTruncated(aiTag(c, text, bg, fg).Shrink(1).MinWidth(0).MaxWidthPercent(100), text)
-						if !compact {
-							a.rowIssueBadge(c, issue)
-						}
-					})
-					if !compact {
-						clipped(c, fmt.Sprintf("%d/%d", j.Completed, j.Want)).Font(FontMono).FontSize(12).TextColor(c.Theme().TextMuted)
-						ageCell(c, j.Created, c.Theme().TextMuted)
-					}
-				})
-				if !compact {
-					ui.Row(c).AlignItems(ui.Center).Shrink(0).Children(func() {
-						a.batchResourceMenu(c, ref)
-					})
-				}
-			})
-		}
-	}, selected.UID, func() {
-		a.jobDetail(c, cl, selected)
-	})
-}
-
-func (a *App) jobDetail(c *ui.Context, cl *kube.Cluster, j kube.Job) {
-	s := &a.cluster
-	events, read := clusterEvents(cl, j.UID)
-	label, bg, fg := jobState(c, j.State)
-	ref := a.resourceRef("Job", j.Namespace, j.Name, j.UID)
-	detailFrame(c, s.tab, s.tab == 2, func() {
-		meta := []string{"Job", j.Namespace}
-		meta = append(meta, j.Images...)
-		if !j.Created.IsZero() {
-			meta = append(meta, locales.KubeCreatedAgo(age(c, j.Created)))
-		}
-		var extra func()
-		if j.CronJob != "" {
-			extra = func() {
-				a.ownerChip(c, j.Namespace, kube.Owner{Kind: "CronJob", Name: j.CronJob})
-			}
-		}
-		hasActions := ref.Kubectl != "" && (a.BuildPlan != nil || a.StreamLogs != nil && a.WatchCluster != nil)
-		var actions func()
-		if hasActions {
-			actions = func() {
-				a.ownerLogsButton(c, ref)
-				a.resourceActions(c, ref, 2)
-			}
-		}
-		kubeDetailHeader(c, kubeDetailHeaderSpec{
-			icon:     ownerIcon("Job"),
-			title:    j.Name,
-			badge:    &kubeDetailBadge{label: label, bg: bg, fg: fg},
-			subtitle: strings.Join(meta, " · "),
-			extra:    extra,
-			onClose:  func() { s.toggleWorkload(&s.job, j.UID) },
-			tabs: func() {
-				count := ""
-				if read && cl.EventsErr == nil {
-					count = strconv.Itoa(len(events))
-				}
-				tabs := []segment{{locales.KubeTabOverview(), ""}, {locales.KubeTabEvents(), count}}
-				hasYAML := false
-				if f := s.resources[ref]; f != nil && (f.editor != nil || s.tab == 2) {
-					tabs = append(tabs, segment{locales.KubeResourceYaml(), ""})
-					hasYAML = true
-				}
-				clampDetailTab(&s.tab, 2, hasYAML)
-				segments(c, "job-tab", &s.tab, tabs)
-			},
-			actions: actions,
-		})
-	}, func() {
-		switch s.tab {
-		case 2:
-			if s.resources[ref] != nil {
-				a.resourceEditor(c, s.resources[ref])
-				return
-			}
-		case 1:
-			workloadEventList(c, events, read, cl.EventsErr, 0)
+	compute := func(cur *kube.Cluster) (counts [4]int, shown []kube.Job, selected kube.Job, ids []string, bulkSelected []kubeBulkTarget) {
+		if cur == nil || cur.Batch == nil {
 			return
 		}
-		if failure := jobFailure(j); failure != "" {
-			storyCard(c, podStory{title: cmp.Or(j.Reason, locales.KubeJobFailed()), detail: failure, known: true}, nil)
-		}
-		detailSection(c, locales.KubeFacts())
-		facts := [][2]string{
-			{locales.KubeClusterStatus(), label},
-			{locales.KubeJobCompleted(), fmt.Sprintf("%d/%d", j.Completed, j.Want)},
-		}
-		if j.Active > 0 {
-			facts = append(facts, [2]string{locales.KubeJobActive(), strconv.Itoa(j.Active)})
-		}
-		if j.Failed > 0 {
-			facts = append(facts, [2]string{locales.KubeJobFailed(), strconv.Itoa(j.Failed)})
-		}
-		if !j.Started.IsZero() {
-			facts = append(facts, [2]string{locales.KubeJobStarted(), locales.KubeCreatedAgo(age(c, j.Started))})
-		}
-		if !j.Started.IsZero() && !j.CompletedAt.IsZero() && !j.CompletedAt.Before(j.Started) {
-			facts = append(facts, [2]string{locales.KubeJobDuration(), span(j.CompletedAt.Sub(j.Started))})
-		}
-		if j.Parallelism > 0 {
-			facts = append(facts, [2]string{locales.KubeJobParallelism(), strconv.Itoa(j.Parallelism)})
-		}
-		if j.BackoffLimit != nil {
-			facts = append(facts, [2]string{locales.KubeJobBackoffLimit(), strconv.Itoa(*j.BackoffLimit)})
-		}
-		factRows(c, facts)
-		relations := relationshipsFor(cl, j.Namespace, j.UID)
-		a.resourceRelationships(c, relations.Links, relations.Errors)
-	})
-}
-
-func (a *App) cronJobsView(c *ui.Context, cl *kube.Cluster) {
-	batch := cl.Batch
-	if batch.CronJobsErr != nil {
-		warningRow(c, locales.KubeBatchReadError("CronJobs", a.accessWords(batch.CronJobsErr)))
-		return
-	}
-	s := &a.cluster
-	var counts [4]int
-	var shown []kube.CronJob
-	for _, j := range batch.CronJobs {
-		for i := range counts {
-			if batchKindFilter(i, lastCronFailed(j), j.Active > 0, j.Suspended) {
-				counts[i]++
+		for _, j := range cur.Batch.Jobs {
+			failed, running, suspended := j.State == kube.JobFailed, j.State == kube.JobRunning, j.State == kube.JobSuspended
+			for i := range counts {
+				if batchKindFilter(i, failed, running, suspended) {
+					counts[i]++
+				}
+			}
+			if batchKindFilter(s.jobFilter, failed, running, suspended) && batchMatches(s.query, j.Name, j.Namespace) {
+				shown = append(shown, j)
+			}
+			if j.UID != "" && j.UID == s.job {
+				selected = j
 			}
 		}
-		if batchKindFilter(s.cronJobFilter, lastCronFailed(j), j.Active > 0, j.Suspended) && batchMatches(s.query, j.Name, j.Namespace) {
-			shown = append(shown, j)
-		}
-	}
-	a.batchFilters(c.Key("cronjobs"), &s.cronJobFilter, counts, locales.KubeCronSearch())
-	if len(shown) == 0 {
-		toolNote(c, locales.KubeBatchEmpty("CronJobs"))
-		return
-	}
-	slices.SortStableFunc(shown, func(a, b kube.CronJob) int {
-		return cmp.Compare(batchIssueOrder(lastCronFailed(a)), batchIssueOrder(lastCronFailed(b)))
-	})
-	sort := s.sortOf(kindCronJobs)
-	sortRows(*sort, shown, map[string]func(x, y kube.CronJob) int{
-		"name":     func(x, y kube.CronJob) int { return cmp.Compare(x.Name, y.Name) },
-		"schedule": func(x, y kube.CronJob) int { return cmp.Compare(x.Schedule, y.Schedule) },
-		"runs": func(x, y kube.CronJob) int {
-			return cmp.Compare(batchIssueOrder(lastCronFailed(x)), batchIssueOrder(lastCronFailed(y)))
-		},
-		"status": func(x, y kube.CronJob) int { return cmp.Compare(cronStatus(x), cronStatus(y)) },
-	})
-	var selected kube.CronJob
-	for _, j := range batch.CronJobs {
-		if j.UID != "" && j.UID == s.cronJob {
-			selected = j
-			break
-		}
-	}
-	compact := selected.UID != ""
-	var actionWidth float32 = 28
-	actionHeader := ""
-	if _, hasKubectl := cliCopy(a.cliState(), "kubectl"); hasKubectl && a.BuildPlan != nil {
-		actionWidth, actionHeader = cronActionsWidth, locales.KubeCronOn()
-	}
-	tracks := []ui.Track{ui.Fr(1.35), ui.Fr(0.95), ui.Fr(1), ui.Fr(1), ui.Fixed(actionWidth)}
-	headers := []sortColumn{
-		sortCol(locales.KubeClusterName(), "name"), sortCol(locales.KubeClusterStatus(), "status"),
-		sortCol(locales.KubeCronSchedule(), "schedule"), sortCol(locales.KubeCronRuns(), "runs"), {label: actionHeader},
-	}
-	if compact {
-		tracks = []ui.Track{ui.Fr(1.35), ui.Fr(0.85)}
-		headers = []sortColumn{sortCol(locales.KubeClusterName(), "name"), sortCol(locales.KubeClusterStatus(), "status")}
-	}
-	pal := Colors(c.Theme())
-	dataTracks := tracks
-	if !compact {
-		dataTracks = tracks[:len(tracks)-1]
-	}
-	workloadPanes(c.Key("cronjobs-panes"), func() {
-		sortHead(c, tracks, nil, sort, headers...)
-	}, func() {
+		slices.SortStableFunc(shown, func(a, b kube.Job) int {
+			return cmp.Compare(batchIssueOrder(a.State == kube.JobFailed), batchIssueOrder(b.State == kube.JobFailed))
+		})
+		sort := s.sortOf(kindJobs)
+		sortRows(*sort, shown, map[string]func(x, y kube.Job) int{
+			"name":      func(x, y kube.Job) int { return cmp.Compare(x.Name, y.Name) },
+			"status":    func(x, y kube.Job) int { return cmp.Compare(x.State, y.State) },
+			"completed": func(x, y kube.Job) int { return cmp.Compare(x.Completed, y.Completed) },
+			"age":       func(x, y kube.Job) int { return y.Created.Compare(x.Created) },
+		})
 		for _, j := range shown {
-			var issue *rowIssue
-			if lastCronFailed(j) {
-				issue = &rowIssue{
-					key:      "kube-cron:" + j.UID,
-					label:    locales.Details() + " · " + j.Name,
-					severity: issueDanger,
-					title:    j.Runs[0].Name,
-					body:     jobFailure(j.Runs[0]),
-				}
+			if j.UID == "" {
+				continue
 			}
-			ref := a.resourceRef("CronJob", j.Namespace, j.Name, j.UID)
-			line := workloadSelectionRow(c.Key(j.UID), pal.Line)
-			line.Children(func() {
-				row := resourceGrid(ui.ButtonBase(c.Key("select-cronjob")), dataTracks).
-					Padding(6, 0).MinHeight(kubeRowMinHeight).Grow(1).MinWidth(0).Label(j.Name).
-					OnClick(func() { s.toggleWorkload(&s.cronJob, j.UID) })
-				switch {
-				case j.UID == selected.UID:
-					line.Background(pal.ActiveRow)
-				case row.Hovered():
-					line.Background(pal.RowHover)
-				case lastCronFailed(j):
-					line.Background(pal.DangerSoft.Alpha(0.35))
-				}
-				a.resourceContextMenu(c, row, ref, nil)
-				s.revealWorkloadRow(row, j.UID)
-				row.Children(func() {
-					ui.Column(c).MinWidth(0).Gap(1).Children(func() {
-						clippedTip(c, j.Name, "", 13, 500)
-						clipped(c, j.Namespace).FontSize(10.5).TextColor(pal.TextFaint)
-					})
-					if compact {
-						text, bg, fg := cronStatusTag(c, j)
-						ui.Row(c).MinWidth(0).AlignItems(ui.Center).Children(func() {
-							tipIfTruncated(aiTag(c, text, bg, fg).Shrink(1).MinWidth(0).MaxWidthPercent(100), text)
-						})
+			ids = append(ids, j.UID)
+			if s.bulk.selected[j.UID] {
+				bulkSelected = append(bulkSelected, kubeBulkTarget{ref: a.resourceRef("Job", j.Namespace, j.Name, j.UID)})
+			}
+		}
+		return
+	}
+	ui.Show(func() bool {
+		a.readKube()
+		cur := currentCluster()
+		return cur != nil && cur.Batch != nil && cur.Batch.JobsErr != nil
+	}, func() {
+		ui.DynamicOn(func() string {
+			a.readKube()
+			if cur := currentCluster(); cur != nil && cur.Batch != nil && cur.Batch.JobsErr != nil {
+				return a.accessWords(cur.Batch.JobsErr)
+			}
+			return ""
+		}, func(msg string) {
+			if msg != "" {
+				warningRow(locales.KubeBatchReadError("Jobs", msg))
+			}
+		})
+	}, func() {
+		a.batchFilters(&s.jobFilter, func() [4]int {
+			counts, _, _, _, _ := compute(currentCluster())
+			return counts
+		}, locales.KubeJobSearch())
+		type paneKey struct {
+			empty bool
+			uid   string
+		}
+		ui.DynamicOn(func() paneKey {
+			a.readKube()
+			_, shown, selected, _, _ := compute(currentCluster())
+			if len(shown) == 0 {
+				return paneKey{empty: true}
+			}
+			return paneKey{uid: selected.UID}
+		}, func(pk paneKey) {
+			if pk.empty {
+				toolNote(locales.KubeBatchEmpty("Jobs"))
+				return
+			}
+			compact := pk.uid != ""
+			tracks := []style.Track{style.Fixed(18), style.Fr(1.35), style.Fr(1), style.Fr(0.85), style.Fixed(66), style.Fixed(28)}
+			headers := []sortColumn{
+				sortCol(locales.KubeClusterName(), "name"), sortCol(locales.KubeClusterStatus(), "status"),
+				sortCol(locales.KubeJobCompleted(), "completed"), sortColRight(locales.KubeClusterAge(), "age"), {},
+			}
+			if compact {
+				tracks = []style.Track{style.Fixed(18), style.Fr(1.35), style.Fr(0.85)}
+				headers = []sortColumn{sortCol(locales.KubeClusterName(), "name"), sortCol(locales.KubeClusterStatus(), "status")}
+			}
+			dataTracks := tracks[1:]
+			if !compact {
+				dataTracks = tracks[1 : len(tracks)-1]
+			}
+			var detail func()
+			if compact {
+				detail = func() {
+					cur := currentCluster()
+					if cur == nil || cur.Batch == nil {
 						return
 					}
-					ui.Row(c).MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
-						text, bg, fg := cronStatusTag(c, j)
-						workloadStatus(c, text, bg, fg)
-						a.rowIssueBadge(c, issue)
-					})
-					ui.Column(c).MinWidth(0).Gap(1).Children(func() {
-						clipped(c, j.Schedule).Font(FontMono).FontSize(12)
-						caption := cronCaption(j.Schedule)
-						if j.TimeZone != "" {
-							caption = strings.TrimPrefix(caption+" · "+j.TimeZone, " · ")
-						}
-						overviewCaption(c, caption, pal.TextFaint)
-					})
-					a.cronHistory(c, j.Runs, batch.JobsErr)
-				})
-				if !compact {
-					ui.Row(c).AlignItems(ui.Center).Shrink(0).Children(func() {
-						a.cronJobActions(c, j, actionWidth)
-					})
+					if idx := slices.IndexFunc(cur.Batch.Jobs, func(j kube.Job) bool { return j.UID == pk.uid }); idx >= 0 {
+						a.jobDetail(cur, cur.Batch.Jobs[idx])
+					}
 				}
+			}
+			type headKey struct {
+				sort       tableSort
+				hasKubectl bool
+				idsKey     string
+			}
+			type jobsListModel struct {
+				keys  []string
+				byKey map[string]kube.Job
+			}
+			jobKey := func(j kube.Job) string {
+				if j.UID != "" {
+					return j.UID
+				}
+				return j.Namespace + "/" + j.Name
+			}
+			listMemo := ui.NewMemo(func() *jobsListModel {
+				a.readKube()
+				_, shown, _, _, _ := compute(currentCluster())
+				keys := make([]string, len(shown))
+				byKey := make(map[string]kube.Job, len(shown))
+				for i, j := range shown {
+					k := jobKey(j)
+					keys[i] = k
+					byKey[k] = j
+				}
+				return &jobsListModel{keys: keys, byKey: byKey}
 			})
+			workloadPanes(func() {
+				ui.DynamicOn(func() headKey {
+					a.readKube()
+					a.readSnap()
+					_, _, _, ids, _ := compute(currentCluster())
+					_, hasKubectl := cliCopy(a.cliState(), "kubectl")
+					return headKey{
+						sort:       *s.sortOf(kindJobs),
+						hasKubectl: hasKubectl,
+						idsKey:     strings.Join(ids, "\x00"),
+					}
+				}, func(k headKey) {
+					var ids []string
+					if k.idsKey != "" {
+						ids = strings.Split(k.idsKey, "\x00")
+					}
+					sort := s.sortOf(kindJobs)
+					sortHead(tracks, func() {
+						if k.hasKubectl {
+							s.bulk.checkbox("jobs-select-all", locales.KubeBulkSelectAll(), ids)
+						}
+					}, sort, a.NotifyKube, headers...)
+				})
+			}, func() {
+				ui.For(func() []string {
+					return listMemo.Get().keys
+				}, func(k string) string { return k }, func(rowKey string) {
+					currentJob := func() (kube.Job, bool) {
+						j, ok := listMemo.Get().byKey[rowKey]
+						return j, ok
+					}
+					peekJob := func() (kube.Job, bool) {
+						m := listMemo.Peek()
+						if m == nil {
+							return kube.Job{}, false
+						}
+						j, ok := m.byKey[rowKey]
+						return j, ok
+					}
+					initial, _ := peekJob()
+					ref := ui.Untrack(func() ops.KubeResource {
+						return a.resourceRef("Job", initial.Namespace, initial.Name, initial.UID)
+					})
+					line := workloadSelectionRow(pal.Line).Key("job-row-" + initial.UID).Style(style.Dynamic(func() style.Attr {
+						j, ok := currentJob()
+						if !ok {
+							return style.Of()
+						}
+						switch {
+						case j.UID != "" && j.UID == s.job:
+							return style.Of(style.Background(pal.ActiveRow), style.Hover(style.Background(pal.ActiveRow)))
+						case j.State == kube.JobFailed:
+							return style.Background(pal.DangerSoft.Alpha(0.35))
+						default:
+							return style.Of()
+						}
+					}))
+					line.Children(func() {
+						var rowIDs []string
+						if initial.UID != "" {
+							rowIDs = []string{initial.UID}
+						}
+						ui.Column().Style(style.Width(18), style.NoShrink(true), style.Align(style.Start), style.Justify(style.Center)).Children(func() {
+							ui.Show(func() bool {
+								a.readSnap()
+								_, hasKubectl := cliCopy(a.cliState(), "kubectl")
+								return hasKubectl
+							}, func() {
+								s.bulk.checkbox("job-select", locales.KubeBulkSelect(initial.Name), rowIDs)
+							})
+						})
+						row := resourceGrid(ui.ButtonBase().Key("select-job"), dataTracks).
+							Style(style.Padding(6, 0), style.MinHeight(kubeRowMinHeight), style.Grow(1), style.MinWidth(0)).Label(initial.Name).
+							OnClick(func() {
+								s.toggleWorkload(&s.job, initial.UID)
+								a.NotifyKube()
+							})
+						a.resourceContextMenu(row, ref, func(m *ui.Menu) {
+							curRef := ui.Untrack(func() ops.KubeResource {
+								return a.resourceRef("Job", initial.Namespace, initial.Name, initial.UID)
+							})
+							if a.StreamLogs != nil && a.WatchCluster != nil && curRef.Kubectl != "" {
+								m.Item(locales.KubeLogsOpen()).Icon(menuIcon("scroll-text")).OnClick(func() {
+									a.openOwnerLogs(curRef)
+								})
+							}
+						})
+						s.revealWorkloadRow(row, initial.UID)
+						row.Children(func() {
+							ui.Column().Style(style.MinWidth(0), style.Gap(1)).Children(func() {
+								clippedTip(initial.Name, "", 13, 500)
+								clipped(initial.Namespace).Style(style.FontSize(10.5), style.TextColor(pal.TextFaint))
+							})
+							type jobStatusKey struct {
+								state   kube.JobState
+								reason  string
+								message string
+							}
+							ui.DynamicOn(func() jobStatusKey {
+								j, ok := currentJob()
+								if !ok {
+									return jobStatusKey{}
+								}
+								return jobStatusKey{state: j.State, reason: j.Reason, message: j.Message}
+							}, func(_ jobStatusKey) {
+								j, ok := peekJob()
+								if !ok {
+									return
+								}
+								var issue *rowIssue
+								if failure := jobFailure(j); failure != "" {
+									title := locales.KubeJobFailed()
+									if j.Reason != "" && j.Message != "" {
+										title = j.Reason
+									}
+									issue = &rowIssue{
+										key:      "kube-job:" + j.UID,
+										label:    locales.Details() + " · " + j.Name,
+										severity: issueDanger,
+										title:    title,
+										body:     failure,
+									}
+								}
+								ui.Row().Style(style.MinWidth(0), style.Gap(6), style.Align(style.Center)).Children(func() {
+									text, bg, fg := jobState(j.State)
+									tipIfTruncated(aiTag(text, bg, fg).Style(style.Shrink(1), style.MinWidth(0), style.MaxWidth(style.Percent(100))), text)
+									if !compact {
+										a.rowIssueBadge(issue)
+									}
+								})
+							})
+							if !compact {
+								clipped(func() string {
+									j, ok := currentJob()
+									if !ok {
+										return "0/0"
+									}
+									return fmt.Sprintf("%d/%d", j.Completed, j.Want)
+								}).Style(style.Font(FontMono), style.FontSize(12), style.TextColor(style.Palette.TextMuted))
+								ui.DynamicOn(func() string {
+									j, ok := currentJob()
+									if !ok || j.Created.IsZero() {
+										return ""
+									}
+									return age(j.Created)
+								}, func(_ string) {
+									if j, ok := peekJob(); ok {
+										ageCell(j.Created, style.Palette.TextMuted)
+									}
+								})
+							}
+						})
+						if !compact {
+							ui.Row().Style(style.Align(style.Center), style.NoShrink(true)).Children(func() {
+								ui.DynamicOn(func() bool {
+									a.readSnap()
+									_, hasKubectl := cliCopy(a.cliState(), "kubectl")
+									return hasKubectl
+								}, func(_ bool) {
+									curRef := ui.Untrack(func() ops.KubeResource {
+										return a.resourceRef("Job", initial.Namespace, initial.Name, initial.UID)
+									})
+									a.batchResourceMenu(curRef)
+								})
+							})
+						}
+					})
+				})
+			}, pk.uid, detail)
+		})
+		type bulkKey struct {
+			idsKey     string
+			blocked    bool
+			hasKubectl bool
 		}
-	}, selected.UID, func() {
-		a.cronJobDetail(c, cl, selected)
+		ui.DynamicOn(func() bulkKey {
+			a.readKube()
+			a.readOps()
+			a.readSnap()
+			_, _, _, _, bulkSelected := compute(currentCluster())
+			if len(bulkSelected) == 0 {
+				return bulkKey{}
+			}
+			ids := make([]string, len(bulkSelected))
+			for i, t := range bulkSelected {
+				ids[i] = t.ref.UID
+			}
+			return bulkKey{
+				idsKey:     strings.Join(ids, "\x00"),
+				blocked:    s.bulk.busy || a.op.running(),
+				hasKubectl: bulkSelected[0].ref.Kubectl != "",
+			}
+		}, func(k bulkKey) {
+			if k.idsKey == "" {
+				return
+			}
+			bulkSelected := ui.Untrack(func() []kubeBulkTarget {
+				_, _, _, _, sel := compute(currentCluster())
+				return sel
+			})
+			a.kubeBulkBar(bulkSelected)
+		})
 	})
 }
 
-func (a *App) cronJobDetail(c *ui.Context, cl *kube.Cluster, cj kube.CronJob) {
+func (a *App) jobDetail(cl *kube.Cluster, selected kube.Job) {
 	s := &a.cluster
-	t := c.Theme()
-	pal := Colors(t)
-	events, read := clusterEvents(cl, cj.UID)
-	label, bg, fg := cronStatusTag(c, cj)
-	ref := a.resourceRef("CronJob", cj.Namespace, cj.Name, cj.UID)
-	detailFrame(c, s.tab, s.tab == 3, func() {
-		meta := []string{"CronJob", cj.Namespace}
-		meta = append(meta, cj.Images...)
-		if !cj.Created.IsZero() {
-			meta = append(meta, locales.KubeCreatedAgo(age(c, cj.Created)))
+	tabSig := boundSignal(func() int {
+		a.readKube()
+		return s.tab
+	}, func(v int) {
+		s.tab = v
+		a.NotifyKube()
+	})
+	current := func() (*kube.Cluster, kube.Job) {
+		cur := cl
+		if s.data != nil && s.data.Batch != nil {
+			cur = s.data
 		}
-		hasActions := ref.Kubectl != "" && a.BuildPlan != nil
-		var actions func()
-		if hasActions {
-			actions = func() {
-				f := a.cluster.resources[ref]
-				busy := (f != nil && f.busy) || a.op.running()
-				toggleLabel := locales.KubeCronPauseAction()
-				toggleIcon := "pause"
-				if cj.Suspended {
-					toggleLabel = locales.KubeCronResumeAction()
-					toggleIcon = "clock-3"
-				}
-				kubeIconAction(c.Key("cron-detail-toggle"), toggleIcon, toggleLabel+"…").Disabled(busy).
-					OnClick(func() {
-						a.planCronAction(ref, func(ctx context.Context, r run.Runner, env sysenv.Env, ref ops.KubeResource) (ops.Plan, error) {
-							return ops.PlanKubeCronSuspend(ctx, r, env, ref, !cj.Suspended)
-						})
-					})
-				kubeIconAction(c.Key("cron-detail-run"), "play", locales.KubeCronRunAction()+"…").Disabled(busy).
-					OnClick(func() { a.planCronAction(ref, ops.PlanKubeCronRun) })
-				a.resourceActions(c, ref, 3)
+		j := selected
+		if cur != nil && cur.Batch != nil {
+			if idx := slices.IndexFunc(cur.Batch.Jobs, func(item kube.Job) bool { return item.UID == selected.UID }); idx >= 0 {
+				j = cur.Batch.Jobs[idx]
 			}
 		}
-		kubeDetailHeader(c, kubeDetailHeaderSpec{
-			icon:     ownerIcon("CronJob"),
-			title:    cj.Name,
-			badge:    &kubeDetailBadge{label: label, bg: bg, fg: fg},
-			subtitle: strings.Join(meta, " · "),
-			onClose:  func() { s.toggleWorkload(&s.cronJob, cj.UID) },
-			tabs: func() {
-				count := ""
-				if read && cl.EventsErr == nil {
-					count = strconv.Itoa(len(events))
+		return cur, j
+	}
+	ref := a.resourceRef("Job", selected.Namespace, selected.Name, selected.UID)
+	type frameKey struct {
+		tab     int
+		hasYAML bool
+	}
+	ui.DynamicOn(func() frameKey {
+		a.readKube()
+		f := s.resources[ref]
+		hasYAML := f != nil && (f.editor != nil || s.tab == 2)
+		tab := clampDetailTab(&s.tab, 2, hasYAML)
+		return frameKey{tab: tab, hasYAML: hasYAML}
+	}, func(fk frameKey) {
+		detailFrame(fk.tab, fk.tab == 2, func() {
+			type headerKey struct {
+				name       string
+				state      kube.JobState
+				subtitle   string
+				cronJob    string
+				eventsText string
+				busy       bool
+				opRunning  bool
+			}
+			ui.DynamicOn(func() headerKey {
+				a.readKube()
+				a.readOps()
+				cur, j := current()
+				events, read := clusterEvents(cur, j.UID)
+				meta := []string{"Job", j.Namespace}
+				meta = append(meta, j.Images...)
+				if !j.Created.IsZero() {
+					meta = append(meta, locales.KubeCreatedAgo(age(j.Created)))
 				}
-				tabs := []segment{
-					{locales.KubeTabOverview(), ""},
-					{"Jobs", strconv.Itoa(len(cj.Runs))},
-					{locales.KubeTabEvents(), count},
+				eventsText := ""
+				if read && cur.EventsErr == nil {
+					eventsText = strconv.Itoa(len(events))
 				}
-				hasYAML := false
-				if f := s.resources[ref]; f != nil && (f.editor != nil || s.tab == 3) {
-					tabs = append(tabs, segment{locales.KubeResourceYaml(), ""})
-					hasYAML = true
+				f := a.cluster.resources[ref]
+				return headerKey{
+					name:       j.Name,
+					state:      j.State,
+					subtitle:   strings.Join(meta, " · "),
+					cronJob:    j.CronJob,
+					eventsText: eventsText,
+					busy:       f != nil && f.busy,
+					opRunning:  a.op.running(),
 				}
-				clampDetailTab(&s.tab, 3, hasYAML)
-				segments(c, "cronjob-tab", &s.tab, tabs)
+			}, func(hk headerKey) {
+				_, j := current()
+				label, bg, fg := jobState(hk.state)
+				var extra func()
+				if hk.cronJob != "" {
+					extra = func() {
+						a.ownerChip(j.Namespace, kube.Owner{Kind: "CronJob", Name: hk.cronJob})
+					}
+				}
+				hasActions := ref.Kubectl != "" && (a.BuildPlan != nil || a.StreamLogs != nil && a.WatchCluster != nil)
+				var actions func()
+				if hasActions {
+					actions = func() {
+						a.ownerLogsButton(ref)
+						a.resourceActions(ref, 2)
+					}
+				}
+				kubeDetailHeader(kubeDetailHeaderSpec{
+					icon:     ownerIcon("Job"),
+					title:    hk.name,
+					badge:    &kubeDetailBadge{label: label, bg: bg, fg: fg},
+					subtitle: hk.subtitle,
+					extra:    extra,
+					onClose: func() {
+						s.toggleWorkload(&s.job, j.UID)
+						a.NotifyKube()
+					},
+					tabs: func() {
+						tabs := []segment{{locales.KubeTabOverview(), ""}, {locales.KubeTabEvents(), hk.eventsText}}
+						if fk.hasYAML {
+							tabs = append(tabs, segment{locales.KubeResourceYaml(), ""})
+						}
+						segments("job-tab", tabSig, tabs)
+					},
+					actions: actions,
+				})
+			})
+		}, func() {
+			if fk.tab == 2 {
+				if s.resources[ref] != nil {
+					a.resourceEditor(s.resources[ref])
+				}
+				return
+			}
+			if fk.tab == 1 {
+				type eventsKey struct {
+					read     bool
+					errStr   string
+					count    int
+					lastNano int64
+					totalCnt int
+					narrow   bool
+				}
+				ui.DynamicOn(func() eventsKey {
+					a.readKube()
+					cur, j := current()
+					events, read := clusterEvents(cur, j.UID)
+					var errStr string
+					if cur.EventsErr != nil {
+						errStr = cur.EventsErr.Error()
+					}
+					var lastNano int64
+					var totalCnt int
+					for _, e := range events {
+						if n := e.Last.UnixNano(); n > lastNano {
+							lastNano = n
+						}
+						totalCnt += max(e.Count, 1)
+					}
+					return eventsKey{read: read, errStr: errStr, count: len(events), lastNano: lastNano, totalCnt: totalCnt, narrow: narrow()}
+				}, func(_ eventsKey) {
+					cur, j := current()
+					events, read := clusterEvents(cur, j.UID)
+					workloadEventList(events, read, cur.EventsErr, 0)
+				})
+				return
+			}
+			type overviewKey struct {
+				state       kube.JobState
+				reason      string
+				message     string
+				completed   int
+				want        int
+				active      int
+				failed      int
+				startedAge  string
+				duration    string
+				parallelism int
+				backoff     int
+				hasBackoff  bool
+				relCount    int
+				relErrs     int
+			}
+			ui.DynamicOn(func() overviewKey {
+				a.readKube()
+				a.readOps()
+				cur, j := current()
+				startedAge := ""
+				if !j.Started.IsZero() {
+					startedAge = age(j.Started)
+				}
+				duration := ""
+				if !j.Started.IsZero() && !j.CompletedAt.IsZero() && !j.CompletedAt.Before(j.Started) {
+					duration = span(j.CompletedAt.Sub(j.Started))
+				}
+				backoff, hasBackoff := 0, false
+				if j.BackoffLimit != nil {
+					backoff, hasBackoff = *j.BackoffLimit, true
+				}
+				relations := relationshipsFor(cur, j.Namespace, j.UID)
+				return overviewKey{
+					state:       j.State,
+					reason:      j.Reason,
+					message:     j.Message,
+					completed:   j.Completed,
+					want:        j.Want,
+					active:      j.Active,
+					failed:      j.Failed,
+					startedAge:  startedAge,
+					duration:    duration,
+					parallelism: j.Parallelism,
+					backoff:     backoff,
+					hasBackoff:  hasBackoff,
+					relCount:    len(relations.Links),
+					relErrs:     len(relations.Errors),
+				}
+			}, func(_ overviewKey) {
+				cur, j := current()
+				label, _, _ := jobState(j.State)
+				if failure := jobFailure(j); failure != "" {
+					storyCard(podStory{title: cmp.Or(j.Reason, locales.KubeJobFailed()), detail: failure, known: true}, nil)
+				}
+				detailSection(locales.KubeFacts())
+				facts := [][2]string{
+					{locales.KubeClusterStatus(), label},
+					{locales.KubeJobCompleted(), fmt.Sprintf("%d/%d", j.Completed, j.Want)},
+				}
+				if j.Active > 0 {
+					facts = append(facts, [2]string{locales.KubeJobActive(), strconv.Itoa(j.Active)})
+				}
+				if j.Failed > 0 {
+					facts = append(facts, [2]string{locales.KubeJobFailed(), strconv.Itoa(j.Failed)})
+				}
+				if !j.Started.IsZero() {
+					facts = append(facts, [2]string{locales.KubeJobStarted(), locales.KubeCreatedAgo(age(j.Started))})
+				}
+				if !j.Started.IsZero() && !j.CompletedAt.IsZero() && !j.CompletedAt.Before(j.Started) {
+					facts = append(facts, [2]string{locales.KubeJobDuration(), span(j.CompletedAt.Sub(j.Started))})
+				}
+				if j.Parallelism > 0 {
+					facts = append(facts, [2]string{locales.KubeJobParallelism(), strconv.Itoa(j.Parallelism)})
+				}
+				if j.BackoffLimit != nil {
+					facts = append(facts, [2]string{locales.KubeJobBackoffLimit(), strconv.Itoa(*j.BackoffLimit)})
+				}
+				factRows(facts)
+				relations := relationshipsFor(cur, j.Namespace, j.UID)
+				a.resourceRelationships(relations.Links, relations.Errors)
+			})
+		})
+	})
+}
+
+func (a *App) cronJobsView(cl *kube.Cluster) {
+	s := &a.cluster
+	currentCluster := func() *kube.Cluster {
+		if s.data != nil && s.data.Batch != nil {
+			return s.data
+		}
+		return cl
+	}
+	compute := func(cur *kube.Cluster) (counts [4]int, shown []kube.CronJob, selected kube.CronJob, ids []string, bulkSelected []kubeBulkTarget) {
+		if cur == nil || cur.Batch == nil {
+			return
+		}
+		for _, j := range cur.Batch.CronJobs {
+			for i := range counts {
+				if batchKindFilter(i, lastCronFailed(j), j.Active > 0, j.Suspended) {
+					counts[i]++
+				}
+			}
+			if batchKindFilter(s.cronJobFilter, lastCronFailed(j), j.Active > 0, j.Suspended) && batchMatches(s.query, j.Name, j.Namespace) {
+				shown = append(shown, j)
+			}
+			if j.UID != "" && j.UID == s.cronJob {
+				selected = j
+			}
+		}
+		slices.SortStableFunc(shown, func(a, b kube.CronJob) int {
+			return cmp.Compare(batchIssueOrder(lastCronFailed(a)), batchIssueOrder(lastCronFailed(b)))
+		})
+		sort := s.sortOf(kindCronJobs)
+		sortRows(*sort, shown, map[string]func(x, y kube.CronJob) int{
+			"name":     func(x, y kube.CronJob) int { return cmp.Compare(x.Name, y.Name) },
+			"schedule": func(x, y kube.CronJob) int { return cmp.Compare(x.Schedule, y.Schedule) },
+			"runs": func(x, y kube.CronJob) int {
+				return cmp.Compare(batchIssueOrder(lastCronFailed(x)), batchIssueOrder(lastCronFailed(y)))
 			},
-			actions: actions,
+			"status": func(x, y kube.CronJob) int { return cmp.Compare(cronStatus(x), cronStatus(y)) },
+		})
+		for _, j := range shown {
+			if j.UID == "" {
+				continue
+			}
+			ids = append(ids, j.UID)
+			if s.bulk.selected[j.UID] {
+				bulkSelected = append(bulkSelected, kubeBulkTarget{ref: a.resourceRef("CronJob", j.Namespace, j.Name, j.UID)})
+			}
+		}
+		return
+	}
+	ui.Show(func() bool {
+		a.readKube()
+		cur := currentCluster()
+		return cur != nil && cur.Batch != nil && cur.Batch.CronJobsErr != nil
+	}, func() {
+		ui.DynamicOn(func() string {
+			a.readKube()
+			if cur := currentCluster(); cur != nil && cur.Batch != nil && cur.Batch.CronJobsErr != nil {
+				return a.accessWords(cur.Batch.CronJobsErr)
+			}
+			return ""
+		}, func(msg string) {
+			if msg != "" {
+				warningRow(locales.KubeBatchReadError("CronJobs", msg))
+			}
 		})
 	}, func() {
-		switch s.tab {
-		case 3:
-			if s.resources[ref] != nil {
-				a.resourceEditor(c, s.resources[ref])
-				return
-			}
-		case 1:
-			if cl.Batch != nil && cl.Batch.JobsErr != nil {
-				storageReadNote(c, a.accessWords(cl.Batch.JobsErr))
-				return
-			}
-			if len(cj.Runs) == 0 {
-				storageReadNote(c, locales.KubeCronNoRuns())
-				return
-			}
-			for _, run := range cj.Runs {
-				a.ownedJobRow(c, run)
-			}
-			return
-		case 2:
-			workloadEventList(c, events, read, cl.EventsErr, 0)
-			return
+		a.batchFilters(&s.cronJobFilter, func() [4]int {
+			counts, _, _, _, _ := compute(currentCluster())
+			return counts
+		}, locales.KubeCronSearch())
+		type paneKey struct {
+			empty      bool
+			uid        string
+			hasActions bool
 		}
-		if lastCronFailed(cj) {
-			failed := cj.Runs[0]
-			ui.Column(c).Gap(4).Margin(0, 16, 6, 16).Padding(10, 14).Radius(10).Background(pal.DangerSoft).Children(func() {
-				ui.Text(c, locales.KubeJobFailed()).FontSize(13).FontWeight(500).TextColor(pal.DangerText)
-				link := ui.ButtonBase(c.Key("cron-failed-" + failed.UID)).AlignSelf(ui.Start).Label(failed.Name).OnClick(func() { a.openJob(failed) })
-				link.Children(func() {
-					ui.Text(c, failed.Name+": "+jobFailure(failed)).FontSize(12).TextColor(t.Text).Wrap()
-				})
+		ui.DynamicOn(func() paneKey {
+			a.readKube()
+			a.readSnap()
+			_, shown, selected, _, _ := compute(currentCluster())
+			if len(shown) == 0 {
+				return paneKey{empty: true}
+			}
+			_, hasKubectl := cliCopy(a.cliState(), "kubectl")
+			return paneKey{uid: selected.UID, hasActions: hasKubectl && a.BuildPlan != nil}
+		}, func(pk paneKey) {
+			if pk.empty {
+				toolNote(locales.KubeBatchEmpty("CronJobs"))
+				return
+			}
+			compact := pk.uid != ""
+			var actionWidth float32 = 28
+			actionHeader := ""
+			if pk.hasActions {
+				actionWidth, actionHeader = cronActionsWidth, locales.KubeCronOn()
+			}
+			tracks := []style.Track{style.Fixed(18), style.Fr(1.35), style.Fr(0.95), style.Fr(1), style.Fr(1), style.Fixed(actionWidth)}
+			headers := []sortColumn{
+				sortCol(locales.KubeClusterName(), "name"), sortCol(locales.KubeClusterStatus(), "status"),
+				sortCol(locales.KubeCronSchedule(), "schedule"), sortCol(locales.KubeCronRuns(), "runs"), {label: actionHeader},
+			}
+			if compact {
+				tracks = []style.Track{style.Fixed(18), style.Fr(1.35), style.Fr(0.85)}
+				headers = []sortColumn{sortCol(locales.KubeClusterName(), "name"), sortCol(locales.KubeClusterStatus(), "status")}
+			}
+			dataTracks := tracks[1:]
+			if !compact {
+				dataTracks = tracks[1 : len(tracks)-1]
+			}
+			var detail func()
+			if compact {
+				detail = func() {
+					cur := currentCluster()
+					if cur == nil || cur.Batch == nil {
+						return
+					}
+					if idx := slices.IndexFunc(cur.Batch.CronJobs, func(j kube.CronJob) bool { return j.UID == pk.uid }); idx >= 0 {
+						a.cronJobDetail(cur, cur.Batch.CronJobs[idx])
+					}
+				}
+			}
+			type headKey struct {
+				sort       tableSort
+				hasKubectl bool
+				idsKey     string
+			}
+			type cronListModel struct {
+				keys    []string
+				byKey   map[string]kube.CronJob
+				jobsErr error
+			}
+			cronKey := func(j kube.CronJob) string {
+				if j.UID != "" {
+					return j.UID
+				}
+				return j.Namespace + "/" + j.Name
+			}
+			listMemo := ui.NewMemo(func() *cronListModel {
+				a.readKube()
+				cur := currentCluster()
+				_, shown, _, _, _ := compute(cur)
+				keys := make([]string, len(shown))
+				byKey := make(map[string]kube.CronJob, len(shown))
+				for i, j := range shown {
+					k := cronKey(j)
+					keys[i] = k
+					byKey[k] = j
+				}
+				var jobsErr error
+				if cur != nil && cur.Batch != nil {
+					jobsErr = cur.Batch.JobsErr
+				}
+				return &cronListModel{keys: keys, byKey: byKey, jobsErr: jobsErr}
 			})
+			workloadPanes(func() {
+				ui.DynamicOn(func() headKey {
+					a.readKube()
+					a.readSnap()
+					_, _, _, ids, _ := compute(currentCluster())
+					_, hasKubectl := cliCopy(a.cliState(), "kubectl")
+					return headKey{
+						sort:       *s.sortOf(kindCronJobs),
+						hasKubectl: hasKubectl,
+						idsKey:     strings.Join(ids, "\x00"),
+					}
+				}, func(k headKey) {
+					var ids []string
+					if k.idsKey != "" {
+						ids = strings.Split(k.idsKey, "\x00")
+					}
+					sort := s.sortOf(kindCronJobs)
+					sortHead(tracks, func() {
+						if k.hasKubectl {
+							s.bulk.checkbox("cronjobs-select-all", locales.KubeBulkSelectAll(), ids)
+						}
+					}, sort, a.NotifyKube, headers...)
+				})
+			}, func() {
+				ui.For(func() []string {
+					return listMemo.Get().keys
+				}, func(k string) string { return k }, func(rowKey string) {
+					currentCron := func() (kube.CronJob, error, bool) {
+						m := listMemo.Get()
+						j, ok := m.byKey[rowKey]
+						return j, m.jobsErr, ok
+					}
+					peekCron := func() (kube.CronJob, error, bool) {
+						m := listMemo.Peek()
+						if m == nil {
+							return kube.CronJob{}, nil, false
+						}
+						j, ok := m.byKey[rowKey]
+						return j, m.jobsErr, ok
+					}
+					initial, _, _ := peekCron()
+					ref := ui.Untrack(func() ops.KubeResource {
+						return a.resourceRef("CronJob", initial.Namespace, initial.Name, initial.UID)
+					})
+					line := workloadSelectionRow(pal.Line).Key("cronjob-row-" + initial.UID).Style(style.Dynamic(func() style.Attr {
+						j, _, ok := currentCron()
+						if !ok {
+							return style.Of()
+						}
+						switch {
+						case j.UID != "" && j.UID == s.cronJob:
+							return style.Of(style.Background(pal.ActiveRow), style.Hover(style.Background(pal.ActiveRow)))
+						case lastCronFailed(j):
+							return style.Background(pal.DangerSoft.Alpha(0.35))
+						default:
+							return style.Of()
+						}
+					}))
+					line.Children(func() {
+						var rowIDs []string
+						if initial.UID != "" {
+							rowIDs = []string{initial.UID}
+						}
+						ui.Column().Style(style.Width(18), style.NoShrink(true), style.Align(style.Start), style.Justify(style.Center)).Children(func() {
+							ui.Show(func() bool {
+								a.readSnap()
+								_, hasKubectl := cliCopy(a.cliState(), "kubectl")
+								return hasKubectl
+							}, func() {
+								s.bulk.checkbox("cronjob-select", locales.KubeBulkSelect(initial.Name), rowIDs)
+							})
+						})
+						row := resourceGrid(ui.ButtonBase().Key("select-cronjob"), dataTracks).
+							Style(style.Padding(6, 0), style.MinHeight(kubeRowMinHeight), style.Grow(1), style.MinWidth(0)).Label(initial.Name).
+							OnClick(func() {
+								s.toggleWorkload(&s.cronJob, initial.UID)
+								a.NotifyKube()
+							})
+						a.resourceContextMenu(row, ref, nil)
+						s.revealWorkloadRow(row, initial.UID)
+						row.Children(func() {
+							ui.Column().Style(style.MinWidth(0), style.Gap(1)).Children(func() {
+								clippedTip(initial.Name, "", 13, 500)
+								clipped(initial.Namespace).Style(style.FontSize(10.5), style.TextColor(pal.TextFaint))
+							})
+							type cronStatusKey struct {
+								suspended  bool
+								active     bool
+								lastFailed bool
+								failTitle  string
+								failBody   string
+							}
+							statusKeyFn := func() cronStatusKey {
+								j, _, ok := currentCron()
+								if !ok {
+									return cronStatusKey{}
+								}
+								k := cronStatusKey{
+									suspended:  j.Suspended,
+									active:     j.Active > 0,
+									lastFailed: lastCronFailed(j),
+								}
+								if k.lastFailed {
+									k.failTitle = j.Runs[0].Name
+									k.failBody = jobFailure(j.Runs[0])
+								}
+								return k
+							}
+							if compact {
+								ui.DynamicOn(statusKeyFn, func(_ cronStatusKey) {
+									if j, _, ok := peekCron(); ok {
+										text, bg, fg := cronStatusTag(j)
+										ui.Row().Style(style.MinWidth(0), style.Align(style.Center)).Children(func() {
+											tipIfTruncated(aiTag(text, bg, fg).Style(style.Shrink(1), style.MinWidth(0), style.MaxWidth(style.Percent(100))), text)
+										})
+									}
+								})
+								return
+							}
+							ui.DynamicOn(statusKeyFn, func(k cronStatusKey) {
+								if j, _, ok := peekCron(); ok {
+									var issue *rowIssue
+									if k.lastFailed {
+										issue = &rowIssue{
+											key:      "kube-cron:" + j.UID,
+											label:    locales.Details() + " · " + j.Name,
+											severity: issueDanger,
+											title:    k.failTitle,
+											body:     k.failBody,
+										}
+									}
+									ui.Row().Style(style.MinWidth(0), style.Gap(6), style.Align(style.Center)).Children(func() {
+										text, bg, fg := cronStatusTag(j)
+										workloadStatus(text, bg, fg)
+										a.rowIssueBadge(issue)
+									})
+								}
+							})
+							type schedKey struct {
+								schedule string
+								tz       string
+							}
+							ui.DynamicOn(func() schedKey {
+								j, _, ok := currentCron()
+								if !ok {
+									return schedKey{}
+								}
+								return schedKey{schedule: j.Schedule, tz: j.TimeZone}
+							}, func(k schedKey) {
+								ui.Column().Style(style.MinWidth(0), style.Gap(1)).Children(func() {
+									clipped(k.schedule).Style(style.Font(FontMono), style.FontSize(12))
+									caption := cronCaption(k.schedule)
+									if k.tz != "" {
+										caption = strings.TrimPrefix(caption+" · "+k.tz, " · ")
+									}
+									overviewCaption(caption, pal.TextFaint)
+								})
+							})
+							ui.DynamicOn(func() string {
+								j, jobsErr, ok := currentCron()
+								if !ok {
+									return ""
+								}
+								if jobsErr != nil {
+									return "err:" + jobsErr.Error()
+								}
+								var b strings.Builder
+								for i, r := range j.Runs {
+									if i > 0 {
+										b.WriteByte('\x00')
+									}
+									b.WriteString(r.UID)
+									b.WriteByte('|')
+									b.WriteString(strconv.Itoa(int(r.State)))
+									b.WriteByte('|')
+									b.WriteString(age(r.Created))
+								}
+								return b.String()
+							}, func(_ string) {
+								if j, jobsErr, ok := peekCron(); ok {
+									a.cronHistory(j.Runs, jobsErr)
+								}
+							})
+						})
+						if !compact {
+							type cronActionsKey struct {
+								suspended  bool
+								hasKubectl bool
+								busy       bool
+								opRunning  bool
+							}
+							ui.Row().Style(style.Align(style.Center), style.NoShrink(true)).Children(func() {
+								ui.DynamicOn(func() cronActionsKey {
+									a.readSnap()
+									a.readOps()
+									j, _, ok := currentCron()
+									if !ok {
+										return cronActionsKey{}
+									}
+									_, hasKubectl := cliCopy(a.cliState(), "kubectl")
+									curRef := ui.Untrack(func() ops.KubeResource {
+										return a.resourceRef("CronJob", j.Namespace, j.Name, j.UID)
+									})
+									f := a.cluster.resources[curRef]
+									return cronActionsKey{
+										suspended:  j.Suspended,
+										hasKubectl: hasKubectl,
+										busy:       f != nil && f.busy,
+										opRunning:  a.op.running(),
+									}
+								}, func(_ cronActionsKey) {
+									if j, _, ok := peekCron(); ok {
+										ui.Untrack(func() bool {
+											a.cronJobActions(j, actionWidth)
+											return true
+										})
+									}
+								})
+							})
+						}
+					})
+				})
+			}, pk.uid, detail)
+		})
+		type bulkKey struct {
+			idsKey     string
+			blocked    bool
+			hasKubectl bool
 		}
-		detailSection(c, locales.KubeFacts())
-		schedule := cj.Schedule
-		if caption := cronCaption(cj.Schedule); caption != "" {
-			schedule += " · " + caption
-		}
-		facts := [][2]string{
-			{locales.KubeClusterStatus(), cronStatus(cj)},
-			{locales.KubeCronSchedule(), schedule},
-			{locales.KubeCronTimeZone(), cj.TimeZone},
-			{locales.KubeCronConcurrency(), cj.ConcurrencyPolicy},
-			{locales.KubeJobActive(), strconv.Itoa(cj.Active)},
-		}
-		if !cj.LastSchedule.IsZero() {
-			facts = append(facts, [2]string{locales.KubeCronLastSchedule(), locales.KubeCreatedAgo(age(c, cj.LastSchedule))})
-		}
-		factRows(c, facts)
-		relations := relationshipsFor(cl, cj.Namespace, cj.UID)
-		a.resourceRelationships(c, relations.Links, relations.Errors)
+		ui.DynamicOn(func() bulkKey {
+			a.readKube()
+			a.readOps()
+			a.readSnap()
+			_, _, _, _, bulkSelected := compute(currentCluster())
+			if len(bulkSelected) == 0 {
+				return bulkKey{}
+			}
+			ids := make([]string, len(bulkSelected))
+			for i, t := range bulkSelected {
+				ids[i] = t.ref.UID
+			}
+			return bulkKey{
+				idsKey:     strings.Join(ids, "\x00"),
+				blocked:    s.bulk.busy || a.op.running(),
+				hasKubectl: bulkSelected[0].ref.Kubectl != "",
+			}
+		}, func(k bulkKey) {
+			if k.idsKey == "" {
+				return
+			}
+			bulkSelected := ui.Untrack(func() []kubeBulkTarget {
+				_, _, _, _, sel := compute(currentCluster())
+				return sel
+			})
+			a.kubeBulkBar(bulkSelected)
+		})
 	})
 }
 
-func (a *App) ownedJobRow(c *ui.Context, j kube.Job) {
-	pal := Colors(c.Theme())
-	label, bg, fg := jobState(c, j.State)
-	row := ui.ButtonBase(c.Key("owned-job-"+j.UID)).Gap(10).Padding(7, 16).AlignItems(ui.Center).Label(j.Name).OnClick(func() { a.openJob(j) })
-	if row.Hovered() {
-		row.Background(pal.RowHover)
-	}
-	row.Children(func() {
-		clipped(c, j.Name).Font(FontMono).FontSize(12.5).Grow(1).MinWidth(0)
-		ui.Text(c, fmt.Sprintf("%d/%d", j.Completed, j.Want)).Font(FontMono).FontSize(12).TextColor(c.Theme().TextMuted).Shrink(0)
-		if !j.Created.IsZero() {
-			ui.Text(c, age(c, j.Created)).FontSize(12).TextColor(c.Theme().TextMuted).Shrink(0)
+func (a *App) cronJobDetail(cl *kube.Cluster, selected kube.CronJob) {
+	s := &a.cluster
+	tabSig := boundSignal(func() int {
+		a.readKube()
+		return s.tab
+	}, func(v int) {
+		s.tab = v
+		a.NotifyKube()
+	})
+	current := func() (*kube.Cluster, kube.CronJob) {
+		cur := cl
+		if s.data != nil && s.data.Batch != nil {
+			cur = s.data
 		}
-		aiTag(c, label, bg, fg).Shrink(0)
+		cj := selected
+		if cur != nil && cur.Batch != nil {
+			if idx := slices.IndexFunc(cur.Batch.CronJobs, func(item kube.CronJob) bool { return item.UID == selected.UID }); idx >= 0 {
+				cj = cur.Batch.CronJobs[idx]
+			}
+		}
+		return cur, cj
+	}
+	ref := a.resourceRef("CronJob", selected.Namespace, selected.Name, selected.UID)
+	type frameKey struct {
+		tab     int
+		hasYAML bool
+	}
+	ui.DynamicOn(func() frameKey {
+		a.readKube()
+		f := s.resources[ref]
+		hasYAML := f != nil && (f.editor != nil || s.tab == 3)
+		tab := clampDetailTab(&s.tab, 3, hasYAML)
+		return frameKey{tab: tab, hasYAML: hasYAML}
+	}, func(fk frameKey) {
+		detailFrame(fk.tab, fk.tab == 3, func() {
+			type headerKey struct {
+				name       string
+				suspended  bool
+				active     bool
+				lastFailed bool
+				subtitle   string
+				runsCount  int
+				eventsText string
+				busy       bool
+				opRunning  bool
+			}
+			ui.DynamicOn(func() headerKey {
+				a.readKube()
+				a.readOps()
+				cur, cj := current()
+				events, read := clusterEvents(cur, cj.UID)
+				meta := []string{"CronJob", cj.Namespace}
+				meta = append(meta, cj.Images...)
+				if !cj.Created.IsZero() {
+					meta = append(meta, locales.KubeCreatedAgo(age(cj.Created)))
+				}
+				eventsText := ""
+				if read && cur.EventsErr == nil {
+					eventsText = strconv.Itoa(len(events))
+				}
+				f := a.cluster.resources[ref]
+				return headerKey{
+					name:       cj.Name,
+					suspended:  cj.Suspended,
+					active:     cj.Active > 0,
+					lastFailed: lastCronFailed(cj),
+					subtitle:   strings.Join(meta, " · "),
+					runsCount:  len(cj.Runs),
+					eventsText: eventsText,
+					busy:       f != nil && f.busy,
+					opRunning:  a.op.running(),
+				}
+			}, func(hk headerKey) {
+				_, cj := current()
+				label, bg, fg := cronStatusTag(cj)
+				hasActions := ref.Kubectl != "" && a.BuildPlan != nil
+				var actions func()
+				if hasActions {
+					actions = func() {
+						busy := hk.busy || hk.opRunning
+						toggleLabel := locales.KubeCronPauseAction()
+						toggleIcon := "pause"
+						if hk.suspended {
+							toggleLabel = locales.KubeCronResumeAction()
+							toggleIcon = "clock-3"
+						}
+						kubeIconAction(toggleIcon, toggleLabel+"…").Disabled(busy).
+							OnClick(func() {
+								a.planCronAction(ref, func(ctx context.Context, r run.Runner, env sysenv.Env, ref ops.KubeResource) (ops.Plan, error) {
+									return ops.PlanKubeCronSuspend(ctx, r, env, ref, !hk.suspended)
+								})
+							})
+						kubeIconAction("play", locales.KubeCronRunAction()+"…").Disabled(busy).
+							OnClick(func() { a.planCronAction(ref, ops.PlanKubeCronRun) })
+						a.resourceActions(ref, 3)
+					}
+				}
+				kubeDetailHeader(kubeDetailHeaderSpec{
+					icon:     ownerIcon("CronJob"),
+					title:    hk.name,
+					badge:    &kubeDetailBadge{label: label, bg: bg, fg: fg},
+					subtitle: hk.subtitle,
+					onClose: func() {
+						s.toggleWorkload(&s.cronJob, cj.UID)
+						a.NotifyKube()
+					},
+					tabs: func() {
+						tabs := []segment{
+							{locales.KubeTabOverview(), ""},
+							{"Jobs", strconv.Itoa(hk.runsCount)},
+							{locales.KubeTabEvents(), hk.eventsText},
+						}
+						if fk.hasYAML {
+							tabs = append(tabs, segment{locales.KubeResourceYaml(), ""})
+						}
+						segments("cronjob-tab", tabSig, tabs)
+					},
+					actions: actions,
+				})
+			})
+		}, func() {
+			if fk.tab == 3 {
+				if s.resources[ref] != nil {
+					a.resourceEditor(s.resources[ref])
+				}
+				return
+			}
+			if fk.tab == 1 {
+				type runsKey struct {
+					errMsg  string
+					runsSig string
+				}
+				ui.DynamicOn(func() runsKey {
+					a.readKube()
+					cur, cj := current()
+					if cur.Batch != nil && cur.Batch.JobsErr != nil {
+						return runsKey{errMsg: a.accessWords(cur.Batch.JobsErr)}
+					}
+					var b strings.Builder
+					for i, r := range cj.Runs {
+						if i > 0 {
+							b.WriteByte('\x00')
+						}
+						b.WriteString(r.UID)
+						b.WriteByte('|')
+						b.WriteString(strconv.Itoa(int(r.State)))
+						b.WriteByte('|')
+						b.WriteString(strconv.Itoa(r.Completed))
+						b.WriteByte('/')
+						b.WriteString(strconv.Itoa(r.Want))
+						b.WriteByte('|')
+						if !r.Created.IsZero() {
+							b.WriteString(age(r.Created))
+						}
+					}
+					return runsKey{runsSig: b.String()}
+				}, func(k runsKey) {
+					if k.errMsg != "" {
+						storageReadNote(k.errMsg)
+						return
+					}
+					_, cj := current()
+					if len(cj.Runs) == 0 {
+						storageReadNote(locales.KubeCronNoRuns())
+						return
+					}
+					for _, run := range cj.Runs {
+						a.ownedJobRow(run)
+					}
+				})
+				return
+			}
+			if fk.tab == 2 {
+				type eventsKey struct {
+					read     bool
+					errStr   string
+					count    int
+					lastNano int64
+					totalCnt int
+					narrow   bool
+				}
+				ui.DynamicOn(func() eventsKey {
+					a.readKube()
+					cur, cj := current()
+					events, read := clusterEvents(cur, cj.UID)
+					var errStr string
+					if cur.EventsErr != nil {
+						errStr = cur.EventsErr.Error()
+					}
+					var lastNano int64
+					var totalCnt int
+					for _, e := range events {
+						if n := e.Last.UnixNano(); n > lastNano {
+							lastNano = n
+						}
+						totalCnt += max(e.Count, 1)
+					}
+					return eventsKey{read: read, errStr: errStr, count: len(events), lastNano: lastNano, totalCnt: totalCnt, narrow: narrow()}
+				}, func(_ eventsKey) {
+					cur, cj := current()
+					events, read := clusterEvents(cur, cj.UID)
+					workloadEventList(events, read, cur.EventsErr, 0)
+				})
+				return
+			}
+			type overviewKey struct {
+				status      string
+				schedule    string
+				tz          string
+				concurrency string
+				active      int
+				lastSched   string
+				lastFailed  bool
+				failUID     string
+				failMsg     string
+				relCount    int
+				relErrs     int
+			}
+			ui.DynamicOn(func() overviewKey {
+				a.readKube()
+				a.readOps()
+				cur, cj := current()
+				lastSched := ""
+				if !cj.LastSchedule.IsZero() {
+					lastSched = age(cj.LastSchedule)
+				}
+				failUID, failMsg := "", ""
+				if lastCronFailed(cj) {
+					failUID = cj.Runs[0].UID
+					failMsg = jobFailure(cj.Runs[0])
+				}
+				relations := relationshipsFor(cur, cj.Namespace, cj.UID)
+				return overviewKey{
+					status:      cronStatus(cj),
+					schedule:    cj.Schedule,
+					tz:          cj.TimeZone,
+					concurrency: cj.ConcurrencyPolicy,
+					active:      cj.Active,
+					lastSched:   lastSched,
+					lastFailed:  lastCronFailed(cj),
+					failUID:     failUID,
+					failMsg:     failMsg,
+					relCount:    len(relations.Links),
+					relErrs:     len(relations.Errors),
+				}
+			}, func(_ overviewKey) {
+				cur, cj := current()
+				if lastCronFailed(cj) {
+					failed := cj.Runs[0]
+					ui.Column().Style(style.Gap(4), style.Margin(0, 16, 6, 16), style.Padding(10, 14), style.Radius(10), style.Background(pal.DangerSoft)).Children(func() {
+						ui.Text(locales.KubeJobFailed()).Style(style.FontSize(13), style.FontWeight(500), style.TextColor(pal.DangerText))
+						link := ui.ButtonBase().Key("cron-failed-" + failed.UID).Style(style.AlignSelf(style.Start)).Label(failed.Name).OnClick(func() { a.openJob(failed) })
+						link.Children(func() {
+							ui.Text(failed.Name+": "+jobFailure(failed)).Style(style.FontSize(12), style.TextColor(style.Palette.Text))
+						})
+					})
+				}
+				detailSection(locales.KubeFacts())
+				schedule := cj.Schedule
+				if caption := cronCaption(cj.Schedule); caption != "" {
+					schedule += " · " + caption
+				}
+				facts := [][2]string{
+					{locales.KubeClusterStatus(), cronStatus(cj)},
+					{locales.KubeCronSchedule(), schedule},
+					{locales.KubeCronTimeZone(), cj.TimeZone},
+					{locales.KubeCronConcurrency(), cj.ConcurrencyPolicy},
+					{locales.KubeJobActive(), strconv.Itoa(cj.Active)},
+				}
+				if !cj.LastSchedule.IsZero() {
+					facts = append(facts, [2]string{locales.KubeCronLastSchedule(), locales.KubeCreatedAgo(age(cj.LastSchedule))})
+				}
+				factRows(facts)
+				relations := relationshipsFor(cur, cj.Namespace, cj.UID)
+				a.resourceRelationships(relations.Links, relations.Errors)
+			})
+		})
+	})
+}
+
+func (a *App) ownedJobRow(j kube.Job) {
+	label, bg, fg := jobState(j.State)
+	row := ui.ButtonBase().Key("owned-job-"+j.UID).Style(style.Gap(10), style.Padding(7, 16), style.Align(style.Center)).Label(j.Name).OnClick(func() { a.openJob(j) })
+	row.Style(style.Hover(style.Background(pal.RowHover)))
+	row.Children(func() {
+		clipped(j.Name).Style(style.Font(FontMono), style.FontSize(12.5), style.Grow(1), style.MinWidth(0))
+		ui.Textf("%d/%d", j.Completed, j.Want).Style(style.Font(FontMono), style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
+		if !j.Created.IsZero() {
+			ui.Text(age(j.Created)).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
+		}
+		aiTag(label, bg, fg).Style(style.NoShrink(true))
 	})
 }
 
@@ -595,8 +1410,8 @@ func cronStatus(j kube.CronJob) string {
 	return locales.KubeCronScheduled()
 }
 
-func (a *App) batchResourceMenu(c *ui.Context, ref ops.KubeResource) {
-	ui.Row(c).Width(28).Shrink(0).Justify(ui.End).Children(func() { a.resourceMenu(c, ref) })
+func (a *App) batchResourceMenu(ref ops.KubeResource) {
+	ui.Row().Style(style.Width(28), style.NoShrink(true), style.Justify(style.End)).Children(func() { a.resourceMenu(ref) })
 }
 
 func batchIssueOrder(failed bool) int {
@@ -619,29 +1434,28 @@ func jobFailure(j kube.Job) string {
 	return locales.KubeJobFailed()
 }
 
-func (a *App) cronHistory(c *ui.Context, runs []kube.Job, err error) {
-	pal := Colors(c.Theme())
-	ui.Column(c).MinWidth(0).Gap(3).Children(func() {
+func (a *App) cronHistory(runs []kube.Job, err error) {
+	ui.Column().Style(style.MinWidth(0), style.Gap(3)).Children(func() {
 		if err != nil {
-			overviewCaption(c, a.accessWords(err), pal.WarningText)
+			overviewCaption(a.accessWords(err), pal.WarningText)
 			return
 		}
 		if len(runs) == 0 {
-			overviewCaption(c, locales.KubeCronNoRuns(), pal.TextFaint)
+			overviewCaption(locales.KubeCronNoRuns(), pal.TextFaint)
 			return
 		}
-		ui.Row(c).Gap(3).Children(func() {
+		ui.Row().Style(style.Gap(3)).Children(func() {
 			for range 10 - len(runs) {
-				ui.Box(c).Size(6, 14).Radius(2).Background(pal.Line)
+				ui.Box().Style(style.Width(6), style.Height(14), style.Radius(2), style.Background(pal.Line))
 			}
 			for _, j := range slices.Backward(runs) {
-				label, _, fg := jobState(c, j.State)
-				ui.Box(c.Key(j.UID)).Size(6, 14).Radius(2).Background(fg).Tooltip(j.Name + " · " + label + " · " + age(c, j.Created))
+				label, _, fg := jobState(j.State)
+				ui.Box().Key(j.UID).Style(style.Width(6), style.Height(14), style.Radius(2), style.Background(fg)).Tooltip(j.Name + " · " + label + " · " + age(j.Created))
 			}
 		})
 		last := runs[0]
-		label, _, fg := jobState(c, last.State)
-		overviewCaption(c, label+" · "+age(c, last.Created), fg)
+		label, _, fg := jobState(last.State)
+		overviewCaption(label+" · "+age(last.Created), fg)
 	})
 }
 

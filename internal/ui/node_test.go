@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -50,6 +51,7 @@ func openNode(t *testing.T, a *App) *ui.Tester {
 	a.Home = home
 	a.router.Push("/tools/node")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	return tt
 }
@@ -70,7 +72,7 @@ func TestNodeVersions(t *testing.T) {
 			t.Errorf("no %q in %q", s, tt.Texts())
 		}
 	}
-	// Only the active row is tinted, behind its path.
+	// Version table rows stay clean white; the active copy is marked by the "in PATH" chip.
 	bg := func(text string) color.RGBA {
 		r, ok := tt.Find(text)
 		if !ok {
@@ -78,16 +80,16 @@ func TestNodeVersions(t *testing.T) {
 		}
 		return tt.Image().RGBAAt(int(r.X)-4, int(r.Y+r.H/2))
 	}
-	want := Colors(Theme(ui.LightTheme())).ActiveRow
+	want := Theme(ui.LightTheme()).Background
 	if got := bg("~/.local/share/fnm/node-versions/v22.12.0"); !same(got, want) {
 		t.Errorf("active row %v, want %v", got, want)
 	}
-	if got := bg("/opt/homebrew/bin/node"); same(got, want) {
-		t.Error("a row not in use is tinted")
+	if got := bg("/opt/homebrew/bin/node"); !same(got, want) {
+		t.Errorf("inactive row %v, want %v", got, want)
 	}
 }
 
-func same(c color.RGBA, want ui.Color) bool {
+func same(c color.RGBA, want style.Color) bool {
 	return c.R == want.R && c.G == want.G && c.B == want.B
 }
 
@@ -99,11 +101,13 @@ func TestNodeEmpty(t *testing.T) {
 		t.Errorf("before a scan, texts %q", tt.Texts())
 	}
 	a.Snapshot = &inventory.Snapshot{Tools: []inventory.ToolState{{Tool: "node", Err: "timeout"}}}
+	a.NotifyAll()
 	tt.Frame()
 	if !tt.HasText("Could not check Node.js: timeout") {
 		t.Errorf("failed, texts %q", tt.Texts())
 	}
 	a.Snapshot = &inventory.Snapshot{Tools: []inventory.ToolState{{Tool: "node"}}}
+	a.NotifyAll()
 	tt.Frame()
 	if !tt.HasText("Node.js is not installed on this computer") {
 		t.Errorf("none, texts %q", tt.Texts())
@@ -209,11 +213,13 @@ func TestNodeAvailable(t *testing.T) {
 		t.Errorf("before the list, texts %q", tt.Texts())
 	}
 	a.NodeVersionsErr = "no connection"
+	a.NotifyAll()
 	tt.Frame()
 	if !tt.HasText("Could not get the version list: no connection") {
 		t.Errorf("failed, texts %q", tt.Texts())
 	}
-	a.NodeVersions, a.NodeVersionsErr = nodeVersions(tt.Now()), ""
+	a.NodeVersions, a.NodeVersionsErr = nodeVersions(time.Unix(1_000_000, 0)), ""
+	a.NotifyAll()
 	tt.Frame()
 	for _, s := range []string{"Available to install", "v24.1.0", "LTS · Krypton", "recommended",
 		"v22.14.0", "LTS · Jod · update for v22.12.0", "LTS · Jod", "support ended"} {
@@ -387,7 +393,7 @@ func TestNodeRowActions(t *testing.T) {
 	if err := tt.Click("More"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("Open npm settings (.npmrc)"); err != nil {
+	if err := chooseDrawnMenuItem(tt, "Open npm settings (.npmrc)"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -432,7 +438,8 @@ func TestNodeNarrow(t *testing.T) {
 		a.Home = home
 		a.Snapshot = nodeSnapshot()
 		a.router.Push("/tools/node")
-		tt := ui.NewTester(a.View, tc.width, tc.height)
+		tt := ui.NewTester(a.View, float32(tc.width), float32(tc.height))
+		a.NotifyAll()
 		tt.Advance(time.Second)
 		table, ok := tt.Find("Version")
 		manager, ok2 := tt.Find("Version manager · fnm")
@@ -452,7 +459,8 @@ func TestNodeOperations(t *testing.T) {
 	a.Snapshot = nodeSnapshot()
 	a.Shell = &fakeShell{}
 	tt := openNode(t, a)
-	a.NodeVersions = nodeVersions(tt.Now())
+	a.NodeVersions = nodeVersions(time.Unix(1_000_000, 0))
+	a.NotifyAll()
 	tt.Frame()
 	if !tt.HasText("through fnm") {
 		t.Errorf("no manager on the available card: %q", tt.Texts())
@@ -485,7 +493,7 @@ func TestNodeOperations(t *testing.T) {
 	if err := tt.Click("More"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("Remove…"); err != nil {
+	if err := chooseDrawnMenuItem(tt, "Remove…"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -514,7 +522,8 @@ func TestNodeInstallThroughMise(t *testing.T) {
 		done(build(env, nil))
 	}
 	tt := openNode(t, a)
-	a.NodeVersions = nodeVersions(tt.Now())
+	a.NodeVersions = nodeVersions(time.Unix(1_000_000, 0))
+	a.NotifyAll()
 	tt.Frame()
 	if !tt.HasText("Node.js is not installed on this computer") {
 		t.Fatalf("texts %q", tt.Texts())

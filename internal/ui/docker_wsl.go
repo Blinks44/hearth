@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/cleanup"
@@ -95,20 +96,19 @@ func (f *wslConfigForm) config() inventory.WSLConfig {
 	}
 }
 
-func wslStatusBadge(c *ui.Context, st inventory.WSLStatus, version string) (string, ui.Color, ui.Color, ui.Color) {
-	t, pal := c.Theme(), Colors(c.Theme())
+func wslStatusBadge(st inventory.WSLStatus, version string) (string, s.Color, s.Color, s.Color) {
 	switch st {
 	case inventory.WSLReady:
 		label := locales.WslStatusReady(cmp.Or(version, "2"))
-		return label, t.Success, pal.SuccessSoft, pal.SuccessText
+		return label, s.Palette.Success, pal.SuccessSoft, pal.SuccessText
 	case inventory.WSLNeedsReboot:
-		return locales.WslStatusNeedsReboot(), t.Warning, pal.WarningSoft, pal.WarningText
+		return locales.WslStatusNeedsReboot(), s.Palette.Warning, pal.WarningSoft, pal.WarningText
 	case inventory.WSLNeedsUpdate:
-		return locales.WslStatusNeedsUpdate(), t.Warning, pal.WarningSoft, pal.WarningText
+		return locales.WslStatusNeedsUpdate(), s.Palette.Warning, pal.WarningSoft, pal.WarningText
 	case inventory.WSLNoDistros:
 		return locales.WslStatusNoDistros(), pal.Info, pal.InfoSoft, pal.InfoText
 	default:
-		return locales.WslStatusNotInstalled(), pal.TextFaint, pal.Subtle, t.TextMuted
+		return locales.WslStatusNotInstalled(), pal.TextFaint, pal.Subtle, s.Palette.TextMuted
 	}
 }
 
@@ -153,7 +153,7 @@ func wslHasDesktopEngine(d *inventory.DockerState) bool {
 	})
 }
 
-func (a *App) dockerWSLHeaderCTA(c *ui.Context, st inventory.ToolState) bool {
+func (a *App) dockerWSLHeaderCTA(st inventory.ToolState) bool {
 	if st.Docker == nil || st.Docker.WSL == nil || a.dockerTab != dockerTabWSL {
 		return false
 	}
@@ -161,19 +161,19 @@ func (a *App) dockerWSLHeaderCTA(c *ui.Context, st inventory.ToolState) bool {
 	switch w.Status {
 	case inventory.WSLNotInstalled:
 		disabled := w.WindowsBuild > 0 && w.WindowsBuild < 19041
-		ui.PrimaryButton(c.Key("wsl-header-install"), locales.WslStep1Action()).Height(controlHeight).
+		ui.PrimaryButton(locales.WslStep1Action()).Key("wsl-header-install").Style(s.Height(controlHeight)).
 			Disabled(disabled || a.op.running()).
 			OnClick(func() { a.proposeWSLInstall(w.Path, a.wslWebDownload) })
 		return true
 	case inventory.WSLNeedsUpdate:
-		ui.PrimaryButton(c.Key("wsl-header-update"), locales.WslStep1UpdateAction()).Height(controlHeight).
+		ui.PrimaryButton(locales.WslStep1UpdateAction()).Key("wsl-header-update").Style(s.Height(controlHeight)).
 			Disabled(a.op.running()).
 			OnClick(func() { a.proposeWSLUpdate(w.Path, a.wslWebDownload) })
 		return true
 	case inventory.WSLReady:
 		if distro, ok := w.PreferredDockerDistro(); ok {
 			if _, hasCtx := wslHasDockerContext(st.Docker); !hasCtx && !wslHasDesktopEngine(st.Docker) {
-				ui.PrimaryButton(c.Key("wsl-header-docker"), locales.WslDockerHeroAction()).Height(controlHeight).
+				ui.PrimaryButton(locales.WslDockerHeroAction()).Key("wsl-header-docker").Style(s.Height(controlHeight)).
 					Disabled(a.op.running()).
 					OnClick(func() { a.proposeWSLDockerEngine(st, distro.Name) })
 				return true
@@ -184,13 +184,13 @@ func (a *App) dockerWSLHeaderCTA(c *ui.Context, st inventory.ToolState) bool {
 }
 
 // dockerWSLTab renders the left column of the Docker -> WSL2 tab.
-func (a *App) dockerWSLTab(c *ui.Context, st inventory.ToolState) {
+func (a *App) dockerWSLTab(st inventory.ToolState) {
 	w := st.Docker.WSL
 	if w == nil {
 		return
 	}
 	if w.Status != inventory.WSLReady {
-		a.dockerWSLOnboarding(c, w)
+		a.dockerWSLOnboarding(w)
 		return
 	}
 
@@ -198,42 +198,34 @@ func (a *App) dockerWSLTab(c *ui.Context, st inventory.ToolState) {
 	// and no wsl-* context is configured yet.
 	if distro, ok := w.PreferredDockerDistro(); ok {
 		if _, hasCtx := wslHasDockerContext(st.Docker); !hasCtx && !wslHasDesktopEngine(st.Docker) {
-			a.dockerWSLHeroCard(c, st, distro.Name)
+			a.dockerWSLHeroCard(st, distro.Name)
 		}
 	}
-	a.dockerWSLDistrosCard(c, st, w)
-	toolNote(c, locales.WslReadOnlyNote())
+	a.dockerWSLDistrosCard(st, w)
+	toolNote(locales.WslReadOnlyNote())
 }
 
-func (a *App) dockerWSLHeroCard(c *ui.Context, st inventory.ToolState, distro string) {
-	t, pal := c.Theme(), Colors(c.Theme())
-	ui.Column(c.Key("wsl-docker-hero")).Radius(12).Clip().
-		LinearGradient(ui.LinearGradient{Angle: 150, Stops: []ui.GradientStop{
-			{Color: pal.HeroFrom, At: 0}, {Color: pal.HeroMid, At: 1},
-		}}).
-		BorderWidth(1).BorderColor(pal.HeroBorder).Children(func() {
-		row := ui.Row(c).Gap(14).Padding(16, 16, 16, 18).AlignItems(ui.Center)
-		if narrow(c) {
-			row.Wrap()
-		}
-		row.Children(func() {
-			hearthBadge(c, 36, 9)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-					ui.Text(c, locales.WslDockerHeroTitle()).FontSize(14).FontWeight(700).Wrap()
-					chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.ColimaRecommended())
+func (a *App) dockerWSLHeroCard(st inventory.ToolState, distro string) {
+	ui.Column().Key("wsl-docker-hero").Style(s.Radius(12), s.Overflow(s.Clip), ui.GradientFill(ui.LinearGradient{Angle: 150, Stops: []ui.GradientStop{
+		{Color: pal.HeroFrom, At: 0}, {Color: pal.HeroMid, At: 1},
+	}}), s.BorderWidth(1), s.BorderColor(pal.HeroBorder)).Children(func() {
+		ui.Row().Style(s.Gap(14), s.Padding(16, 16, 16, 18), s.Align(s.Center), s.Wrap(narrow)).Children(func() {
+			hearthBadge(36, 9)
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+				ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
+					ui.Text(locales.WslDockerHeroTitle()).Style(s.FontSize(14), s.FontWeight(700))
+					chip(s.Palette.Success, pal.SuccessSoft, pal.SuccessText, locales.ColimaRecommended())
 				})
-				ui.Text(c, locales.WslDockerHeroDesc(distro)).FontSize(12).TextColor(t.TextMuted).Wrap()
+				ui.Text(locales.WslDockerHeroDesc(distro)).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 			})
-			ui.PrimaryButton(c.Key("wsl-hero-install-docker"), locales.WslDockerHeroAction()).Height(controlHeight).
+			ui.PrimaryButton(locales.WslDockerHeroAction()).Key("wsl-hero-install-docker").Style(s.Height(controlHeight)).
 				Disabled(a.op.running()).
 				OnClick(func() { a.proposeWSLDockerEngine(st, distro) })
 		})
 	})
 }
 
-func (a *App) dockerWSLDistrosCard(c *ui.Context, st inventory.ToolState, w *inventory.WSLState) {
-	t, pal := c.Theme(), Colors(c.Theme())
+func (a *App) dockerWSLDistrosCard(st inventory.ToolState, w *inventory.WSLState) {
 	filter := strings.ToLower(strings.TrimSpace(a.dockerFilter))
 	var rows []inventory.WSLDistro
 	for _, d := range w.Distros {
@@ -241,12 +233,12 @@ func (a *App) dockerWSLDistrosCard(c *ui.Context, st inventory.ToolState, w *inv
 			rows = append(rows, d)
 		}
 	}
-	listCardHeader(c, locales.WslDistrosTitle(), func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+	listCardHeader(locales.WslDistrosTitle(), func() {
+		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 			if ctxName, ok := wslHasDockerContext(st.Docker); ok {
-				chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.WslDockerReadyBadge()+" · "+ctxName)
+				chip(s.Palette.Success, pal.SuccessSoft, pal.SuccessText, locales.WslDockerReadyBadge()+" · "+ctxName)
 			}
-			ui.Button(c.Key("wsl-add-distro"), locales.WslAddDistroBtn()).Height(26).FontSize(11.5).
+			ui.Button(locales.WslAddDistroBtn()).Key("wsl-add-distro").Style(s.Height(26), s.FontSize(11.5)).
 				Disabled(a.op.running()).
 				OnClick(func() {
 					a.wslDistro = wslDistroForm{
@@ -255,39 +247,34 @@ func (a *App) dockerWSLDistrosCard(c *ui.Context, st inventory.ToolState, w *inv
 						distro:      wslDistroPresets[0],
 						webDownload: a.wslWebDownload,
 					}
+					a.NotifyDocker()
 				})
 		})
 	}, func() {
 		if len(rows) == 0 {
-			cardNote(c, locales.DockerNoMatches())
+			cardNote(locales.DockerNoMatches())
 			return
 		}
 		for _, d := range rows {
-			a.dockerWSLDistroRow(c.Key("wsl-distro:"+d.Name), w, d)
+			a.dockerWSLDistroRow(w, d)
 		}
 	})
 }
 
-func (a *App) dockerWSLDistroRow(c *ui.Context, w *inventory.WSLState, d inventory.WSLDistro) {
-	t, pal := c.Theme(), Colors(c.Theme())
+func (a *App) dockerWSLDistroRow(w *inventory.WSLState, d inventory.WSLDistro) {
 	running := d.State == "Running"
-	row := ui.Row(c).Gap(10).Padding(8, 16).MinHeight(50).AlignItems(ui.Center).
-		BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
-	if narrow(c) {
-		row.Wrap()
-	}
+	row := ui.Row().Key("wsl-distro:"+d.Name).Style(s.Gap(10), s.Padding(8, 16), s.MinHeight(50), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0), s.Wrap(narrow))
 	row.Children(func() {
-		wslDistroTile(c, d.Name, 30)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
-				clipped(c, d.Name).Font(FontMono).FontSize(13).FontWeight(500)
+		wslDistroTile(d.Name, 30)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			ui.Row().Style(s.Gap(6), s.Align(s.Center), s.Wrap(true)).Children(func() {
+				clipped(d.Name).Style(s.Font(FontMono), s.FontSize(13), s.FontWeight(500))
 				if d.Default {
-					ui.Text(c, locales.WslDefaultBadge()).FontSize(10).FontWeight(500).
-						TextColor(pal.AccentInk).SingleLine().Shrink(0).Padding(1, 6).Radius(4).Background(pal.AccentSoft)
+					ui.Text(locales.WslDefaultBadge()).Style(s.FontSize(10), s.FontWeight(500), s.TextColor(pal.AccentInk), s.SingleLine(true), s.NoShrink(true), s.Padding(1, 6), s.Radius(4), s.Background(pal.AccentSoft))
 				}
 				if d.System {
-					ui.Text(c, locales.WslSystemBadge()).FontSize(10).FontWeight(500).
-						TextColor(t.TextMuted).SingleLine().Shrink(0).Padding(1, 6).Radius(4).Background(pal.Subtle)
+					ui.Text(locales.WslSystemBadge()).Style(s.FontSize(10), s.FontWeight(500), s.TextColor(s.Palette.
+						TextMuted), s.SingleLine(true), s.NoShrink(true), s.Padding(1, 6), s.Radius(4), s.Background(pal.Subtle))
 				}
 			})
 			meta := locales.WslDistroMetaNoSize(d.Version)
@@ -299,41 +286,45 @@ func (a *App) dockerWSLDistroRow(c *ui.Context, w *inventory.WSLState, d invento
 					meta += " · " + locales.WslSparseOff()
 				}
 			}
-			clipped(c, meta).FontSize(11).TextColor(pal.TextFaint)
+			clipped(meta).Style(s.FontSize(11), s.TextColor(pal.TextFaint))
 		})
 		// Status pill
-		dotColor, bg, fg, statusLabel := pal.TextFaint, pal.Subtle, t.TextMuted, locales.WslStatusStopped()
+		dotColor, bg, fg, statusLabel := pal.TextFaint, pal.Subtle, s.Palette.TextMuted, locales.WslStatusStopped()
 		if running {
-			dotColor, bg, fg, statusLabel = t.Success, pal.SuccessSoft, pal.SuccessText, locales.WslStatusRunning()
+			dotColor, bg, fg, statusLabel = s.Palette.Success, pal.SuccessSoft, pal.SuccessText, locales.WslStatusRunning()
 		} else if d.State == "Installing" {
 			dotColor, bg, fg, statusLabel = pal.Info, pal.InfoSoft, pal.InfoText, locales.WslStatusInstalling()
 		}
-		chip(c, dotColor, bg, fg, statusLabel)
+		chip(dotColor, bg, fg, statusLabel)
 
 		// Routine actions
 		if !d.System {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
+			ui.Row().Style(s.Gap(6), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 				if a.RunScriptInTerminal != nil {
 					termLabel := locales.WslTerminalBtn()
 					if !running {
 						termLabel = locales.WslStartInTerminal()
 					}
-					ui.Button(c.Key("wsl-term"), termLabel).Height(26).FontSize(11.5).
+					ui.Button(termLabel).Key("wsl-term").Style(s.Height(26), s.FontSize(11.5)).
 						OnClick(func() { a.openWSLTerminal(w.Path, d.Name) })
 				}
 				if running {
-					ui.Button(c.Key("wsl-stop"), locales.WslStopBtn()).Height(26).FontSize(11.5).
+					ui.Button(locales.WslStopBtn()).Key("wsl-stop").Style(s.Height(26), s.FontSize(11.5)).
 						Disabled(a.op.running()).
 						OnClick(func() { a.proposeWSLDistroAction(w.Path, d.Name, ops.WSLActionTerminate) })
 				}
 				hasCleanup := d.VHDXPath != "" && d.VHDXBytes > 0
 				if !d.Default || hasCleanup {
-					rowMenu(c, iconButton(c.Key("wsl-more"), "ellipsis", locales.MoreActions()), func(m *ui.Menu) {
-						if !d.Default && m.Item(locales.WslSetDefault()).Icon(menuIcon("star")).Chosen() {
-							a.proposeWSLDistroAction(w.Path, d.Name, ops.WSLActionSetDefault)
+					rowMenu(iconButton("ellipsis", locales.MoreActions()), func(m *ui.Menu) {
+						if !d.Default {
+							m.Item(locales.WslSetDefault()).Icon(menuIcon("star")).OnClick(func() {
+								a.proposeWSLDistroAction(w.Path, d.Name, ops.WSLActionSetDefault)
+							})
 						}
-						if hasCleanup && m.Item(locales.WslOpenCleanup()).Icon(menuIcon("hard-drive")).Chosen() {
-							a.openWSLCleanup()
+						if hasCleanup {
+							m.Item(locales.WslOpenCleanup()).Icon(menuIcon("hard-drive")).OnClick(func() {
+								a.openWSLCleanup()
+							})
 						}
 					})
 				}
@@ -342,71 +333,69 @@ func (a *App) dockerWSLDistroRow(c *ui.Context, w *inventory.WSLState, d invento
 	})
 }
 
-func wslDistroTile(c *ui.Context, name string, size float32) {
-	pal := Colors(c.Theme())
+func wslDistroTile(name string, size float32) {
 	iconSize := size * 0.62
-	ui.Box(c).Size(size, size).Shrink(0).Radius(size * 0.25).Center().
-		Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).Children(func() {
+	ui.Box().Style(s.Width(size), s.Height(size), s.NoShrink(true), s.Radius(size*0.25), s.Align(s.Center), s.Justify(s.Center), s.Background(pal.Subtle), s.BorderWidth(1), s.BorderColor(pal.Line)).Children(func() {
 		if slug := dockerImageBrand(name); slug != "" {
-			iconOrLogo(c, "brand/"+slug, iconSize, pal.TextFaint)
+			iconOrLogo("brand/"+slug, iconSize, pal.TextFaint)
 		} else {
-			ui.Icon(c, Icon("terminal")).Size(iconSize, iconSize).TextColor(pal.TextFaint)
+			ui.Icon(Icon("terminal")).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(pal.TextFaint))
 		}
 	})
 }
 
-func (a *App) dockerWSLOnboarding(c *ui.Context, w *inventory.WSLState) {
-	t, pal := c.Theme(), Colors(c.Theme())
+func (a *App) dockerWSLOnboarding(w *inventory.WSLState) {
 	oldBuild := w.WindowsBuild > 0 && w.WindowsBuild < 19041
 	step1Done := w.Status == inventory.WSLNoDistros
 	needsReboot := w.Status == inventory.WSLNeedsReboot
 	needsUpdate := w.Status == inventory.WSLNeedsUpdate
 
 	if needsReboot {
-		ui.Row(c.Key("wsl-reboot-banner")).Gap(10).Padding(12, 16).Radius(10).
-			Background(pal.WarningSoft).BorderWidth(1).BorderColor(t.Warning.Alpha(0.35)).AlignItems(ui.Start).Children(func() {
-			ui.Icon(c, Icon("triangle-alert")).Size(16, 16).Shrink(0).TextColor(pal.WarningText).Padding(2, 0, 0, 0)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-				ui.Text(c, locales.WslRebootBannerTitle()).FontSize(13).FontWeight(600).TextColor(pal.WarningText).Wrap()
-				ui.Text(c, locales.WslRebootBannerText()).FontSize(12).TextColor(pal.WarningText).Wrap()
+		ui.Row().Key("wsl-reboot-banner").Style(s.Gap(10), s.Padding(12, 16), s.Radius(10), s.Background(pal.WarningSoft), s.BorderWidth(1), s.BorderColor(s.Palette.Warning.Alpha(0.35)), s.Align(s.Start)).Children(func() {
+			ui.Icon(Icon("triangle-alert")).Style(s.Width(16), s.Height(16), s.NoShrink(true), s.TextColor(pal.WarningText), s.Padding(2, 0, 0, 0))
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
+				ui.Text(locales.WslRebootBannerTitle()).Style(s.FontSize(13), s.FontWeight(600), s.TextColor(pal.WarningText))
+				ui.Text(locales.WslRebootBannerText()).Style(s.FontSize(12), s.TextColor(pal.WarningText))
 			})
 		})
 	}
 	if oldBuild {
-		warningRow(c, locales.WslOldBuildBanner(w.WindowsBuild))
+		warningRow(locales.WslOldBuildBanner(w.WindowsBuild))
 	}
 
-	ui.Column(c.Key("wsl-onboarding-card")).Radius(12).Clip().Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		ui.Column(c).Gap(4).Padding(16, 18, 14, 18).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-			ui.Text(c, locales.WslSetupTitle()).FontSize(15).FontWeight(700).Wrap()
-			ui.Text(c, locales.WslSetupLead()).FontSize(12.5).TextColor(t.TextMuted).Wrap()
+	webDlSig := ui.NewSignal(a.wslWebDownload)
+
+	ui.Column().Key("wsl-onboarding-card").Style(s.Radius(12), s.Overflow(s.Clip), s.Background(s.Palette.Background), s.BorderWidth(1), s.BorderColor(pal.Divider)).Children(func() {
+		ui.Column().Style(s.Gap(4), s.Padding(16, 18, 14, 18), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Text(locales.WslSetupTitle()).Style(s.FontSize(15), s.FontWeight(700))
+			ui.Text(locales.WslSetupLead()).Style(s.FontSize(12.5), s.TextColor(s.Palette.TextMuted))
 		})
 
 		// Step 1: WSL2 subsystem
-		ui.Column(c.Key("wsl-step-1")).Gap(10).Padding(14, 18).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-				ui.Text(c, locales.WslStep1Title()).FontSize(13.5).FontWeight(600).Grow(1).MinWidth(0).Wrap()
+		ui.Column().Key("wsl-step-1").Style(s.Gap(10), s.Padding(14, 18), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
+				ui.Text(locales.WslStep1Title()).Style(s.FontSize(13.5), s.FontWeight(600), s.Grow(1), s.MinWidth(0))
 				if step1Done {
-					chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, locales.WslStep1Done())
+					chip(s.Palette.Success, pal.SuccessSoft, pal.SuccessText, locales.WslStep1Done())
 				} else {
-					label, dot, bg, fg := wslStatusBadge(c, w.Status, w.Version)
-					chip(c, dot, bg, fg, label)
+					label, dot, bg, fg := wslStatusBadge(w.Status, w.Version)
+					chip(dot, bg, fg, label)
 				}
 			})
-			ui.Text(c, locales.WslStep1Desc()).FontSize(12).TextColor(t.TextMuted).Wrap()
+			ui.Text(locales.WslStep1Desc()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 			if !step1Done {
-				ui.Column(c).Gap(4).Children(func() {
-					ui.Checkbox(c.Key("wsl-web-dl"), &a.wslWebDownload, locales.WslWebDownloadLabel())
-					ui.Text(c, locales.WslWebDownloadHint()).FontSize(11).TextColor(pal.TextFaint).Padding(0, 0, 0, 24).Wrap()
+				ui.Column().Style(s.Gap(4)).Children(func() {
+					ui.Checkbox(webDlSig, locales.WslWebDownloadLabel()).Key("wsl-web-dl").
+						OnChange(func() { a.wslWebDownload = webDlSig.Peek(); a.NotifyDocker() })
+					ui.Text(locales.WslWebDownloadHint()).Style(s.FontSize(11), s.TextColor(pal.TextFaint), s.Padding(0, 0, 0, 24))
 				})
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+				ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
 					if needsUpdate {
-						ui.PrimaryButton(c.Key("wsl-step1-update"), locales.WslStep1UpdateAction()).Height(controlHeight).
+						ui.PrimaryButton(locales.WslStep1UpdateAction()).Key("wsl-step1-update").Style(s.Height(controlHeight)).
 							Disabled(a.op.running()).
 							OnClick(func() { a.proposeWSLUpdate(w.Path, a.wslWebDownload) })
 					} else {
-						ui.PrimaryButton(c.Key("wsl-step1-install"), locales.WslStep1Action()).Height(controlHeight).
+						ui.PrimaryButton(locales.WslStep1Action()).Key("wsl-step1-install").Style(s.Height(controlHeight)).
 							Disabled(oldBuild || needsReboot || a.op.running()).
 							OnClick(func() { a.proposeWSLInstall(w.Path, a.wslWebDownload) })
 					}
@@ -415,36 +404,36 @@ func (a *App) dockerWSLOnboarding(c *ui.Context, w *inventory.WSLState) {
 		})
 
 		// Step 2: Linux distribution
-		ui.Column(c.Key("wsl-step-2")).Gap(10).Padding(14, 18).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-			ui.Text(c, locales.WslStep2Title()).FontSize(13.5).FontWeight(600).Wrap()
-			ui.Text(c, locales.WslStep2Desc()).FontSize(12).TextColor(t.TextMuted).Wrap()
-			ui.Row(c).Gap(8).Wrap().Children(func() {
+		ui.Column().Key("wsl-step-2").Style(s.Gap(10), s.Padding(14, 18), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Text(locales.WslStep2Title()).Style(s.FontSize(13.5), s.FontWeight(600))
+			ui.Text(locales.WslStep2Desc()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+			ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
 				for _, preset := range wslDistroPresets {
 					name := preset
 					if step1Done && name == wslDistroPresets[0] {
-						ui.PrimaryButton(c.Key("wsl-install-"+name), locales.WslStep2Install(name)).Height(controlHeight).
+						ui.PrimaryButton(locales.WslStep2Install(name)).Key("wsl-install-" + name).Style(s.Height(controlHeight)).
 							Disabled(a.op.running()).
 							OnClick(func() { a.proposeWSLDistroInstall(w.Path, name, a.wslWebDownload) })
 					} else {
-						ui.Button(c.Key("wsl-install-"+name), locales.WslStep2Install(name)).Height(controlHeight).
+						ui.Button(locales.WslStep2Install(name)).Key("wsl-install-" + name).Style(s.Height(controlHeight)).
 							Disabled(!step1Done || a.op.running()).
 							OnClick(func() { a.proposeWSLDistroInstall(w.Path, name, a.wslWebDownload) })
 					}
 				}
 			})
-			ui.Text(c, locales.WslStep2OpenHint()).FontSize(11).TextColor(pal.TextFaint).Wrap()
+			ui.Text(locales.WslStep2OpenHint()).Style(s.FontSize(11), s.TextColor(pal.TextFaint))
 		})
 
 		// Step 3: Docker Engine & .wslconfig
-		ui.Column(c.Key("wsl-step-3")).Gap(4).Padding(14, 18).Children(func() {
-			ui.Text(c, locales.WslStep3Title()).FontSize(13.5).FontWeight(600).TextColor(pal.TextFaint).Wrap()
-			ui.Text(c, locales.WslStep3Desc()).FontSize(12).TextColor(pal.TextFaint).Wrap()
+		ui.Column().Key("wsl-step-3").Style(s.Gap(4), s.Padding(14, 18)).Children(func() {
+			ui.Text(locales.WslStep3Title()).Style(s.FontSize(13.5), s.FontWeight(600), s.TextColor(pal.TextFaint))
+			ui.Text(locales.WslStep3Desc()).Style(s.FontSize(12), s.TextColor(pal.TextFaint))
 		})
 	})
 }
 
 // dockerWSLSidebar renders the right column on the Docker -> WSL2 tab.
-func (a *App) dockerWSLSidebar(c *ui.Context, st inventory.ToolState) {
+func (a *App) dockerWSLSidebar(st inventory.ToolState) {
 	w := st.Docker.WSL
 	if w == nil {
 		return
@@ -455,40 +444,42 @@ func (a *App) dockerWSLSidebar(c *ui.Context, st inventory.ToolState) {
 		w.ConfigExists ||
 		w.Version != ""
 	if showSubsystem {
-		a.dockerWSLSubsystemCard(c, st, false)
+		a.dockerWSLSubsystemCard(st, false)
 	}
 	if w.Status != inventory.WSLReady {
-		a.dockerWSLRequirementsCard(c, w)
+		a.dockerWSLRequirementsCard(w)
 	}
 }
 
 // dockerWSLSubsystemCard renders the WSL2 summary/controls card.
 // When compact is true (shown on non-WSL Docker tabs), it includes a shortcut to the WSL2 tab.
-func (a *App) dockerWSLSubsystemCard(c *ui.Context, st inventory.ToolState, compact bool) {
+func (a *App) dockerWSLSubsystemCard(st inventory.ToolState, compact bool) {
 	w := st.Docker.WSL
 	if w == nil {
 		return
 	}
-	t, pal := c.Theme(), Colors(c.Theme())
-	label, dot, bg, fg := wslStatusBadge(c, w.Status, w.Version)
+	label, dot, bg, fg := wslStatusBadge(w.Status, w.Version)
 	canUpdate := w.Path != "" && w.Status != inventory.WSLNotInstalled && w.Status != inventory.WSLNeedsReboot
 	canShutdown := w.Status == inventory.WSLReady && w.RunningCount() > 0
 	hasCompact := w.WSLTotalVHDXBytes() > 0
 
-	listCardHeader(c, locales.WslSubsystemTitle(), func() {
-		chip(c, dot, bg, fg, label)
+	listCardHeader(locales.WslSubsystemTitle(), func() {
+		chip(dot, bg, fg, label)
 	}, func() {
 		if w.Version != "" {
-			wslKVRow(c, locales.WslVersionRow(), w.Version, nil)
+			wslKVRow(locales.WslVersionRow(), w.Version, nil)
 		}
 		if w.KernelVersion != "" {
-			wslKVRow(c, locales.WslKernelRow(), w.KernelVersion, nil)
+			wslKVRow(locales.WslKernelRow(), w.KernelVersion, nil)
 		}
 		if w.Status == inventory.WSLReady || w.ConfigExists {
-			wslKVRow(c, locales.WslConfigRow(), wslConfigSummary(w.Config), func() {
-				iconButton(c.Key("wsl-edit-config"), "sliders-horizontal", locales.WslConfigEdit()).
+			wslKVRow(locales.WslConfigRow(), wslConfigSummary(w.Config), func() {
+				iconButton("sliders-horizontal", locales.WslConfigEdit()).
 					Disabled(w.ConfigExists && w.ConfigRaw == "").
-					OnClick(func() { a.wslConfig = newWSLConfigForm(w, a.Home) })
+					OnClick(func() {
+						a.wslConfig = newWSLConfigForm(w, a.Home)
+						a.NotifyDocker()
+					})
 			})
 		}
 		if w.Status == inventory.WSLReady {
@@ -498,99 +489,98 @@ func (a *App) dockerWSLSubsystemCard(c *ui.Context, st inventory.ToolState, comp
 			if total > 0 {
 				summary = locales.WslTotalDisk(formatBytes(total)) + " · " + summary
 			}
-			ui.Row(c).Padding(8, 16).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				clipped(c, summary).FontSize(11.5).TextColor(t.TextMuted).Grow(1)
+			ui.Row().Style(s.Padding(8, 16), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+				clipped(summary).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted), s.Grow(1))
 			})
 		}
 		if compact || canUpdate || canShutdown {
-			actions := ui.Row(c).Gap(8).Padding(10, 16).Wrap()
+			actions := ui.Row().Style(s.Gap(8), s.Padding(10, 16), s.Wrap(true))
 			if hasCompact {
-				actions.BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
+				actions.Style(s.BorderWidth(0, 0, 1, 0), s.BorderColor(pal.Line))
 			}
 			actions.Children(func() {
 				if compact {
-					ui.Button(c.Key("wsl-open-tab"), locales.WslTab()+" →").Height(26).FontSize(11.5).
-						OnClick(func() { a.dockerTab = dockerTabWSL })
+					ui.Button(locales.WslTab()+" →").Key("wsl-open-tab").Style(s.Height(26), s.FontSize(11.5)).
+						OnClick(func() {
+							a.dockerTab = dockerTabWSL
+							a.NotifyDocker()
+						})
 				}
 				if canUpdate {
-					ui.Button(c.Key("wsl-update-btn"), locales.WslUpdateBtn()).Height(26).FontSize(11.5).
+					ui.Button(locales.WslUpdateBtn()).Key("wsl-update-btn").Style(s.Height(26), s.FontSize(11.5)).
 						Disabled(a.op.running()).
 						OnClick(func() { a.proposeWSLUpdate(w.Path, a.wslWebDownload) })
 				}
 				if canShutdown {
-					ui.Button(c.Key("wsl-shutdown-all"), locales.WslShutdownAllBtn()).Height(26).FontSize(11.5).
+					ui.Button(locales.WslShutdownAllBtn()).Key("wsl-shutdown-all").Style(s.Height(26), s.FontSize(11.5)).
 						Disabled(a.op.running()).
 						OnClick(func() { a.proposeWSLDistroAction(w.Path, "", ops.WSLActionShutdown) })
 				}
 			})
 		}
 		if hasCompact {
-			btn := ui.ButtonBase(c.Key("wsl-compact-nav")).Row().Gap(8).Padding(9, 16).AlignItems(ui.Center).
-				Label(locales.WslCompactLink()).Transition(colorFade)
-			if btn.Hovered() {
-				btn.Background(pal.RowHover)
-			}
+			btn := ui.ButtonBase().Key("wsl-compact-nav").Style(s.Direction(s.Horizontal), s.Gap(8), s.Padding(9, 16), s.Align(s.Center), s.Hover(s.Background(pal.RowHover)), colorFade).
+				Label(locales.WslCompactLink())
 			btn.Children(func() {
-				ui.Icon(c, Icon("hard-drive")).Size(14, 14).Shrink(0).TextColor(pal.TextFaint)
-				clipped(c, locales.WslCompactLink()).FontSize(12).TextColor(t.Text).Grow(1)
-				ui.Icon(c, Icon("chevron-right")).Size(14, 14).Shrink(0).TextColor(pal.TextFaint)
+				ui.Icon(Icon("hard-drive")).Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(pal.TextFaint))
+				clipped(locales.WslCompactLink()).Style(s.FontSize(12), s.TextColor(s.Palette.Text), s.Grow(1))
+				ui.Icon(Icon("chevron-right")).Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(pal.TextFaint))
 			}).OnClick(func() { a.openWSLCleanup() })
 		}
 	})
 }
 
-func wslKVRow(c *ui.Context, key, val string, action func()) {
-	pal := Colors(c.Theme())
-	ui.Row(c).Gap(8).Padding(8, 16).MinHeight(36).AlignItems(ui.Center).
-		BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-		ui.Text(c, key).FontSize(12).TextColor(pal.TextFaint).SingleLine().Shrink(0)
-		clipped(c, val).Font(FontMono).FontSize(12).Grow(1).TextAlign(ui.End)
+func wslKVRow(key, val string, action func()) {
+	ui.Row().Style(s.Gap(8), s.Padding(8, 16), s.MinHeight(36), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.Text(key).Style(s.FontSize(12), s.TextColor(pal.TextFaint), s.SingleLine(true), s.NoShrink(true))
+		clipped(val).Style(s.Font(FontMono), s.FontSize(12), s.Grow(1), s.TextAlign(s.End))
 		if action != nil {
 			action()
 		}
 	})
 }
 
-func (a *App) dockerWSLRequirementsCard(c *ui.Context, w *inventory.WSLState) {
-	t, pal := c.Theme(), Colors(c.Theme())
-	listCard(c, locales.WslRequirementsTitle(), "", func() {
+func (a *App) dockerWSLRequirementsCard(w *inventory.WSLState) {
+	listCard(locales.WslRequirementsTitle(), "", func() {
 		if w.WindowsBuild > 0 {
 			ok := w.WindowsBuild >= 19041
 			text := locales.WslReqBuildOk(w.WindowsBuild)
-			iconName, color := "circle-check", t.Success
+			iconName, color := "circle-check", s.Palette.Success
 			if !ok {
 				text = locales.WslReqBuildOld(w.WindowsBuild)
-				iconName, color = "circle-alert", t.Warning
+				iconName, color = "circle-alert", s.Palette.Warning
 			}
-			ui.Row(c).Gap(10).Padding(10, 16).AlignItems(ui.Center).
-				BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-				ui.Icon(c, Icon(iconName)).Size(15, 15).Shrink(0).TextColor(color)
-				ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					ui.Text(c, locales.WslReqBuild()).FontSize(12).FontWeight(500)
-					ui.Text(c, text).FontSize(11.5).TextColor(t.TextMuted).Wrap()
+			ui.Row().Style(s.Gap(10), s.Padding(10, 16), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+				ui.Icon(Icon(iconName)).Style(s.Width(15), s.Height(15), s.NoShrink(true), s.TextColor(color))
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+					ui.Text(locales.WslReqBuild()).Style(s.FontSize(12), s.FontWeight(500))
+					ui.Text(text).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
 				})
 			})
 		}
-		ui.Row(c).Gap(10).Padding(10, 16).AlignItems(ui.Start).Children(func() {
-			ui.Icon(c, Icon("cpu")).Size(15, 15).Shrink(0).TextColor(pal.TextFaint).Padding(2, 0, 0, 0)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				ui.Text(c, locales.WslReqVirt()).FontSize(12).FontWeight(500)
-				ui.Text(c, locales.WslReqVirtDesc()).FontSize(11.5).TextColor(t.TextMuted).Wrap()
+		ui.Row().Style(s.Gap(10), s.Padding(10, 16), s.Align(s.Start)).Children(func() {
+			ui.Icon(Icon("cpu")).Style(s.Width(15), s.Height(15), s.NoShrink(true), s.TextColor(pal.TextFaint), s.Padding(2, 0, 0, 0))
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				ui.Text(locales.WslReqVirt()).Style(s.FontSize(12), s.FontWeight(500))
+				ui.Text(locales.WslReqVirtDesc()).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
 			})
 		})
 	})
 }
 
 // wslConfigDialog renders the modal editor for %USERPROFILE%\.wslconfig with a live diff preview.
-func (a *App) wslConfigDialog(c *ui.Context) {
+func (a *App) wslConfigDialog() {
 	d := &a.wslConfig
-	if !d.open {
-		return
-	}
-	t, pal := c.Theme(), Colors(c.Theme())
-	dialogBase(c.Key("wsl-config-dialog"), &d.open, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, t, 640)
-		dialogHeader(c, locales.WslConfigDialogTitle(), locales.WslConfigDialogLead(d.path), "wsl-config-x", func() { d.open = false })
+	openSig := boundSignal(func() bool {
+		a.readDocker()
+		return d.open
+	}, func(v bool) {
+		d.open = v
+		a.NotifyDocker()
+	})
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		styleDialogPanel(backdrop, panel, 640)
+		dialogHeader(locales.WslConfigDialogTitle(), locales.WslConfigDialogLead(d.path), "wsl-config-x", func() { openSig.Set(false) })
 
 		autoOpt := locales.WslConfigAuto()
 		memPresets := []string{"", "4GB", "8GB", "12GB", "16GB", "24GB", "32GB"}
@@ -611,137 +601,164 @@ func (a *App) wslConfigDialog(c *ui.Context) {
 		reclaimOpts := []string{autoOpt, "gradual", "dropcache", "disabled"}
 		netModes := []string{"", "nat", "mirrored"}
 
-		var plan ops.Plan
-		var changed bool
-		var err error
+		netIdx := 0
+		for i, m := range netModes {
+			if strings.EqualFold(d.networkingMode, m) {
+				netIdx = i
+				break
+			}
+		}
+		cpuSig := ui.NewSignal(cmp.Or(d.processors, autoOpt))
+		swapSig := ui.NewSignal(cmp.Or(d.swap, autoOpt))
+		reclaimSig := ui.NewSignal(cmp.Or(d.reclaim, autoOpt))
+		netIdxSig := ui.NewSignal(netIdx)
+		dnsSig := ui.NewSignal(d.dnsTunneling)
+		restartSig := ui.NewSignal(d.restartAfter)
 
-		ui.Scroll(c).MaxHeight(460).Children(func() {
-			ui.Column(c).Padding(14, dialogPadX, 12, dialogPadX).Gap(12).Children(func() {
+		ui.ScrollView().Style(s.MaxHeight(460)).Children(func() {
+			ui.Column().Style(s.Padding(14, dialogPadX, 12, dialogPadX), s.Gap(12)).Children(func() {
 				// Memory preset chips
-				ui.Column(c).Gap(6).Children(func() {
-					ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-						ui.Text(c, locales.WslConfigMemory()).FontSize(13).FontWeight(500).Grow(1)
+				ui.Column().Style(s.Gap(6)).Children(func() {
+					ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+						ui.Text(locales.WslConfigMemory()).Style(s.FontSize(13), s.FontWeight(500), s.Grow(1))
 						if total := sysenv.TotalMemoryBytes(); total > 0 {
-							ui.Text(c, locales.WslConfigMemoryHint(formatBytes(int64(total)))).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+							ui.Text(locales.WslConfigMemoryHint(formatBytes(int64(total)))).Style(s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
 						}
 					})
-					ui.Row(c).Gap(6).Wrap().Children(func() {
+					ui.Row().Style(s.Gap(6), s.Wrap(true)).Children(func() {
 						for _, preset := range memPresets {
 							val := preset
 							lbl := val
 							if lbl == "" {
 								lbl = autoOpt
 							}
-							selected := strings.EqualFold(d.memory, val)
-							btn := ui.ButtonBase(c.Key("wsl-mem-"+cmp.Or(val, "auto"))).
-								Padding(5, 10).Radius(6).BorderWidth(1).Label(lbl).Transition(colorFade)
-							if selected {
-								btn.Background(pal.AccentSoft).BorderColor(Accent)
-							} else {
-								btn.Background(t.Background).BorderColor(pal.Divider)
+							isSelected := func() bool {
+								a.readDocker()
+								return strings.EqualFold(d.memory, val)
 							}
+							btn := ui.ButtonBase().Key("wsl-mem-"+cmp.Or(val, "auto")).Style(
+								s.Padding(5, 10), s.Radius(6), s.BorderWidth(1),
+								s.Background(s.Palette.Background), s.BorderColor(pal.Divider),
+								s.When(isSelected, s.Background(pal.AccentSoft), s.BorderColor(Accent)),
+								colorFade,
+							).Label(lbl)
 							btn.Children(func() {
-								txt := ui.Text(c, lbl).Font(FontMono).FontSize(12).SingleLine()
-								if selected {
-									txt.TextColor(pal.AccentInk).FontWeight(600)
-								}
-							}).OnClick(func() { d.memory = val })
+								ui.Text(lbl).Style(
+									s.Font(FontMono), s.FontSize(12), s.SingleLine(true),
+									s.When(isSelected, s.TextColor(pal.AccentInk), s.FontWeight(600)),
+								)
+							}).OnClick(func() {
+								d.memory = val
+								a.NotifyDocker()
+							})
 						}
 					})
 				})
 
 				// CPU + Swap selects side-by-side
-				ui.Row(c).Gap(12).Wrap().Children(func() {
-					ui.Column(c).Grow(1).MinWidth(180).Gap(4).Children(func() {
-						ui.Text(c, locales.WslConfigProcessors()).FontSize(12.5).FontWeight(500)
-						sel := cmp.Or(d.processors, autoOpt)
-						if styledSelect(c.Key("wsl-cpu-sel"), &sel, cpuOpts).Changed() {
-							if sel == autoOpt {
+				ui.Row().Style(s.Gap(12), s.Wrap(true)).Children(func() {
+					ui.Column().Style(s.Grow(1), s.MinWidth(180), s.Gap(4)).Children(func() {
+						ui.Text(locales.WslConfigProcessors()).Style(s.FontSize(12.5), s.FontWeight(500))
+						styledSelect(cpuSig, cpuOpts).OnChange(func() {
+							if v := cpuSig.Peek(); v == autoOpt {
 								d.processors = ""
 							} else {
-								d.processors = sel
+								d.processors = v
 							}
-						}
+							a.NotifyDocker()
+						})
 					})
-					ui.Column(c).Grow(1).MinWidth(180).Gap(4).Children(func() {
-						ui.Text(c, locales.WslConfigSwap()).FontSize(12.5).FontWeight(500)
-						sel := cmp.Or(d.swap, autoOpt)
-						if styledSelect(c.Key("wsl-swap-sel"), &sel, swapOpts).Changed() {
-							if sel == autoOpt {
+					ui.Column().Style(s.Grow(1), s.MinWidth(180), s.Gap(4)).Children(func() {
+						ui.Text(locales.WslConfigSwap()).Style(s.FontSize(12.5), s.FontWeight(500))
+						styledSelect(swapSig, swapOpts).OnChange(func() {
+							if v := swapSig.Peek(); v == autoOpt {
 								d.swap = ""
 							} else {
-								d.swap = sel
+								d.swap = v
 							}
-						}
+							a.NotifyDocker()
+						})
 					})
 				})
 
 				// Auto memory reclaim
-				ui.Column(c).Gap(4).Children(func() {
-					ui.Text(c, locales.WslConfigReclaim()).FontSize(12.5).FontWeight(500)
-					sel := cmp.Or(d.reclaim, autoOpt)
-					if styledSelect(c.Key("wsl-reclaim-sel"), &sel, reclaimOpts).Changed() {
-						if sel == autoOpt {
+				ui.Column().Style(s.Gap(4)).Children(func() {
+					ui.Text(locales.WslConfigReclaim()).Style(s.FontSize(12.5), s.FontWeight(500))
+					styledSelect(reclaimSig, reclaimOpts).OnChange(func() {
+						if v := reclaimSig.Peek(); v == autoOpt {
 							d.reclaim = ""
 						} else {
-							d.reclaim = sel
+							d.reclaim = v
 						}
-					}
-					ui.Text(c, locales.WslConfigReclaimDesc()).FontSize(11).TextColor(pal.TextFaint).Wrap()
+						a.NotifyDocker()
+					})
+					ui.Text(locales.WslConfigReclaimDesc()).Style(s.FontSize(11), s.TextColor(pal.TextFaint))
 				})
 
 				// Networking mode
-				ui.Column(c).Gap(6).Children(func() {
-					ui.Text(c, locales.WslConfigNetworking()).FontSize(12.5).FontWeight(500)
-					netIdx := 0
-					for i, m := range netModes {
-						if strings.EqualFold(d.networkingMode, m) {
-							netIdx = i
-						}
-					}
-					segments(c, "wsl-net-mode", &netIdx, []segment{
+				ui.Column().Style(s.Gap(6)).Children(func() {
+					ui.Text(locales.WslConfigNetworking()).Style(s.FontSize(12.5), s.FontWeight(500))
+					segments("wsl-net-mode", netIdxSig, []segment{
 						{autoOpt, ""},
 						{"NAT", ""},
 						{"Mirrored", ""},
+					}).OnChange(func() {
+						if i := netIdxSig.Peek(); i >= 0 && i < len(netModes) {
+							d.networkingMode = netModes[i]
+							a.NotifyDocker()
+						}
 					})
-					d.networkingMode = netModes[netIdx]
 				})
 
 				// DNS tunneling toggle
-				ui.Row(c.Key("wsl-dns-row")).MinHeight(38).AlignItems(ui.Center).Gap(12).
-					Padding(8, 0, 2, 0).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-					ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-						ui.Text(c, locales.WslConfigDNSTunneling()).FontSize(13)
-						ui.Text(c, locales.WslConfigDNSTunnelingHint()).FontSize(11.5).TextColor(t.TextMuted).Wrap()
+				ui.Row().Key("wsl-dns-row").Style(s.MinHeight(38), s.Align(s.Center), s.Gap(12), s.Padding(8, 0, 2, 0), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+						ui.Text(locales.WslConfigDNSTunneling()).Style(s.FontSize(13))
+						ui.Text(locales.WslConfigDNSTunnelingHint()).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
 					})
-					if toggle(c, "wsl-dns-toggle", &d.dnsTunneling).Label(locales.WslConfigDNSTunneling()).Changed() {
+					toggle("wsl-dns-toggle", dnsSig).Label(locales.WslConfigDNSTunneling()).OnChange(func() {
+						d.dnsTunneling = dnsSig.Peek()
 						d.dnsConfigured = true
-					}
+						a.NotifyDocker()
+					})
 				})
 
 				// Restart WSL after saving checkbox
-				ui.Column(c).Gap(3).Padding(8, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-					ui.Checkbox(c.Key("wsl-restart-after"), &d.restartAfter, locales.WslConfigRestartAfter())
-					ui.Text(c, locales.WslConfigRestartHint()).FontSize(11).TextColor(pal.TextFaint).Padding(0, 0, 0, 24).Wrap()
+				ui.Column().Style(s.Gap(3), s.Padding(8, 0, 0, 0), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+					ui.Checkbox(restartSig, locales.WslConfigRestartAfter()).Key("wsl-restart-after").
+						OnChange(func() { d.restartAfter = restartSig.Peek(); a.NotifyDocker() })
+					ui.Text(locales.WslConfigRestartHint()).Style(s.FontSize(11), s.TextColor(pal.TextFaint), s.Padding(0, 0, 0, 24))
 				})
 			})
 
-			plan, changed, err = ops.UpdateWSLConfigPlan(d.wslExe, d.path, []byte(d.raw), d.exists, d.config(), d.restartAfter, a.wslVerify())
-			if err == nil && changed {
-				a.operationPlan(c, plan)
-			} else if err == nil {
-				ui.Row(c).Padding(8, dialogPadX, 14, dialogPadX).Children(func() {
-					ui.Text(c, locales.WslConfigNoChanges()).FontSize(12).TextColor(pal.TextFaint)
-				})
-			}
+			ui.Dynamic(func() {
+				a.readDocker()
+				plan, changed, err := ops.UpdateWSLConfigPlan(d.wslExe, d.path, []byte(d.raw), d.exists, d.config(), d.restartAfter, a.wslVerify())
+				if err == nil && changed {
+					a.operationPlan(plan)
+				} else if err == nil {
+					ui.Row().Style(s.Padding(8, dialogPadX, 14, dialogPadX)).Children(func() {
+						ui.Text(locales.WslConfigNoChanges()).Style(s.FontSize(12), s.TextColor(pal.TextFaint))
+					})
+				}
+			})
 		})
 
-		dialogFooter(c, func() {
-			ui.Button(c.Key("wsl-cfg-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() { d.open = false })
-			ui.PrimaryButton(c.Key("wsl-cfg-save"), locales.WslConfigSaveAction()).Height(controlHeight).
-				Disabled(err != nil || !changed || a.RunPlan == nil || a.op.running()).
+		dialogFooter(func() {
+			ui.Button(locales.Cancel()).Key("wsl-cfg-cancel").Style(s.Height(controlHeight)).OnClick(func() { openSig.Set(false) })
+			ui.PrimaryButton(locales.WslConfigSaveAction()).Key("wsl-cfg-save").Style(s.Height(controlHeight)).
+				Disabled(func() bool {
+					a.readDocker()
+					a.readOps()
+					_, changed, err := ops.UpdateWSLConfigPlan(d.wslExe, d.path, []byte(d.raw), d.exists, d.config(), d.restartAfter, a.wslVerify())
+					return err != nil || !changed || a.RunPlan == nil || a.op.running()
+				}).
 				OnClick(func() {
-					d.open = false
+					plan, changed, err := ops.UpdateWSLConfigPlan(d.wslExe, d.path, []byte(d.raw), d.exists, d.config(), d.restartAfter, a.wslVerify())
+					if err != nil || !changed {
+						return
+					}
+					openSig.Set(false)
 					a.Propose(plan)
 					a.startOperation()
 				})
@@ -750,51 +767,68 @@ func (a *App) wslConfigDialog(c *ui.Context) {
 }
 
 // wslDistroDialog renders the modal for installing an additional WSL2 distribution.
-func (a *App) wslDistroDialog(c *ui.Context) {
+func (a *App) wslDistroDialog() {
 	d := &a.wslDistro
-	if !d.open {
-		return
-	}
-	t, pal := c.Theme(), Colors(c.Theme())
-	dialogBase(c.Key("wsl-distro-dialog"), &d.open, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, t, 520)
-		dialogHeader(c, locales.WslDistroDialogTitle(), locales.WslDistroDialogLead(), "wsl-distro-x", func() { d.open = false })
-		ui.Column(c).Padding(16, dialogPadX, 16, dialogPadX).Gap(12).Children(func() {
-			ui.Column(c).Gap(6).Children(func() {
+	openSig := boundSignal(func() bool {
+		a.readDocker()
+		return d.open
+	}, func(v bool) {
+		d.open = v
+		a.NotifyDocker()
+	})
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		webDlSig := ui.NewSignal(d.webDownload)
+		styleDialogPanel(backdrop, panel, 520)
+		dialogHeader(locales.WslDistroDialogTitle(), locales.WslDistroDialogLead(), "wsl-distro-x", func() { openSig.Set(false) })
+		ui.Column().Style(s.Padding(16, dialogPadX, 16, dialogPadX), s.Gap(12)).Children(func() {
+			ui.Column().Style(s.Gap(6)).Children(func() {
 				for _, preset := range wslDistroPresets {
 					name := preset
-					selected := d.distro == name
-					btn := ui.ButtonBase(c.Key("wsl-pick-"+name)).Row().Gap(10).Padding(10, 12).Radius(8).
-						BorderWidth(1).AlignItems(ui.Center).Label(name).Transition(colorFade)
-					if selected {
-						btn.Background(pal.AccentSoft).BorderColor(Accent)
-					} else {
-						btn.Background(t.Background).BorderColor(pal.Divider)
+					isSelected := func() bool {
+						a.readDocker()
+						return d.distro == name
 					}
+					btn := ui.ButtonBase().Key("wsl-pick-"+name).Style(
+						s.Direction(s.Horizontal), s.Gap(10), s.Padding(10, 12), s.Radius(8), s.BorderWidth(1), s.Align(s.Center),
+						s.Background(s.Palette.Background), s.BorderColor(pal.Divider),
+						s.When(isSelected, s.Background(pal.AccentSoft), s.BorderColor(Accent)),
+						colorFade,
+					).Label(name)
 					btn.Children(func() {
-						wslDistroTile(c, name, 28)
-						ui.Text(c, name).Font(FontMono).FontSize(13).FontWeight(500).Grow(1)
-						if selected {
-							ui.Icon(c, Icon("check")).Size(15, 15).TextColor(pal.AccentInk)
-						}
-					}).OnClick(func() { d.distro = name })
+						wslDistroTile(name, 28)
+						ui.Text(name).Style(s.Font(FontMono), s.FontSize(13), s.FontWeight(500), s.Grow(1))
+						ui.Show(isSelected, func() {
+							ui.Icon(Icon("check")).Style(s.Width(15), s.Height(15), s.TextColor(pal.AccentInk))
+						})
+					}).OnClick(func() {
+						d.distro = name
+						a.NotifyDocker()
+					})
 				}
 			})
-			ui.Column(c).Gap(4).Children(func() {
-				ui.Checkbox(c.Key("wsl-distro-web-dl"), &d.webDownload, locales.WslWebDownloadLabel())
-				ui.Text(c, locales.WslWebDownloadHint()).FontSize(11).TextColor(pal.TextFaint).Padding(0, 0, 0, 24).Wrap()
+			ui.Column().Style(s.Gap(4)).Children(func() {
+				ui.Checkbox(webDlSig, locales.WslWebDownloadLabel()).Key("wsl-distro-web-dl").
+					OnChange(func() { d.webDownload = webDlSig.Peek(); a.NotifyDocker() })
+				ui.Text(locales.WslWebDownloadHint()).Style(s.FontSize(11), s.TextColor(pal.TextFaint), s.Padding(0, 0, 0, 24))
 			})
 		})
-		dialogFooter(c, func() {
-			ui.Button(c.Key("wsl-distro-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() { d.open = false })
-			ui.PrimaryButton(c.Key("wsl-distro-install"), locales.WslInstallDistroAction(d.distro)).Height(controlHeight).
-				Disabled(d.distro == "" || a.op.running()).
+		dialogFooter(func() {
+			ui.Button(locales.Cancel()).Key("wsl-distro-cancel").Style(s.Height(controlHeight)).OnClick(func() { openSig.Set(false) })
+			ui.PrimaryButton(func() string {
+				a.readDocker()
+				return locales.WslInstallDistroAction(d.distro)
+			}).Key("wsl-distro-install").Style(s.Height(controlHeight)).
+				Disabled(func() bool {
+					a.readDocker()
+					a.readOps()
+					return d.distro == "" || a.op.running()
+				}).
 				OnClick(func() {
 					distro := d.distro
 					exe := d.wslExe
 					web := d.webDownload
 					a.wslWebDownload = web
-					d.open = false
+					openSig.Set(false)
 					a.proposeWSLDistroInstall(exe, distro, web)
 				})
 		})
@@ -819,6 +853,7 @@ func (a *App) openWSLTerminal(wslExe, distro string) {
 	a.RunScriptInTerminal("", []string{exe, "-d", distro}, func(err error) {
 		if err != nil {
 			a.planErr = err.Error()
+			a.NotifyOps()
 		}
 	})
 }

@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -350,6 +351,132 @@ func TestKubeResourceExtendedKinds(t *testing.T) {
 			dres := Execute(t.Context(), dr, dp, io.Discard, func(State) {})
 			if dres.Phase != Succeeded || delWrites != 1 {
 				t.Fatalf("delete result=%+v writes=%d", dres, delWrites)
+			}
+		})
+	}
+}
+
+func TestKubeResourceDeleteSecretStripsPayload(t *testing.T) {
+	t.Parallel()
+	const secretVal = "c3VwZXItc2VjcmV0LXZhbHVl"
+	ref := KubeResource{Kubectl: "kubectl", Context: "staging", Kind: "Secret", Namespace: "digital", Name: "stories-secret", UID: "sec-uid"}
+	writes := 0
+	r := resourceRunner(func(_ context.Context, cmd run.Cmd) (run.Result, error) {
+		switch {
+		case slices.Contains(cmd.Args, "config"):
+			return run.Result{Stdout: []byte("cluster")}, nil
+		case slices.Contains(cmd.Args, "get"):
+			if !slices.Contains(cmd.Args, "/api/v1/namespaces/digital/secrets/stories-secret") {
+				t.Fatalf("unexpected path: %v", cmd.Args)
+			}
+			if writes == 0 {
+				return run.Result{Stdout: []byte(`{"apiVersion":"v1","kind":"Secret","metadata":{"name":"stories-secret","namespace":"digital","uid":"sec-uid","resourceVersion":"11"},"data":{"TOKEN":"` + secretVal + `"}}`)}, nil
+			}
+			return run.Result{ExitCode: 1, Stderr: []byte("Error from server (NotFound): secret gone")}, nil
+		case slices.Contains(cmd.Args, "delete"):
+			var opts struct{ DryRun []string }
+			if err := json.NewDecoder(cmd.Stdin).Decode(&opts); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(opts.DryRun, []string{"All"}) {
+				writes++
+			}
+			return run.Result{}, nil
+		}
+		return run.Result{}, errors.New("unexpected command")
+	})
+
+	draft, err := LoadKubeDraft(t.Context(), r, nil, ref, false)
+	if err != nil || draft.YAML != "" {
+		t.Fatalf("LoadKubeDraft(delete) = %+v, %v", draft, err)
+	}
+	if _, err := PlanKubeChange(t.Context(), r, nil, draft, "kind: Secret", false); err == nil {
+		t.Fatal("PlanKubeChange allowed editing a Secret")
+	}
+	p, err := PlanKubeChange(t.Context(), r, nil, draft, "", true)
+	if err != nil || !p.Steps[0].Kube.DeletesResource() {
+		t.Fatalf("PlanKubeChange(delete) = %+v, %v", p, err)
+	}
+	var log bytes.Buffer
+	res := Execute(t.Context(), r, p, &log, func(State) {})
+	if res.Phase != Succeeded || writes != 1 {
+		t.Fatalf("Execute = %+v writes=%d", res, writes)
+	}
+	if strings.Contains(log.String(), secretVal) || strings.Contains(res.Verified, secretVal) {
+		t.Fatal("secret payload leaked into execution log or result")
+	}
+}
+
+func TestKubeResourceDeletePoliciesAndCRD(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name     string
+		ref      KubeResource
+		wantPath string
+		body     string
+	}{
+		{
+			name:     "HPA",
+			ref:      KubeResource{Kubectl: "kubectl", Context: "prod", Kind: "HorizontalPodAutoscaler", Namespace: "digital", Name: "stories-api", UID: "hpa-1"},
+			wantPath: "/apis/autoscaling/v2/namespaces/digital/horizontalpodautoscalers/stories-api",
+			body:     `{"apiVersion":"autoscaling/v2","kind":"HorizontalPodAutoscaler","metadata":{"name":"stories-api","namespace":"digital","uid":"hpa-1","resourceVersion":"5"}}`,
+		},
+		{
+			name:     "NetworkPolicy",
+			ref:      KubeResource{Kubectl: "kubectl", Context: "prod", Kind: "NetworkPolicy", Namespace: "digital", Name: "stories-net", UID: "np-1"},
+			wantPath: "/apis/networking.k8s.io/v1/namespaces/digital/networkpolicies/stories-net",
+			body:     `{"apiVersion":"networking.k8s.io/v1","kind":"NetworkPolicy","metadata":{"name":"stories-net","namespace":"digital","uid":"np-1","resourceVersion":"3"}}`,
+		},
+		{
+			name: "VPA CRD",
+			ref: KubeResource{
+				Kubectl: "kubectl", Context: "prod", Kind: "VerticalPodAutoscaler",
+				APIGroup: "autoscaling.k8s.io", APIVersion: "v1", Plural: "verticalpodautoscalers",
+				Namespace: "digital", Name: "stories-admin", UID: "vpa-1",
+			},
+			wantPath: "/apis/autoscaling.k8s.io/v1/namespaces/digital/verticalpodautoscalers/stories-admin",
+			body:     `{"apiVersion":"autoscaling.k8s.io/v1","kind":"VerticalPodAutoscaler","metadata":{"name":"stories-admin","namespace":"digital","uid":"vpa-1","resourceVersion":"8"}}`,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			writes := 0
+			r := resourceRunner(func(_ context.Context, cmd run.Cmd) (run.Result, error) {
+				switch {
+				case slices.Contains(cmd.Args, "config"):
+					return run.Result{Stdout: []byte("cluster")}, nil
+				case slices.Contains(cmd.Args, "get"):
+					if !slices.Contains(cmd.Args, tc.wantPath) {
+						t.Fatalf("got path args %v, want %s", cmd.Args, tc.wantPath)
+					}
+					if writes == 0 {
+						return run.Result{Stdout: []byte(tc.body)}, nil
+					}
+					return run.Result{ExitCode: 1, Stderr: []byte("Error from server (NotFound): gone")}, nil
+				case slices.Contains(cmd.Args, "delete"):
+					var opts struct{ DryRun []string }
+					if err := json.NewDecoder(cmd.Stdin).Decode(&opts); err != nil {
+						t.Fatal(err)
+					}
+					if !slices.Equal(opts.DryRun, []string{"All"}) {
+						writes++
+					}
+					return run.Result{}, nil
+				}
+				return run.Result{}, errors.New("unexpected command")
+			})
+			d, err := LoadKubeDraft(t.Context(), r, nil, tc.ref, false)
+			if err != nil {
+				t.Fatalf("LoadKubeDraft: %v", err)
+			}
+			p, err := PlanKubeChange(t.Context(), r, nil, d, "", true)
+			if err != nil {
+				t.Fatalf("PlanKubeChange: %v", err)
+			}
+			res := Execute(t.Context(), r, p, io.Discard, func(State) {})
+			if res.Phase != Succeeded || writes != 1 {
+				t.Fatalf("Execute = %+v writes=%d", res, writes)
 			}
 		})
 	}

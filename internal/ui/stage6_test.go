@@ -38,7 +38,7 @@ func TestStage6GitSSHAndHomebrew(t *testing.T) {
 		done(detect.SSHHostCheck{Alias: alias, Err: "Permission denied (publickey)."})
 	}
 	a.Snapshot = &inventory.Snapshot{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Tools: []inventory.ToolState{
 			{
 				Tool: "packages",
@@ -116,7 +116,7 @@ func TestStage6JSRegistriesCorepackCaches(t *testing.T) {
 		done(build(sysenv.Env{"HOME=" + home}, nil))
 	}
 	a.Snapshot = &inventory.Snapshot{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Tools: []inventory.ToolState{
 			{
 				Tool: "npm",
@@ -151,7 +151,7 @@ func TestStage6JSRegistriesCorepackCaches(t *testing.T) {
 		},
 	}
 	a.Sizes = &inventory.Sizes{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Caches: []inventory.Cache{
 			{ID: "npm", Path: home + "/.npm"},
 			{ID: "corepack", Path: home + "/.cache/node/corepack"},
@@ -242,7 +242,7 @@ func TestStage6EditorsNewEditorsConfigAndStaleCLI(t *testing.T) {
 	nvimCfg := filepath.Join(tmpHome, ".config", "nvim", "init.lua")
 	sublCfg := filepath.Join(tmpHome, "Preferences.sublime-settings")
 	a.Snapshot = &inventory.Snapshot{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Tools: []inventory.ToolState{{
 			Tool: "editors",
 			Editors: &inventory.EditorsState{
@@ -356,7 +356,7 @@ func TestStage6MobileDevicesDiagnosticsAndClean(t *testing.T) {
 		})
 	}
 	a.Snapshot = &inventory.Snapshot{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Tools: []inventory.ToolState{{
 			Tool: "mobile",
 			Mobile: &inventory.MobileState{
@@ -381,7 +381,7 @@ func TestStage6MobileDevicesDiagnosticsAndClean(t *testing.T) {
 		}},
 	}
 	a.Sizes = &inventory.Sizes{
-		Taken:  time.Now(),
+		Taken:  time.Unix(1_000_000, 0),
 		Caches: []inventory.Cache{{ID: "xcode", Path: derived}},
 		Paths:  map[string]inventory.Usage{derived: {Bytes: 2_400_000_000}},
 	}

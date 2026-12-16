@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/catalog"
@@ -68,81 +69,149 @@ func (a *App) setupChoiceData() (ops.Setup, bool, string, []setupCatData, []cata
 	return in, wizard, query, cats, baseRows, totalVisible
 }
 
+type setupFilterCounts struct {
+	have, total int
+}
+
 // setupCatalogPage renders the Install catalog with pinned status filters,
 // search, and category chips above a full-height catalog working island beside
 // the selection queue, foundation, and set cards.
-func (a *App) setupCatalogPage(c *ui.Context) {
-	s := &a.setup
-	in, wizard, query, cats, baseRows, totalVisible := a.setupChoiceData()
-	have, total := a.setupCounts()
+func (a *App) setupCatalogPage() {
+	filterSig := boundSignal(func() int {
+		a.readGeneral()
+		return a.setup.filter
+	}, func(v int) {
+		a.setup.filter = v
+		a.Notify()
+	})
+	querySig := boundSignal(func() string {
+		a.readGeneral()
+		return a.setup.query
+	}, func(v string) {
+		a.setup.query = v
+		a.Notify()
+	})
+	isNarrow := narrowReader()
+
 	topControls := func() {
-		toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center)
-		if narrow(c) {
-			toolbar.Wrap()
-		}
-		toolbar.Children(func() {
-			segments(c, "install-filter", &s.filter, []segment{
-				{locales.InstallFilterAll(), strconv.Itoa(total)},
-				{locales.InstallFilterMissing(), strconv.Itoa(total - have)},
-				{locales.InstallFilterHave(), strconv.Itoa(have)},
+		ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Wrap(isNarrow)).Children(func() {
+			ui.DynamicOn(func() setupFilterCounts {
+				a.readSnap()
+				a.readGeneral()
+				have, total := a.setupCounts()
+				return setupFilterCounts{have: have, total: total}
+			}, func(fc setupFilterCounts) {
+				segments("install-filter", filterSig, []segment{
+					{locales.InstallFilterAll(), strconv.Itoa(fc.total)},
+					{locales.InstallFilterMissing(), strconv.Itoa(fc.total - fc.have)},
+					{locales.InstallFilterHave(), strconv.Itoa(fc.have)},
+				})
 			})
-			ui.Box(c).Grow(1).Height(1)
-			ui.SearchField(c.Key("install-filter-search"), &s.query).Bind(&a.filterField).Placeholder(locales.InstallSearchAllPlaceholder(total)).Height(controlHeight).Width(290)
+			ui.Box().Style(style.Grow(1), style.Height(1))
+			in := ui.SearchField(querySig)
+			ui.Effect(func() {
+				a.readSnap()
+				a.readGeneral()
+				_, total := a.setupCounts()
+				in.Placeholder(locales.InstallSearchAllPlaceholder(total))
+			})
+			in.Key("install-filter-search").Ref(&a.filterField).Style(style.Height(controlHeight), style.Width(290))
 		})
-		if s.setNotice != "" {
-			toolNote(c, s.setNotice)
-		}
-		if totalVisible > 0 {
-			a.setupCategoryBar(c, cats)
-		}
+		ui.DynamicOn(func() string {
+			a.readGeneral()
+			return a.setup.setNotice
+		}, func(notice string) {
+			if notice != "" {
+				toolNote(notice)
+			}
+		})
+		ui.Show(func() bool {
+			a.readSnap()
+			a.readGeneral()
+			_, _, _, _, _, totalVisible := a.setupChoiceData()
+			return totalVisible > 0
+		}, func() {
+			a.setupCategoryBar()
+		})
 	}
-	sideCards := func() {
-		a.setupQueueCard(c, in, wizard)
+	sideCards := func(in ops.Setup, baseRows []catalog.Entry, wizard bool) {
+		a.setupQueueCard(in, wizard)
 		if len(baseRows) > 0 {
-			a.setupBaseCard(c, in, baseRows, wizard)
+			a.setupBaseCard(in, baseRows, wizard)
 		}
 		if !wizard && (a.hasBlueprintDialogs() || a.SaveSet != nil || a.OpenSet != nil) {
-			a.setupSetCard(c)
+			a.setupSetCard()
 		}
 	}
-	if narrow(c) {
-		ui.Column(c).Grow(1).MinHeight(0).Padding(20, 28, 0, 28).Gap(14).Children(func() {
-			ui.Column(c).Shrink(0).Gap(12).Children(topControls)
-			a.canvasScroll(c, "setup-narrow-scroll", func() {
-				ui.Column(c).Gap(14).Padding(0, 0, 24, 0).Children(func() {
-					if totalVisible == 0 && len(baseRows) == 0 {
-						if query != "" {
-							cardNote(c, locales.NothingMatches())
-						} else {
-							cardNote(c, locales.InstallNothingHere())
-						}
-						return
-					}
-					a.setupCatalogSections(c, in, cats, wizard, query)
-					sideCards()
-				})
-			})
-		})
-		return
-	}
-	ui.Column(c).Grow(1).MinHeight(0).Padding(20, 28, 24, 28).Gap(14).Children(func() {
-		ui.Column(c).Shrink(0).Gap(12).Children(topControls)
-		if totalVisible == 0 && len(baseRows) == 0 {
-			if query != "" {
-				cardNote(c, locales.NothingMatches())
-			} else {
-				cardNote(c, locales.InstallNothingHere())
+	ui.Column().Style(
+		style.Grow(1), style.MinHeight(0), style.Gap(14),
+		style.Padding(func() style.Edges {
+			if isNarrow() {
+				return style.Pad(20, 28, 0, 28)
 			}
-			return
-		}
-		ui.Row(c).Grow(1).MinHeight(0).Gap(18).AlignItems(ui.Stretch).Children(func() {
-			a.canvasScroll(c, "setup-catalog-scroll", func() {
-				ui.Column(c).Gap(12).Children(func() {
-					a.setupCatalogSections(c, in, cats, wizard, query)
+			return style.Pad(20, 28, 24, 28)
+		}),
+	).Children(func() {
+		ui.Column().Style(style.NoShrink(true), style.Gap(12)).Children(topControls)
+		ui.Show(isNarrow, func() {
+			a.canvasScroll("setup-narrow-scroll", func() {
+				ui.Column().Style(style.Gap(14), style.Padding(0, 0, 24, 0)).Children(func() {
+					ui.Dynamic(func() {
+						a.readSnap()
+						a.readGeneral()
+						in, wizard, query, cats, baseRows, totalVisible := a.setupChoiceData()
+						if totalVisible == 0 && len(baseRows) == 0 {
+							if query != "" {
+								cardNote(locales.NothingMatches())
+							} else {
+								cardNote(locales.InstallNothingHere())
+							}
+							return
+						}
+						a.setupCatalogSections(in, cats, wizard, query)
+						sideCards(in, baseRows, wizard)
+					})
 				})
 			})
-			ui.Scroll(c.Key("setup-side-scroll")).Width(320).Shrink(0).MinHeight(0).Children(func() {
-				ui.Column(c).Gap(12).Children(sideCards)
+		}, func() {
+			hasAny := ui.NewMemo(func() bool {
+				a.readSnap()
+				a.readGeneral()
+				_, _, _, _, baseRows, totalVisible := a.setupChoiceData()
+				return totalVisible > 0 || len(baseRows) > 0
+			})
+			ui.Show(hasAny.Get, func() {
+				ui.Row().Style(style.Grow(1), style.MinHeight(0), style.Gap(18), style.Align(style.Stretch)).Children(func() {
+					a.canvasScroll("setup-catalog-scroll", func() {
+						ui.Column().Style(style.Gap(12)).Children(func() {
+							ui.Dynamic(func() {
+								a.readSnap()
+								a.readGeneral()
+								in, wizard, query, cats, _, _ := a.setupChoiceData()
+								a.setupCatalogSections(in, cats, wizard, query)
+							})
+						})
+					})
+					ui.ScrollView().Key("setup-side-scroll").Style(style.Width(320), style.NoShrink(true), style.MinHeight(0)).Children(func() {
+						ui.Column().Style(style.Gap(12)).Children(func() {
+							ui.Dynamic(func() {
+								a.readSnap()
+								a.readGeneral()
+								in, wizard, _, _, baseRows, _ := a.setupChoiceData()
+								sideCards(in, baseRows, wizard)
+							})
+						})
+					})
+				})
+			}, func() {
+				ui.Dynamic(func() {
+					a.readGeneral()
+					if strings.TrimSpace(a.setup.query) != "" {
+						cardNote(locales.NothingMatches())
+					} else {
+						cardNote(locales.InstallNothingHere())
+					}
+				})
 			})
 		})
 	})
@@ -150,36 +219,64 @@ func (a *App) setupCatalogPage(c *ui.Context) {
 
 // setupChoiceView is step 1 of the wizard: categorized catalog beside the
 // selection queue and foundation card.
-func (a *App) setupChoiceView(c *ui.Context) {
-	in, wizard, query, cats, baseRows, totalVisible := a.setupChoiceData()
-	if a.setup.setNotice != "" {
-		toolNote(c, a.setup.setNotice)
-	}
-	if totalVisible == 0 && len(baseRows) == 0 {
-		if query != "" {
-			cardNote(c, locales.NothingMatches())
-		} else {
-			cardNote(c, locales.InstallNothingHere())
+func (a *App) setupChoiceView() {
+	ui.DynamicOn(func() string {
+		a.readGeneral()
+		return a.setup.setNotice
+	}, func(notice string) {
+		if notice != "" {
+			toolNote(notice)
 		}
-		return
-	}
-	if totalVisible > 0 {
-		a.setupCategoryBar(c, cats)
-	}
-	columns(c, 12, func() {
-		a.setupCatalogSections(c, in, cats, wizard, query)
+	})
+	hasAny := ui.NewMemo(func() bool {
+		a.readSnap()
+		a.readGeneral()
+		_, _, _, _, baseRows, totalVisible := a.setupChoiceData()
+		return totalVisible > 0 || len(baseRows) > 0
+	})
+	ui.Show(hasAny.Get, func() {
+		ui.Show(func() bool {
+			a.readSnap()
+			a.readGeneral()
+			_, _, _, _, _, totalVisible := a.setupChoiceData()
+			return totalVisible > 0
+		}, func() {
+			a.setupCategoryBar()
+		})
+		columns(12, func() {
+			ui.Dynamic(func() {
+				a.readSnap()
+				a.readGeneral()
+				in, wizard, query, cats, _, _ := a.setupChoiceData()
+				a.setupCatalogSections(in, cats, wizard, query)
+			})
+		}, func() {
+			ui.Dynamic(func() {
+				a.readSnap()
+				a.readGeneral()
+				in, wizard, _, _, baseRows, _ := a.setupChoiceData()
+				a.setupQueueCard(in, wizard)
+				if len(baseRows) > 0 {
+					a.setupBaseCard(in, baseRows, wizard)
+				}
+				if !wizard && (a.hasBlueprintDialogs() || a.SaveSet != nil || a.OpenSet != nil) {
+					a.setupSetCard()
+				}
+			})
+		})
 	}, func() {
-		a.setupQueueCard(c, in, wizard)
-		if len(baseRows) > 0 {
-			a.setupBaseCard(c, in, baseRows, wizard)
-		}
-		if !wizard && (a.hasBlueprintDialogs() || a.SaveSet != nil || a.OpenSet != nil) {
-			a.setupSetCard(c)
-		}
+		ui.Dynamic(func() {
+			a.readGeneral()
+			if strings.TrimSpace(a.setup.query) != "" {
+				cardNote(locales.NothingMatches())
+			} else {
+				cardNote(locales.InstallNothingHere())
+			}
+		})
 	})
 }
 
-func (a *App) setupCatalogSections(c *ui.Context, in ops.Setup, cats []setupCatData, wizard bool, query string) {
+func (a *App) setupCatalogSections(in ops.Setup, cats []setupCatData, wizard bool, query string) {
 	shown := 0
 	for _, cd := range cats {
 		if query == "" && a.setup.cat != catAll && cd.info.cat != a.setup.cat {
@@ -188,95 +285,126 @@ func (a *App) setupCatalogSections(c *ui.Context, in ops.Setup, cats []setupCatD
 		if len(cd.avail) == 0 && len(cd.have) == 0 {
 			continue
 		}
-		a.setupCategoryCard(c, in, cd, wizard, query)
+		a.setupCategoryCard(in, cd, wizard, query)
 		shown++
 	}
 	if shown == 0 {
 		if query != "" {
-			cardNote(c, locales.NothingMatches())
+			cardNote(locales.NothingMatches())
 		} else {
-			cardNote(c, locales.InstallNothingHere())
+			cardNote(locales.InstallNothingHere())
 		}
 	}
 }
 
 // setupCategoryBar draws single-line scrollable pill filter chips for the catalog's categories.
-func (a *App) setupCategoryBar(c *ui.Context, cats []setupCatData) {
-	t := c.Theme()
-	pal := Colors(t)
-	chipFor := func(cat installCat, icon, label string, count int) {
-		on := a.setup.cat == cat
-		b := ui.ButtonBase(c.Key("install-cat:"+strconv.Itoa(int(cat)))).Gap(6).Padding(5, 10, 5, 9).Radius(13).
-			AlignItems(ui.Center).Shrink(0).Label(label).BorderWidth(1)
-		text, faint := t.Text, pal.TextFaint
-		switch {
-		case on:
-			b.Background(t.Text).BorderColor(t.Text)
-			text, faint = t.Background, t.Background.Alpha(0.6)
-		case b.Hovered():
-			b.Background(pal.Subtle).BorderColor(pal.ControlBorder)
-		default:
-			b.Background(t.Background).BorderColor(pal.ControlBorder)
+func (a *App) setupCategoryBar() {
+	catScroll := a.setupCatScroll()
+	catCount := func(cat installCat) int {
+		a.readSnap()
+		a.readGeneral()
+		_, _, _, cats, _, _ := a.setupChoiceData()
+		for _, cd := range cats {
+			if cd.info.cat == cat {
+				return len(cd.avail) + len(cd.have)
+			}
 		}
+		return 0
+	}
+	chipFor := func(cat installCat, icon, label string, hasCount bool) {
+		on := func() bool {
+			a.readGeneral()
+			return a.setup.cat == cat
+		}
+		textColor := func() style.Color {
+			if on() {
+				return style.Palette.Background
+			}
+			return style.Palette.Text
+		}
+		faintColor := func() style.Color {
+			if on() {
+				return style.Palette.Background.Alpha(0.6)
+			}
+			return pal.TextFaint
+		}
+		b := ui.ButtonBase().Key("install-cat:"+strconv.Itoa(int(cat))).Style(
+			style.Gap(6), style.Padding(5, 10, 5, 9), style.Radius(13), style.Align(style.Center), style.NoShrink(true), style.BorderWidth(1),
+			style.Background(style.Palette.Background),
+			style.BorderColor(pal.ControlBorder),
+			style.Hover(style.Background(pal.Subtle)),
+			style.When(on, style.Background(style.Palette.Text), style.BorderColor(style.Palette.Text)),
+		).Label(label)
 		b.Children(func() {
 			if icon != "" {
-				iconOrLogoOn(c, icon, 13, text, t.Dark != on)
+				ui.Icon(mustIcon(icon)).Style(style.Width(13), style.Height(13), style.TextColor(textColor))
 			}
-			ui.Text(c, label).FontSize(12).TextColor(text).SingleLine()
-			if count > 0 {
-				ui.Text(c, strconv.Itoa(count)).FontSize(11).TextColor(faint).SingleLine()
+			ui.Text(label).Style(style.FontSize(12), style.TextColor(textColor), style.SingleLine(true))
+			if hasCount {
+				ui.Show(func() bool { return catCount(cat) > 0 }, func() {
+					ui.Text(func() string {
+						return strconv.Itoa(catCount(cat))
+					}).Style(style.FontSize(11), style.TextColor(faintColor), style.SingleLine(true))
+				})
 			}
 		})
-		if b.Clicked() {
+		b.OnClick(func() {
 			a.setup.cat = cat
-		}
-	}
-	scrollBtn := func(key, iconName, label string, enabled bool, delta float32) {
-		b := ui.ButtonBase(c.Key(key)).Size(24, 24).Radius(12).Center().Shrink(0).
-			BorderWidth(1).BorderColor(pal.ControlBorder).Background(t.Background).
-			Label(label).Disabled(!enabled)
-		fg := t.TextMuted
-		if !enabled {
-			fg = pal.TextFaint.Alpha(0.5)
-		} else if b.Hovered() {
-			b.Background(pal.Subtle)
-			fg = t.Text
-		}
-		b.Children(func() {
-			ui.Icon(c, Icon(iconName)).Size(13, 13).TextColor(fg)
+			a.Notify()
 		})
-		if b.Clicked() && enabled {
-			next := min(max(a.setup.catScroll.X+delta, 0), a.setup.catScroll.MaxX)
-			a.setup.catScroll.ScrollTo(next, 0, ui.Smooth)
-		}
 	}
-	overflow := a.setup.catScroll.MaxX > 0.5
-	canLeft := a.setup.catScroll.X > 0.5
-	canRight := a.setup.catScroll.X < a.setup.catScroll.MaxX-0.5
-	ui.Row(c.Key("install-cat-bar")).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
-		if overflow {
-			scrollBtn("install-cat-prev", "chevron-left", locales.InstallCatScrollLeft(), canLeft, -180)
-		}
-		ui.ScrollHorizontal(c.Key("install-cat-scroll")).Grow(1).MinWidth(0).Scrollbars(false).
-			TrackScroll(&a.setup.catScroll).Children(func() {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				chipFor(catAll, "", locales.TabAll(), 0)
-				for _, cd := range cats {
-					n := len(cd.avail) + len(cd.have)
-					if n == 0 && a.setup.cat != cd.info.cat {
-						continue
+	scrollBtn := func(key, iconName, label string, enabled func() bool, delta float32) {
+		b := ui.ButtonBase().Key(key).Group().Style(
+			style.Width(24), style.Height(24), style.Radius(12), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
+			style.BorderWidth(1), style.BorderColor(pal.ControlBorder), style.Background(style.Palette.Background),
+			style.Hover(style.Background(pal.Subtle)),
+		).Label(label).Disabled(func() bool { return !enabled() }).OnClick(func() {
+			if enabled() {
+				next := min(max(catScroll.X()+delta, 0), catScroll.MaxX())
+				catScroll.ScrollTo(next, 0, ui.Smooth)
+			}
+		})
+		b.Children(func() {
+			ui.Icon(Icon(iconName)).Style(
+				style.Width(13), style.Height(13),
+				style.TextColor(func() style.Color {
+					if !enabled() {
+						return pal.TextFaint.Alpha(0.5)
 					}
-					chipFor(cd.info.cat, cd.info.icon, cd.info.chip(), n)
+					return style.Palette.TextMuted
+				}),
+				style.GroupHover(style.TextColor(style.Palette.Text)),
+			)
+		})
+	}
+	overflow := func() bool { return catScroll.MaxX() > 0.5 }
+	canLeft := func() bool { return catScroll.X() > 0.5 }
+	canRight := func() bool { return catScroll.X() < catScroll.MaxX()-0.5 }
+	ui.Row().Key("install-cat-bar").Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+		ui.Show(overflow, func() {
+			scrollBtn("install-cat-prev", "chevron-left", locales.InstallCatScrollLeft(), canLeft, -180)
+		})
+		ui.ScrollView().Key("install-cat-scroll").Scrollbars(false).TrackScroll(catScroll).
+			Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Grow(1), style.MinWidth(0)).Children(func() {
+			ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+				chipFor(catAll, "", locales.TabAll(), false)
+				for _, info := range setupCategories {
+					ci := info
+					ui.Show(func() bool {
+						return catCount(ci.cat) > 0 || a.setup.cat == ci.cat
+					}, func() {
+						chipFor(ci.cat, ci.icon, ci.chip(), true)
+					})
 				}
 			})
 		})
-		if overflow {
+		ui.Show(overflow, func() {
 			scrollBtn("install-cat-next", "chevron-right", locales.InstallCatScrollRight(), canRight, 180)
-		}
+		})
 	})
 }
 
-func (a *App) setupCategoryCard(c *ui.Context, in ops.Setup, cd setupCatData, wizard bool, query string) {
+func (a *App) setupCategoryCard(in ops.Setup, cd setupCatData, wizard bool, query string) {
 	aside := locales.SetupHaveOf(cd.total, len(cd.all))
 	cat := cd.info.cat
 	// Collapse only when viewing all categories without search and more than
@@ -287,34 +415,30 @@ func (a *App) setupCategoryCard(c *ui.Context, in ops.Setup, cd setupCatData, wi
 		for i, e := range cd.avail {
 			_, system := a.setupSystemCopy(e.ID)
 			if !collapse || i < setupFeatured || system || a.setupChosen(e.ID) {
-				a.setupRow(c, in, e)
+				a.setupRow(in, e)
 			} else {
 				more = append(more, setupTitle(e.ID))
 			}
 		}
 		if len(more) > 0 {
-			pal := Colors(c.Theme())
-			b := ui.ButtonBase(c.Key("setup-more:"+strconv.Itoa(int(cat)))).FillWidth().Gap(12).Padding(9, 14).
-				AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
+			b := ui.ButtonBase().Key("setup-more:"+strconv.Itoa(int(cat))).Style(style.Width(style.Fill), style.Gap(12), style.Padding(9, 14), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).
 				Label(locales.SetupShowMore()).OnClick(func() {
 				if a.setup.more == nil {
 					a.setup.more = map[installCat]bool{}
 				}
 				a.setup.more[cat] = true
+				a.Notify()
 			})
-			if b.Hovered() {
-				b.Background(pal.RowHover)
-			}
+			b.Style(style.Hover(style.Background(pal.RowHover)))
 			b.Children(func() {
-				ui.Box(c).Size(28, 28).Shrink(0).Radius(7).Center().Background(pal.Subtle).
-					BorderWidth(1).BorderColor(pal.Line).Children(func() {
-					ui.Icon(c, Icon("plus")).Size(13, 13).TextColor(pal.TextFaint)
+				ui.Box().Style(style.Width(28), style.Height(28), style.NoShrink(true), style.Radius(7), style.Align(style.Center), style.Justify(style.Center), style.Background(pal.Subtle), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
+					ui.Icon(Icon("plus")).Style(style.Width(13), style.Height(13), style.TextColor(pal.TextFaint))
 				})
-				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-					ui.Text(c, locales.SetupMore(len(more))).FontSize(13).SingleLine()
-					clipped(c, strings.Join(more, ", ")).FontSize(11.5).TextColor(pal.TextFaint)
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+					ui.Text(locales.SetupMore(len(more))).Style(style.FontSize(13), style.SingleLine(true))
+					clipped(strings.Join(more, ", ")).Style(style.FontSize(11.5), style.TextColor(pal.TextFaint))
 				})
-				ui.Text(c, locales.SetupShowMore()).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+				ui.Text(locales.SetupShowMore()).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
 			})
 		}
 		if len(cd.have) == 0 {
@@ -325,22 +449,20 @@ func (a *App) setupCategoryCard(c *ui.Context, in ops.Setup, cd setupCatData, wi
 		// with switches.
 		compactHave := !wizard && a.setup.filter == 0 && query == ""
 		if compactHave && !a.setup.showHave[cat] {
-			a.setupInstalledSummaryRow(c, cat, cd.have)
+			a.setupInstalledSummaryRow(cat, cd.have)
 			return
 		}
 		if compactHave {
-			a.setupInstalledExpandedHeader(c, cat, len(cd.have))
+			a.setupInstalledExpandedHeader(cat, len(cd.have))
 		}
 		for _, e := range cd.have {
-			a.setupRow(c, in, e)
+			a.setupRow(in, e)
 		}
 	}
-	setupGroupCard(c, cd.info.icon, cd.info.title(), aside, rows)
+	setupGroupCard(cd.info.icon, cd.info.title(), aside, rows)
 }
 
-func (a *App) setupInstalledSummaryRow(c *ui.Context, cat installCat, have []catalog.Entry) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) setupInstalledSummaryRow(cat installCat, have []catalog.Entry) {
 	var names []string
 	limit := min(len(have), 3)
 	for _, e := range have[:limit] {
@@ -354,48 +476,40 @@ func (a *App) setupInstalledSummaryRow(c *ui.Context, cat installCat, have []cat
 	if len(have) > limit {
 		summary += " +" + strconv.Itoa(len(have)-limit)
 	}
-	b := ui.ButtonBase(c.Key("setup-have-show:"+strconv.Itoa(int(cat)))).FillWidth().Gap(8).Padding(9, 14).
-		AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
+	b := ui.ButtonBase().Key("setup-have-show:"+strconv.Itoa(int(cat))).Style(style.Width(style.Fill), style.Gap(8), style.Padding(9, 14), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).
 		Label(locales.InstallAlreadyHave(len(have), summary)).OnClick(func() {
 		if a.setup.showHave == nil {
 			a.setup.showHave = map[installCat]bool{}
 		}
 		a.setup.showHave[cat] = true
+		a.Notify()
 	})
-	if b.Hovered() {
-		b.Background(pal.RowHover)
-	} else {
-		b.Background(t.Background)
-	}
+	b.Style(style.Background(style.Palette.Background), style.Hover(style.Background(pal.RowHover)))
 	b.Children(func() {
-		ui.Icon(c, Icon("circle-check")).Size(13, 13).Shrink(0).TextColor(t.Success)
-		clipped(c, locales.InstallAlreadyHave(len(have), summary)).Grow(1).FontSize(11.5).TextColor(t.TextMuted)
-		ui.Text(c, locales.SetupShowMore()).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+		ui.Icon(Icon("circle-check")).Style(style.Width(13), style.Height(13), style.NoShrink(true), style.TextColor(style.Palette.Success))
+		clipped(locales.InstallAlreadyHave(len(have), summary)).Style(style.Grow(1), style.FontSize(11.5), style.TextColor(style.Palette.TextMuted))
+		ui.Text(locales.SetupShowMore()).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
 	})
 }
 
-func (a *App) setupInstalledExpandedHeader(c *ui.Context, cat installCat, count int) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Row(c).Gap(8).Padding(6, 14).AlignItems(ui.Center).Background(t.Background).
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-		ui.Text(c, strings.ToUpper(locales.InstallFilterHave())+" · "+strconv.Itoa(count)).Grow(1).
-			FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
-		ui.ButtonBase(c.Key("setup-have-hide:" + strconv.Itoa(int(cat)))).Label(locales.InstallHide()).OnClick(func() {
+func (a *App) setupInstalledExpandedHeader(cat installCat, count int) {
+	ui.Row().Style(style.Gap(8), style.Padding(6, 14), style.Align(style.Center), style.Background(style.Palette.Background), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		ui.Text(strings.ToUpper(locales.InstallFilterHave())+" · "+strconv.Itoa(count)).Style(style.Grow(1), style.FontSize(10.5), style.FontWeight(600), style.TextColor(pal.TextFaint), style.SingleLine(true))
+		ui.ButtonBase().Key("setup-have-hide:" + strconv.Itoa(int(cat))).Label(locales.InstallHide()).OnClick(func() {
 			if a.setup.showHave != nil {
 				a.setup.showHave[cat] = false
+				a.Notify()
 			}
 		}).Children(func() {
-			ui.Text(c, locales.InstallHide()).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(locales.InstallHide()).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
 		})
 	})
 }
 
 // setupQueueCard shows the user's current selection on the right side along
 // with any dependencies Hearth will install automatically first.
-func (a *App) setupQueueCard(c *ui.Context, in ops.Setup, wizard bool) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) setupQueueCard(in ops.Setup, wizard bool) {
+	c := ui.Current()
 	parts := in.Parts()
 	var explicit, autoDeps []ops.SetupPart
 	for _, p := range parts {
@@ -411,10 +525,10 @@ func (a *App) setupQueueCard(c *ui.Context, in ops.Setup, wizard bool) {
 	if len(parts) > 0 {
 		aside = strconv.Itoa(len(parts))
 	}
-	setupGroupCard(c, "lucide/download", locales.InstallQueueTitle(), aside, func() {
+	setupGroupCard("lucide/download", locales.InstallQueueTitle(), aside, func() {
 		if len(explicit) == 0 && len(autoDeps) == 0 {
-			ui.Row(c).Padding(10, 14, 12, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, locales.InstallNoteNone()).FontSize(12).TextColor(t.TextMuted)
+			ui.Row().Style(style.Padding(10, 14, 12, 14), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+				ui.Text(locales.InstallNoteNone()).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 			})
 			return
 		}
@@ -422,14 +536,13 @@ func (a *App) setupQueueCard(c *ui.Context, in ops.Setup, wizard bool) {
 			id := p.Tool
 			title := setupTitle(id)
 			tv := a.setupTargetVersion(id, p.Method, c.Now())
-			ui.Row(c.Key("queue:"+id)).Gap(8).Padding(7, 10, 7, 14).MinHeight(38).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				iconOrLogo(c, setupToolIcon(id), 15, t.TextMuted)
-				clipped(c, title).Grow(1).FontSize(12.5)
+			ui.Row().Key("queue:"+id).Style(style.Gap(8), style.Padding(7, 10, 7, 14), style.MinHeight(38), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+				iconOrLogo(setupToolIcon(id), 15, style.Palette.TextMuted)
+				clipped(title).Style(style.Grow(1), style.FontSize(12.5))
 				if tv != "" {
-					ui.Text(c, tv).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+					ui.Text(tv).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
 				}
-				rm := ui.ButtonBase(c.Key("queue-rm:"+id)).Size(22, 22).Shrink(0).Radius(6).Center().
+				rm := ui.ButtonBase().Key("queue-rm:"+id).Style(style.Width(22), style.Height(22), style.NoShrink(true), style.Radius(6), style.Align(style.Center), style.Justify(style.Center)).
 					Label(locales.InstallQueueRemove(title)).OnClick(func() {
 					if a.setup.choice == nil {
 						a.setup.choice = map[string]bool{}
@@ -437,25 +550,23 @@ func (a *App) setupQueueCard(c *ui.Context, in ops.Setup, wizard bool) {
 					a.setup.choice[id] = false
 					delete(a.setup.packages, id)
 					delete(a.setup.versions, id)
+					a.Notify()
 				})
-				if rm.Hovered() {
-					rm.Background(pal.Muted)
-				}
+				rm.Style(style.Hover(style.Background(pal.Muted)))
 				rm.Children(func() {
-					ui.Icon(c, Icon("x")).Size(12, 12).TextColor(pal.TextFaint)
+					ui.Icon(Icon("x")).Style(style.Width(12), style.Height(12), style.TextColor(pal.TextFaint))
 				})
 			})
 		}
 		if len(autoDeps) > 0 {
-			ui.Row(c).Padding(6, 14).Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, strings.ToUpper(locales.InstallQueueDeps())).FontSize(10).FontWeight(600).TextColor(pal.TextFaint).SingleLine()
+			ui.Row().Style(style.Padding(6, 14), style.Background(style.Palette.Background), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+				ui.Text(strings.ToUpper(locales.InstallQueueDeps())).Style(style.FontSize(10), style.FontWeight(600), style.TextColor(pal.TextFaint), style.SingleLine(true))
 			})
 			for _, p := range autoDeps {
 				id := p.Tool
-				ui.Row(c.Key("queue-dep:"+id)).Gap(8).Padding(6, 14).MinHeight(32).AlignItems(ui.Center).
-					BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-					iconOrLogo(c, setupToolIcon(id), 14, pal.TextFaint)
-					clipped(c, setupTitle(id)).Grow(1).FontSize(12).TextColor(t.TextMuted)
+				ui.Row().Key("queue-dep:"+id).Style(style.Gap(8), style.Padding(6, 14), style.MinHeight(32), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+					iconOrLogo(setupToolIcon(id), 14, pal.TextFaint)
+					clipped(setupTitle(id)).Style(style.Grow(1), style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 				})
 			}
 		}
@@ -470,8 +581,8 @@ func (a *App) setupQueueCard(c *ui.Context, in ops.Setup, wizard bool) {
 			note = locales.InstallNote(len(explicit), strings.Join(names, ", "))
 		}
 		if note != "" {
-			ui.Row(c).Padding(9, 14).Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, note).FontSize(11.5).TextColor(t.TextMuted)
+			ui.Row().Style(style.Padding(9, 14), style.Background(style.Palette.Background), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+				ui.Text(note).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted))
 			})
 		}
 	})
@@ -479,17 +590,15 @@ func (a *App) setupQueueCard(c *ui.Context, in ops.Setup, wizard bool) {
 
 // setupBaseCard renders the compact foundation card (Homebrew, mise) in the
 // side column without multi-line descriptions.
-func (a *App) setupBaseCard(c *ui.Context, in ops.Setup, rows []catalog.Entry, wizard bool) {
-	setupGroupCard(c, "lucide/layers", locales.SetupBase(), "", func() {
+func (a *App) setupBaseCard(in ops.Setup, rows []catalog.Entry, wizard bool) {
+	setupGroupCard("lucide/layers", locales.SetupBase(), "", func() {
 		for _, e := range rows {
-			a.setupBaseRow(c, in, e, wizard)
+			a.setupBaseRow(in, e, wizard)
 		}
 	})
 }
 
-func (a *App) setupBaseRow(c *ui.Context, in ops.Setup, e catalog.Entry, wizard bool) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) setupBaseRow(in ops.Setup, e catalog.Entry, wizard bool) {
 	have := a.setupHave(e.ID)
 	var methods []catalog.Method
 	for _, m := range e.On(goos) {
@@ -512,11 +621,11 @@ func (a *App) setupBaseRow(c *ui.Context, in ops.Setup, e catalog.Entry, wizard 
 		}
 		path := setupToolPath(e.ID)
 		drawBody := func() {
-			setupToolTile(c, e.ID, 26, false, true)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-				ui.Text(c, setupTitle(e.ID)).FontSize(13).SingleLine()
+			setupToolTile(e.ID, 26, false, true)
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+				ui.Text(setupTitle(e.ID)).Style(style.FontSize(13), style.SingleLine(true))
 				if caption != "" {
-					clipped(c, caption).FontSize(11).TextColor(pal.TextFaint)
+					clipped(caption).Style(style.FontSize(11), style.TextColor(pal.TextFaint))
 				}
 			})
 			short, _, trimmed := strings.Cut(version, "-")
@@ -524,87 +633,80 @@ func (a *App) setupBaseRow(c *ui.Context, in ops.Setup, e catalog.Entry, wizard 
 			if short != "" {
 				label = locales.InstalledVersion(short)
 			}
-			tag := chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, label)
+			tag := chip(style.Palette.Success, pal.SuccessSoft, pal.SuccessText, label)
 			if trimmed {
 				tag.Tooltip(locales.InstalledVersion(version))
 			}
 			if path != "" {
-				ui.Icon(c, Icon("chevron-right")).Size(13, 13).Shrink(0).TextColor(pal.TextFaint)
+				ui.Icon(Icon("chevron-right")).Style(style.Width(13), style.Height(13), style.NoShrink(true), style.TextColor(pal.TextFaint))
 			}
 		}
 		if path != "" {
-			b := ui.ButtonBase(c.Key("setup:"+e.ID)).FillWidth().Gap(10).Padding(9, 12, 9, 14).MinHeight(46).
-				AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
+			b := ui.ButtonBase().Key("setup:"+e.ID).Style(style.Width(style.Fill), style.Gap(10), style.Padding(9, 12, 9, 14), style.MinHeight(46), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).
 				Label(locales.InstallOpenTool(setupTitle(e.ID))).OnClick(func() { a.router.Push(path) })
-			if b.Hovered() {
-				b.Background(pal.RowHover)
-			}
+			b.Style(style.Hover(style.Background(pal.RowHover)))
 			b.Children(drawBody)
 			return
 		}
-		ui.Row(c.Key("setup:"+e.ID)).Gap(10).Padding(9, 14).MinHeight(46).AlignItems(ui.Center).
-			BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(drawBody)
+		ui.Row().Key("setup:"+e.ID).Style(style.Gap(10), style.Padding(9, 14), style.MinHeight(46), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(drawBody)
 		return
 	}
 	on := a.setupChosen(e.ID)
-	row := ui.Row(c.Key("setup:"+e.ID)).Gap(10).Padding(9, 14).MinHeight(48).AlignItems(ui.Center).
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+	row := ui.Row().Key("setup:"+e.ID).Style(style.Gap(10), style.Padding(9, 14), style.MinHeight(48), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0))
 	if !wizard && on {
-		row.Background(pal.AccentSoft.Alpha(0.45))
+		row.Style(style.Background(pal.AccentSoft.Alpha(0.45)))
 	}
 	row.Children(func() {
 		if !wizard {
-			if ui.Checkbox(c.Key("on"), &on, "").Label(locales.InstallNamed(setupTitle(e.ID))).Changed() {
+			onSig := ui.NewSignal(on)
+			ui.Checkbox(onSig, "").Key("on").Label(locales.InstallNamed(setupTitle(e.ID))).OnChange(func() {
 				if a.setup.choice == nil {
 					a.setup.choice = map[string]bool{}
 				}
-				a.setup.choice[e.ID] = on
-			}
+				a.setup.choice[e.ID] = onSig.Peek()
+				a.Notify()
+			})
 		}
-		setupToolTile(c, e.ID, 26, !wizard && on, false)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, setupTitle(e.ID)).FontSize(13).FontWeight(500).SingleLine()
+		setupToolTile(e.ID, 26, !wizard && on, false)
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+			ui.Row().Style(style.Gap(5), style.Align(style.Center)).Children(func() {
+				ui.Text(setupTitle(e.ID)).Style(style.FontSize(13), style.FontWeight(500), style.SingleLine(true))
 				if via != "" {
-					clipped(c, "· "+via).FontSize(11).TextColor(pal.TextFaint)
+					clipped("· "+via).Style(style.FontSize(11), style.TextColor(pal.TextFaint))
 				}
 			})
 			if !wizard {
-				ui.Text(c, locales.InstallQueueAutoHint()).FontSize(11).TextColor(t.TextMuted)
+				ui.Text(locales.InstallQueueAutoHint()).Style(style.FontSize(11), style.TextColor(style.Palette.TextMuted))
 			}
 		})
 		if wizard {
-			ui.Text(c, locales.SetupRequired()).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(locales.SetupRequired()).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
 		}
 	})
 }
 
 // setupSetCard surfaces Blueprint export/import (or legacy hearth-set.json
 // when Blueprint dialogs are not wired) in the side column.
-func (a *App) setupSetCard(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) setupSetCard() {
 	if a.hasBlueprintDialogs() {
-		setupGroupCard(c, "lucide/sliders-horizontal", locales.BlueprintCardTitle(), "", func() {
-			ui.Column(c).Gap(10).Padding(10, 14, 12, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, locales.BlueprintCardCaption()).FontSize(11.5).TextColor(t.TextMuted).Wrap()
-				ui.Row(c).Gap(8).FillWidth().Children(func() {
+		setupGroupCard("lucide/sliders-horizontal", locales.BlueprintCardTitle(), "", func() {
+			ui.Column().Style(style.Gap(10), style.Padding(10, 14, 12, 14), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+				ui.Text(locales.BlueprintCardCaption()).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted))
+				ui.Row().Style(style.Gap(8), style.Width(style.Fill)).Children(func() {
 					if a.SaveBlueprint != nil {
 						label := locales.BlueprintCardExport()
-						ui.Button(c.Key("bp-card-export"), "").Grow(1).Basis(0).MinWidth(0).Height(controlHeight).
-							Padding(0, 10).Label(label).Tooltip(locales.BlueprintExport()).
+						ui.Button("").Key("bp-card-export").Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Height(controlHeight), style.Padding(0, 10)).Label(label).Tooltip(locales.BlueprintExport()).
 							Disabled(a.Snapshot == nil).OnClick(a.openBlueprintExport).Children(func() {
-							ui.Icon(c, Icon("download")).Size(13, 13).TextColor(t.TextMuted).Shrink(0)
-							ui.Text(c, label).FontSize(12.5).SingleLine()
+							ui.Icon(Icon("download")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
+							ui.Text(label).Style(style.FontSize(12.5), style.SingleLine(true))
 						})
 					}
 					if a.OpenBlueprint != nil {
 						label := locales.BlueprintCardImport()
-						ui.Button(c.Key("bp-card-import"), "").Grow(1).Basis(0).MinWidth(0).Height(controlHeight).
-							Padding(0, 10).Label(label).Tooltip(locales.BlueprintImport()).
+						ui.Button("").Key("bp-card-import").Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Height(controlHeight), style.Padding(0, 10)).Label(label).Tooltip(locales.BlueprintImport()).
 							OnClick(a.openBlueprintImport).Children(func() {
-							ui.Icon(c, Icon("folder-open")).Size(13, 13).TextColor(t.TextMuted).Shrink(0)
-							ui.Text(c, label).FontSize(12.5).SingleLine()
+							ui.Icon(Icon("folder-open")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted), style.NoShrink(true))
+							ui.Text(label).Style(style.FontSize(12.5), style.SingleLine(true))
 						})
 					}
 				})
@@ -612,16 +714,16 @@ func (a *App) setupSetCard(c *ui.Context) {
 		})
 		return
 	}
-	setupGroupCard(c, "lucide/sliders-horizontal", locales.InstallSetTitle(), "", func() {
-		ui.Column(c).Gap(10).Padding(10, 14, 12, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-			ui.Text(c, locales.InstallSetCaption()).FontSize(11.5).TextColor(t.TextMuted)
-			ui.Row(c).Gap(8).Wrap().Children(func() {
+	setupGroupCard("lucide/sliders-horizontal", locales.InstallSetTitle(), "", func() {
+		ui.Column().Style(style.Gap(10), style.Padding(10, 14, 12, 14), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.Text(locales.InstallSetCaption()).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted))
+			ui.Row().Style(style.Gap(8), style.Wrap(true)).Children(func() {
 				if a.SaveSet != nil {
-					ui.Button(c.Key("set-card-save"), locales.SetSave()).Height(controlHeight).
+					ui.Button(locales.SetSave()).Key("set-card-save").Style(style.Height(controlHeight)).
 						Disabled(len(a.setupSetTools()) == 0).OnClick(a.saveSet)
 				}
 				if a.OpenSet != nil {
-					ui.Button(c.Key("set-card-open"), locales.SetOpen()).Height(controlHeight).OnClick(a.openSet)
+					ui.Button(locales.SetOpen()).Key("set-card-open").Style(style.Height(controlHeight)).OnClick(a.openSet)
 				}
 			})
 		})
@@ -631,9 +733,8 @@ func (a *App) setupSetCard(c *ui.Context) {
 // setupRow is a compact 2-line tool row with an icon tile on the left:
 // installed rows link to the tool's page when one exists; available rows show
 // title, target version and install method on line 1 and description on line 2.
-func (a *App) setupRow(c *ui.Context, in ops.Setup, e catalog.Entry) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) setupRow(in ops.Setup, e catalog.Entry) {
+	c := ui.Current()
 	var methods []catalog.Method
 	for _, m := range e.On(goos) {
 		if in.Usable(m) {
@@ -655,34 +756,30 @@ func (a *App) setupRow(c *ui.Context, in ops.Setup, e catalog.Entry) {
 		}
 		path := setupToolPath(e.ID)
 		drawBody := func() {
-			setupToolTile(c, e.ID, 28, false, true)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-				ui.Text(c, setupTitle(e.ID)).FontSize(13).TextColor(t.Text).SingleLine()
+			setupToolTile(e.ID, 28, false, true)
+			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+				ui.Text(setupTitle(e.ID)).Style(style.FontSize(13), style.TextColor(style.Palette.Text), style.SingleLine(true))
 				if caption != "" {
-					clipped(c, caption).FontSize(11.5).TextColor(pal.TextFaint)
+					clipped(caption).Style(style.FontSize(11.5), style.TextColor(pal.TextFaint))
 				}
 			})
 			label := locales.InstalledPlain()
 			if version != "" {
 				label = locales.InstalledVersion(version)
 			}
-			chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, label)
+			chip(style.Palette.Success, pal.SuccessSoft, pal.SuccessText, label)
 			if path != "" {
-				ui.Icon(c, Icon("chevron-right")).Size(14, 14).Shrink(0).TextColor(pal.TextFaint)
+				ui.Icon(Icon("chevron-right")).Style(style.Width(14), style.Height(14), style.NoShrink(true), style.TextColor(pal.TextFaint))
 			}
 		}
 		if path != "" {
-			b := ui.ButtonBase(c.Key("setup:"+e.ID)).FillWidth().Gap(12).Padding(9, 12, 9, 14).MinHeight(50).
-				AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
+			b := ui.ButtonBase().Key("setup:"+e.ID).Style(style.Width(style.Fill), style.Gap(12), style.Padding(9, 12, 9, 14), style.MinHeight(50), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).
 				Label(locales.InstallOpenTool(setupTitle(e.ID))).OnClick(func() { a.router.Push(path) })
-			if b.Hovered() {
-				b.Background(pal.RowHover)
-			}
+			b.Style(style.Hover(style.Background(pal.RowHover)))
 			b.Children(drawBody)
 			return
 		}
-		ui.Row(c.Key("setup:"+e.ID)).Gap(12).Padding(9, 14).MinHeight(50).AlignItems(ui.Center).
-			BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(drawBody)
+		ui.Row().Key("setup:"+e.ID).Style(style.Gap(12), style.Padding(9, 14), style.MinHeight(50), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(drawBody)
 		return
 	}
 
@@ -718,54 +815,55 @@ func (a *App) setupRow(c *ui.Context, in ops.Setup, e catalog.Entry) {
 	}
 	on := a.setupChosen(e.ID)
 	conflict := a.setupConflict(e)
-	row := ui.Row(c.Key("setup:"+e.ID)).Gap(12).Padding(9, 14).MinHeight(52).AlignItems(ui.Center).
-		BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+	row := ui.Row().Key("setup:"+e.ID).Style(style.Gap(12), style.Padding(9, 14), style.MinHeight(52), style.Align(style.Center), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0))
 	if on && conflict == "" {
-		row.Background(pal.AccentSoft.Alpha(0.45))
+		row.Style(style.Background(pal.AccentSoft.Alpha(0.45)))
 	}
 	row.Children(func() {
-		chkOn := on && conflict == ""
-		if ui.Checkbox(c.Key("on"), &chkOn, "").Label(locales.InstallNamed(setupTitle(e.ID))).Disabled(conflict != "").Changed() {
+		chkSig := ui.NewSignal(on && conflict == "")
+		ui.Checkbox(chkSig, "").Key("on").Label(locales.InstallNamed(setupTitle(e.ID))).Disabled(conflict != "").OnChange(func() {
 			if a.setup.choice == nil {
 				a.setup.choice = map[string]bool{}
 			}
+			chkOn := chkSig.Peek()
 			a.setup.choice[e.ID] = chkOn
-			on = chkOn
 			if !chkOn {
 				delete(a.setup.packages, e.ID)
 				delete(a.setup.versions, e.ID)
 			}
-		}
-		setupToolTile(c, e.ID, 28, on && conflict == "", false)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, setupTitle(e.ID)).FontSize(13).FontWeight(500).SingleLine()
+			a.Notify()
+		})
+		setupToolTile(e.ID, 28, on && conflict == "", false)
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+			ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+				ui.Text(setupTitle(e.ID)).Style(style.FontSize(13), style.FontWeight(500), style.SingleLine(true))
 				if target != "" {
-					aiTag(c, target, pal.Muted, t.TextMuted)
+					aiTag(target, pal.Muted, style.Palette.TextMuted)
 				}
 				if len(distinctMethods) > 1 && via != "" {
-					a.setupManagerPicker(c, e.ID, m, via, distinctMethods)
+					a.setupManagerPicker(e.ID, m, via, distinctMethods)
 				} else if via != "" {
-					clipped(c, "· "+via).FontSize(11).TextColor(pal.TextFaint)
+					clipped("· "+via).Style(style.FontSize(11), style.TextColor(pal.TextFaint))
 				}
 			})
 			if about != "" {
-				ui.Text(c, about).FontSize(11.5).TextColor(t.TextMuted)
+				ui.Text(about).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted))
 			}
 		})
 		switch {
 		case conflict != "":
-			ui.Text(c, locales.SetupConflicts(setupTitle(conflict))).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(locales.SetupConflicts(setupTitle(conflict))).Style(style.FontSize(11), style.TextColor(pal.TextFaint), style.SingleLine(true))
 		default:
 			if e.ID == "docker" && on && len(methods) > 1 {
 				labels := make([]string, len(methods))
 				for i, em := range methods {
 					labels[i] = em.Engine
 				}
-				value := m.Engine
-				styledSelect(c.Key("setup-engine"), &value, labels).Label(locales.SetupDockerEngine()).Width(150).OnChange(func() {
-					if idx := slices.Index(labels, value); idx >= 0 {
+				valSig := ui.NewSignal(m.Engine)
+				styledSelect(valSig, labels).Label(locales.SetupDockerEngine()).Style(style.Width(150)).OnChange(func() {
+					if idx := slices.Index(labels, valSig.Peek()); idx >= 0 {
 						a.setup.engine = methods[idx].Package
+						a.Notify()
 					}
 				})
 			} else if on && len(verOpts) > 1 {
@@ -773,9 +871,9 @@ func (a *App) setupRow(c *ui.Context, in ops.Setup, e catalog.Entry) {
 				for i, o := range verOpts {
 					labels[i] = o.label
 				}
-				selected := a.setupSelectedOption(e.ID, verOpts).label
-				styledSelect(c.Key("setup-version:"+e.ID), &selected, labels).Label(locales.SetupVersionLabel()).Width(120).OnChange(func() {
-					idx := slices.Index(labels, selected)
+				selSig := ui.NewSignal(a.setupSelectedOption(e.ID, verOpts).label)
+				styledSelect(selSig, labels).Label(locales.SetupVersionLabel()).Style(style.Width(120)).OnChange(func() {
+					idx := slices.Index(labels, selSig.Peek())
 					if idx < 0 {
 						return
 					}
@@ -799,6 +897,7 @@ func (a *App) setupRow(c *ui.Context, in ops.Setup, e catalog.Entry) {
 							a.setup.versions[e.ID] = chosen.value
 						}
 					}
+					a.Notify()
 				})
 			}
 		}
@@ -816,82 +915,86 @@ func distinctSetupMethods(methods []catalog.Method) []catalog.Method {
 	return out
 }
 
-func (a *App) setupManagerPicker(c *ui.Context, id string, active catalog.Method, via string, options []catalog.Method) {
-	t := c.Theme()
-	pal := Colors(t)
-	if a.setup.managerMenu == id && !a.setup.managerMenuOpen {
-		a.setup.managerMenu = ""
-	}
+func (a *App) setupManagerPicker(id string, active catalog.Method, via string, options []catalog.Method) {
+	openSig := boundSignal(func() bool {
+		a.readGeneral()
+		return a.setup.managerMenu == id && a.setup.managerMenuOpen
+	}, func(v bool) {
+		a.setup.managerMenuOpen = v
+		if v {
+			a.setup.managerMenu = id
+		} else if a.setup.managerMenu == id {
+			a.setup.managerMenu = ""
+		}
+		a.Notify()
+	})
 	overridden := a.setup.managers[id] != ""
-	bg, fg := pal.Subtle, t.TextMuted
+	bg, fg := pal.Subtle, style.Palette.TextMuted
 	border := pal.Line
 	if overridden {
 		bg, fg = pal.AccentSoft, Accent
 		border = Accent.Alpha(0.3)
 	}
-	pill := ui.ButtonBase(c.Key("mgr-btn")).Row().Gap(3).Padding(2, 7).Radius(5).AlignItems(ui.Center).
-		Background(bg).BorderWidth(1).BorderColor(border).Label(locales.InstallChooseManager()).Tooltip(locales.InstallChooseManager()).
+	pill := ui.ButtonBase().Key("mgr-btn").Group().Style(
+		style.Direction(style.Horizontal), style.Gap(3), style.Padding(2, 7), style.Radius(5), style.Align(style.Center),
+		style.Background(bg), style.BorderWidth(1), style.BorderColor(border),
+	).Label(locales.InstallChooseManager()).Tooltip(locales.InstallChooseManager()).
 		OnClick(func() {
-			if a.setup.managerMenu == id && a.setup.managerMenuOpen {
-				a.setup.managerMenuOpen = false
-				a.setup.managerMenu = ""
-			} else {
-				a.setup.managerMenu = id
-				a.setup.managerMenuOpen = true
-			}
+			openSig.Set(!openSig.Peek())
 		})
-	if pill.Hovered() && !overridden {
-		pill.Background(pal.Muted)
-		fg = t.Text
+	if !overridden {
+		pill.Style(style.Hover(style.Background(pal.Muted)))
 	}
 	pill.Children(func() {
-		ui.Text(c, via).FontSize(11).TextColor(fg).SingleLine()
-		ui.Icon(c, Icon("chevron-down")).Size(11, 11).TextColor(fg).Shrink(0)
+		txt := ui.Text(via).Style(style.FontSize(11), style.TextColor(fg), style.SingleLine(true))
+		ic := ui.Icon(Icon("chevron-down")).Style(style.Width(11), style.Height(11), style.TextColor(fg), style.NoShrink(true))
+		if !overridden {
+			txt.Style(style.GroupHover(style.TextColor(style.Palette.Text)))
+			ic.Style(style.GroupHover(style.TextColor(style.Palette.Text)))
+		}
 	})
-	if a.setup.managerMenu == id {
-		styledPopover(c.Key("mgr-pop"), pill, &a.setup.managerMenuOpen, func() {
-			ui.Column(c).Width(210).Gap(2).Children(func() {
-				ui.Text(c, locales.InstallChooseManager()).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Padding(2, 8, 4, 8)
-				pickRow := func(key, label, sub string, selected bool, onPick func()) {
-					b := ui.ButtonBase(c.Key(key)).FillWidth().Row().Gap(8).Padding(6, 8).Radius(6).AlignItems(ui.Center).Label(label).OnClick(func() {
-						onPick()
-						a.setup.managerMenuOpen = false
-						a.setup.managerMenu = ""
-					})
-					if b.Hovered() {
-						b.Background(menuHoverBg(t))
-					}
-					b.Children(func() {
-						ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-							ui.Text(c, label).FontSize(12.5).TextColor(t.Text).SingleLine()
-							if sub != "" {
-								ui.Text(c, sub).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
-							}
-						})
-						if selected {
-							ui.Icon(c, Icon("check")).Size(13, 13).TextColor(Accent).Shrink(0)
+	styledPopover(pill, openSig, func() {
+		ui.Column().Style(style.Width(210), style.Gap(2)).Children(func() {
+			ui.Text(locales.InstallChooseManager()).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(pal.TextFaint), style.Padding(2, 8, 4, 8))
+			pickRow := func(key, label, sub string, selected bool, onPick func()) {
+				b := ui.ButtonBase().Key(key).Style(
+					style.Width(style.Fill), style.Direction(style.Horizontal), style.Gap(8), style.Padding(6, 8), style.Radius(6), style.Align(style.Center),
+					style.Hover(style.Background(colorMenuHoverBg)),
+				).Label(label).OnClick(func() {
+					onPick()
+					openSig.Set(false)
+					a.Notify()
+				})
+				b.Children(func() {
+					ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(1)).Children(func() {
+						ui.Text(label).Style(style.FontSize(12.5), style.TextColor(style.Palette.Text), style.SingleLine(true))
+						if sub != "" {
+							ui.Text(sub).Style(style.FontSize(10.5), style.TextColor(pal.TextFaint), style.SingleLine(true))
 						}
 					})
-				}
-				pickRow("auto", locales.InstallManagerAuto(), managerTitle(options[0]), !overridden, func() {
-					delete(a.setup.managers, id)
+					if selected {
+						ui.Icon(Icon("check")).Style(style.Width(13), style.Height(13), style.TextColor(Accent), style.NoShrink(true))
+					}
+				})
+			}
+			pickRow("auto", locales.InstallManagerAuto(), managerTitle(options[0]), !overridden, func() {
+				delete(a.setup.managers, id)
+				delete(a.setup.packages, id)
+				delete(a.setup.versions, id)
+			})
+			for _, dm := range options {
+				mgr := dm.Manager
+				title := managerTitle(dm)
+				selected := overridden && active.Manager == mgr
+				pickRow("mgr:"+mgr, title, "", selected, func() {
+					if a.setup.managers == nil {
+						a.setup.managers = map[string]string{}
+					}
+					a.setup.managers[id] = mgr
 					delete(a.setup.packages, id)
 					delete(a.setup.versions, id)
 				})
-				for _, dm := range options {
-					mgr := dm.Manager
-					title := managerTitle(dm)
-					selected := overridden && active.Manager == mgr
-					pickRow("mgr:"+mgr, title, "", selected, func() {
-						if a.setup.managers == nil {
-							a.setup.managers = map[string]string{}
-						}
-						a.setup.managers[id] = mgr
-						delete(a.setup.packages, id)
-						delete(a.setup.versions, id)
-					})
-				}
-			})
+			}
 		})
-	}
+	})
 }

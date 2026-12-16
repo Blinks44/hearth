@@ -77,6 +77,10 @@ type Project struct {
 	Compose []ComposeConfig
 	// SQLiteFiles are read-only verified SQLite 3 database files found inside Dir.
 	SQLiteFiles []SQLiteFile
+	// HTTPFiles are standard .http/.rest request files found inside Dir (read-only discovery).
+	HTTPFiles []string
+	// OpenAPIFiles are OpenAPI/Swagger specification files found inside Dir (read-only discovery).
+	OpenAPIFiles []string
 	// Kube are the Kubernetes files and folders it has, as "Chart.yaml"
 	// and "k8s/": Hearth shows them and never applies them.
 	Kube []string
@@ -232,6 +236,7 @@ func ReadWithEnv(dir string, env sysenv.Env) Project {
 	readDatabases(&p)
 	readCompose(&p)
 	readKube(&p)
+	readAPIFiles(&p)
 	readTerraform(&p)
 	readInheritedGlobalJSON(&p)
 	readCsproj(&p)

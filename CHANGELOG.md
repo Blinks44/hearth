@@ -4,6 +4,27 @@ All notable changes to Hearth are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-12-16
+
+> **macOS note (Universal build retiring soon):** Earlier versions of Hearth shipped as a single Universal build (~94 MB). Hearth now ships separate Apple Silicon (`arm64`) and Intel (`amd64`) builds (~45 MB). Auto-updates for the older Universal build will keep working for only 1-2 more releases before being retired. If you originally installed the Universal build and have only been auto-updating, reinstall with the latest DMG for your Mac (or run `brew reinstall --cask blinks44/tap/hearth`) to switch to the smaller native build.
+
+### Added
+
+- **API Client & Live Traffic Inspector:** Send HTTP/HTTPS (REST & GraphQL), WebSocket, and SSE requests from `.http`/`.rest` files or personal collections, import from `curl`, OpenAPI, and Postman, keep secrets in your OS keychain, protect Production requests, compare responses, and inspect or replay live local and webhook traffic.
+- **Remote Servers (SSH):** Browse `~/.ssh/config` and saved server profiles without installing any remote agent. Monitor live CPU, memory, disk, processes, `systemd` services, and `journalctl` logs, forward ports, preview or transfer files (`.env` values stay masked), open an embedded SSH terminal, and jump straight into remote databases or Docker over SSH.
+- **GitHub & GitLab Hub:** Connect GitHub and GitLab (including self-hosted instances with custom CA certificates) to review your PR/MR inbox, inspect diffs and comments, stream CI job logs, and run confirmed merge, approve, retry, and manual job actions.
+- **More engines in Database Viewer:** Added built-in support for MongoDB, SQL Server (MSSQL), ClickHouse, Elasticsearch, OpenSearch, and Meilisearch, along with improved detection for TimescaleDB, CockroachDB, Valkey, and Dragonfly, and read-only Hearth MCP queries for MSSQL, ClickHouse, and MongoDB.
+- **Kubernetes cleanup & project starters:** Added safe deletion for Secrets, Policies, NetworkPolicies, and CRDs, mixed-kind bulk cleanup, workload deletion with related resources, 1-click updates for stale Hearth MCP paths, and expanded framework starters and add-ons.
+
+### Changed
+
+- **Refreshed design & smoother UI:** Moved the sidebar flush to the window edge on a warm stone frame beside a rounded content island, added native syntax-highlighted editors and diff views, unified collapsible sections and light/dark contrast, and switched the macOS menu bar flyout to a native popover.
+- **Faster Package Managers & live views:** Sped up the Installed packages table and stabilized Services & Ports rows during live updates.
+
+### Fixed
+
+- Added `glab` (GitLab CLI) detection and installation support, enabled `Cmd+W` window close on macOS, fixed dark-mode contrast issues across menus and database views, and completed shortcut recorder translations across all 6 languages.
+
 ## [1.5.1] - 2026-12-13
 
 ### Changed

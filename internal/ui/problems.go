@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/issues"
@@ -82,6 +83,7 @@ func (a *App) runBulkFix(fixable []attentionItem) {
 			}
 			if firstErr != nil {
 				a.planErr = firstErr.Error()
+				a.Notify()
 			}
 		})
 	}
@@ -90,161 +92,234 @@ func (a *App) runBulkFix(fixable []attentionItem) {
 // problemsView is every issue of the last scan: warnings, then what is
 // only worth knowing, each with its whole explanation, a fix when an
 // operation makes one, and the page it lives on.
-func (a *App) problemsView(c *ui.Context, p page) {
-	ui.Column(c).Fill().Children(func() {
-		t := c.Theme()
-		pal := Colors(t)
-		items, hidden := a.visibleIssues(a.issues(c))
-		filter := strings.ToLower(a.problemsFilter)
-		var fixable []attentionItem
-		totalFiltered := 0
-		if !a.firstScan() {
-			for _, it := range items {
-				if !a.problemMatchesFilters(it, filter) {
-					continue
-				}
-				totalFiltered++
-				if it.fixPlan != nil {
-					fixable = append(fixable, it)
-				}
-			}
+func (a *App) problemsView(p page) {
+	tabSig := boundSignal(func() int {
+		a.readGeneral()
+		return a.problemsTab
+	}, func(v int) {
+		a.problemsTab = v
+		a.Notify()
+	})
+	filterSig := boundSignal(func() string {
+		a.readGeneral()
+		return a.problemsFilter
+	}, func(v string) {
+		a.problemsFilter = v
+		a.Notify()
+	})
+	sevLabels := func() []string {
+		a.readGeneral()
+		return []string{
+			locales.ProblemsSeverityAll(),
+			locales.ProblemsSeverityImportant(),
+			locales.ProblemsSeverityInfo(),
 		}
-		var after func()
-		if len(fixable) >= 2 {
-			batch := fixable
-			label := locales.ProblemsBulkFix(len(batch))
-			if len(batch) < totalFiltered {
-				label = locales.ProblemsBulkFixOf(len(batch), totalFiltered)
-			}
-			after = func() {
-				ui.PrimaryButton(c.Key("problems-bulk-fix"), label).
-					Height(controlHeight).
-					Disabled(a.op.running()).
-					OnClick(func() { a.runBulkFix(batch) })
-			}
+	}
+	sevSig := boundSignal(func() string {
+		labels := sevLabels()
+		idx := a.problemsSeverity
+		if idx < 0 || idx >= len(labels) {
+			idx = 0
 		}
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: after})
-		ui.Column(c).Grow(1).MinHeight(0).Gap(14).Padding(20, 28, 24, 28).Children(func() {
-			count := func(area int) string {
-				n := 0
-				for _, it := range items {
-					if it.area == area {
-						n++
+		return labels[idx]
+	}, func(v string) {
+		labels := sevLabels()
+		if idx := slices.Index(labels, v); idx >= 0 {
+			a.problemsSeverity = idx
+			a.Notify()
+		}
+	})
+	isNarrow := narrowReader()
+
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		a.headerWith(p.title(), p.subtitle(), headerExtras{
+			after: func() {
+				ui.Dynamic(func() {
+					a.readSnap()
+					a.readGeneral()
+					a.readOps()
+					if a.firstScan() {
+						return
 					}
-				}
-				return strconv.Itoa(n)
-			}
-			toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center).Shrink(0)
-			if narrow(c) {
-				toolbar.Wrap()
-			}
-			toolbar.Children(func() {
-				segments(c, "problems-tabs", &a.problemsTab, []segment{
-					{locales.TabAll(), strconv.Itoa(len(items))},
-					{locales.SectionTools(), count(areaTools)},
-					{"PATH", count(areaPath)},
-					{locales.SectionAI(), count(areaAI)},
-					{locales.ProjectsTitle(), count(areaProjects)},
-				})
-				sevLabels := []string{
-					locales.ProblemsSeverityAll(),
-					locales.ProblemsSeverityImportant(),
-					locales.ProblemsSeverityInfo(),
-				}
-				if a.problemsSeverity < 0 || a.problemsSeverity >= len(sevLabels) {
-					a.problemsSeverity = 0
-				}
-				sevValue := sevLabels[a.problemsSeverity]
-				styledSelect(c.Key("problems-severity"), &sevValue, sevLabels).Height(controlHeight).Width(172).OnChange(func() {
-					if idx := slices.Index(sevLabels, sevValue); idx >= 0 {
-						a.problemsSeverity = idx
-					}
-				})
-				ui.Box(c).Grow(1).Height(1)
-				ui.SearchField(c.Key("problems-filter"), &a.problemsFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
-			})
-			switch {
-			case a.firstScan():
-				toolNote(c, locales.IssuesAfterScanText())
-				return
-			case len(items) == 0:
-				toolNote(c, locales.NoIssues()+". "+locales.NoIssuesText())
-				if len(hidden) > 0 {
-					a.canvasScroll(c, "problems-hidden-scroll", func() {
-						ui.Column(c).Padding(8, 0, 0, 0).Children(func() {
-							a.hiddenProblemsSection(c, hidden)
-						})
-					})
-				}
-				return
-			}
-			a.canvasScroll(c, "problems-list-scroll", func() {
-				ui.Column(c).Gap(12).Children(func() {
-					shown := 0
-					for _, actionable := range []bool{true, false} {
-						var rows []attentionItem
-						for _, it := range items {
-							if isActionableIssue(it) == actionable && a.problemMatchesFilters(it, filter) {
-								rows = append(rows, it)
-							}
-						}
-						if len(rows) == 0 {
+					items, _ := a.visibleIssues(a.issues())
+					filter := strings.ToLower(a.problemsFilter)
+					var fixable []attentionItem
+					totalFiltered := 0
+					for _, it := range items {
+						if !a.problemMatchesFilters(it, filter) {
 							continue
 						}
-						title := locales.ProblemsGroupImportant()
-						key := "problems-important"
-						if !actionable {
-							title = locales.ProblemsGroupInfo()
-							key = "problems-info"
+						totalFiltered++
+						if it.fixPlan != nil {
+							fixable = append(fixable, it)
 						}
-						grpRows := rows
-						groupIsland(c, key, func() {
-							groupIslandHeader(c, nil, title, func() {
-								ui.Text(c, strconv.Itoa(len(grpRows))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-							})
-							for _, it := range grpRows {
-								shown++
-								a.problemRow(c, it)
-							}
-						})
 					}
-					if shown == 0 {
-						groupIsland(c, "problems-none", func() {
-							cardNote(c, locales.ProblemsNone())
-						})
+					if len(fixable) < 2 {
+						return
 					}
-					if len(hidden) > 0 && a.problemsShowHidden {
-						groupIsland(c, "problems-hidden", func() {
-							groupIslandHeader(c, nil, locales.ProblemsGroupHidden(), func() {
-								ui.Text(c, strconv.Itoa(len(hidden))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-							})
-							for _, it := range hidden {
-								a.hiddenProblemRow(c, it)
-							}
-						})
+					batch := fixable
+					label := locales.ProblemsBulkFix(len(batch))
+					if len(batch) < totalFiltered {
+						label = locales.ProblemsBulkFixOf(len(batch), totalFiltered)
 					}
+					ui.PrimaryButton(label).Key("problems-bulk-fix").
+						Style(s.Height(controlHeight)).
+						Disabled(a.op.running()).
+						OnClick(func() { a.runBulkFix(batch) })
 				})
-			})
-			if len(hidden) > 0 {
-				ui.Box(c).Shrink(0).Children(func() {
-					groupIsland(c, "problems-hidden-bar", func() {
-						ui.Row(c).Gap(8).Padding(8, 16).AlignItems(ui.Center).Children(func() {
-							ui.Text(c, locales.ProblemsHidden(len(hidden))).FontSize(12).TextColor(t.TextMuted)
-							toggleLabel := locales.ProblemsShowHidden()
-							if a.problemsShowHidden {
-								toggleLabel = locales.ProblemsHideHidden()
+			},
+		})
+		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Gap(14), s.Padding(20, 28, 24, 28)).Children(func() {
+			ui.Row().Style(s.Gap(10), s.Align(s.Center), s.NoShrink(true), s.Wrap(isNarrow)).Children(func() {
+				ui.Dynamic(func() {
+					a.readSnap()
+					a.readGeneral()
+					items, _ := a.visibleIssues(a.issues())
+					count := func(area int) string {
+						n := 0
+						for _, it := range items {
+							if it.area == area {
+								n++
 							}
-							ui.Button(c.Key("problems-toggle-hidden"), toggleLabel).Height(rowControlHeight).OnClick(func() {
-								a.problemsShowHidden = !a.problemsShowHidden
-							})
-							ui.Button(c.Key("problems-unhide"), locales.ProblemsRestoreAll()).Height(rowControlHeight).OnClick(func() {
-								a.problemsShowHidden = false
-								a.setHidden(nil)
+						}
+						return strconv.Itoa(n)
+					}
+					segments("problems-tabs", tabSig, []segment{
+						{locales.TabAll(), strconv.Itoa(len(items))},
+						{locales.SectionTools(), count(areaTools)},
+						{"PATH", count(areaPath)},
+						{locales.SectionAI(), count(areaAI)},
+						{locales.ProjectsTitle(), count(areaProjects)},
+					})
+				})
+				styledSelect(sevSig, sevLabels).Style(s.Height(controlHeight), s.Width(172))
+				ui.Box().Style(s.Grow(1), s.Height(1))
+				ui.SearchField(filterSig).Placeholder(locales.CleanupFilter()).Key("problems-filter").Ref(&a.filterField).Style(s.Height(controlHeight), s.Width(200))
+			})
+
+			ui.DynamicOn(func() int {
+				a.readSnap()
+				a.readGeneral()
+				if a.firstScan() {
+					return 0
+				}
+				items, _ := a.visibleIssues(a.issues())
+				if len(items) == 0 {
+					return 1
+				}
+				return 2
+			}, func(mode int) {
+				switch mode {
+				case 0:
+					toolNote(locales.IssuesAfterScanText())
+				case 1:
+					toolNote(locales.NoIssues() + ". " + locales.NoIssuesText())
+					ui.Show(func() bool {
+						a.readSnap()
+						a.readGeneral()
+						_, hidden := a.visibleIssues(a.issues())
+						return len(hidden) > 0
+					}, func() {
+						a.canvasScroll("problems-hidden-scroll", func() {
+							ui.Column().Style(s.Padding(8, 0, 0, 0)).Children(func() {
+								ui.Dynamic(func() {
+									a.readSnap()
+									a.readGeneral()
+									_, hidden := a.visibleIssues(a.issues())
+									if len(hidden) > 0 {
+										a.hiddenProblemsSection(hidden)
+									}
+								})
 							})
 						})
 					})
-				})
-			}
+				case 2:
+					a.canvasScroll("problems-list-scroll", func() {
+						ui.Column().Style(s.Gap(12)).Children(func() {
+							ui.Dynamic(func() {
+								a.readSnap()
+								a.readGeneral()
+								items, hidden := a.visibleIssues(a.issues())
+								filter := strings.ToLower(a.problemsFilter)
+								shown := 0
+								for _, actionable := range []bool{true, false} {
+									var rows []attentionItem
+									for _, it := range items {
+										if isActionableIssue(it) == actionable && a.problemMatchesFilters(it, filter) {
+											rows = append(rows, it)
+										}
+									}
+									if len(rows) == 0 {
+										continue
+									}
+									title := locales.ProblemsGroupImportant()
+									key := "problems-important"
+									if !actionable {
+										title = locales.ProblemsGroupInfo()
+										key = "problems-info"
+									}
+									grpRows := rows
+									titledGroupIsland(key, nil, title, func() {
+										ui.Text(strconv.Itoa(len(grpRows))).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
+									}, func() {
+										for _, it := range grpRows {
+											shown++
+											a.problemRow(it)
+										}
+									})
+								}
+								if shown == 0 {
+									groupIsland("problems-none", func() {
+										cardNote(locales.ProblemsNone())
+									})
+								}
+								if len(hidden) > 0 && a.problemsShowHidden {
+									titledGroupIsland("problems-hidden", nil, locales.ProblemsGroupHidden(), func() {
+										ui.Text(strconv.Itoa(len(hidden))).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
+									}, func() {
+										for _, it := range hidden {
+											a.hiddenProblemRow(it)
+										}
+									})
+								}
+							})
+						})
+					})
+					ui.Show(func() bool {
+						a.readSnap()
+						a.readGeneral()
+						_, hidden := a.visibleIssues(a.issues())
+						return len(hidden) > 0
+					}, func() {
+						ui.Box().Style(s.NoShrink(true)).Children(func() {
+							groupIsland("problems-hidden-bar", func() {
+								ui.Row().Style(s.Gap(8), s.Padding(8, 16), s.Align(s.Center)).Children(func() {
+									ui.Text(func() string {
+										a.readSnap()
+										a.readGeneral()
+										_, hidden := a.visibleIssues(a.issues())
+										return locales.ProblemsHidden(len(hidden))
+									}).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+									ui.Button(func() string {
+										a.readGeneral()
+										if a.problemsShowHidden {
+											return locales.ProblemsHideHidden()
+										}
+										return locales.ProblemsShowHidden()
+									}).Key("problems-toggle-hidden").Style(s.Height(rowControlHeight)).OnClick(func() {
+										a.problemsShowHidden = !a.problemsShowHidden
+										a.Notify()
+									})
+									ui.Button(locales.ProblemsRestoreAll()).Key("problems-unhide").Style(s.Height(rowControlHeight)).OnClick(func() {
+										a.problemsShowHidden = false
+										a.setHidden(nil)
+									})
+								})
+							})
+						})
+					})
+				}
+			})
 		})
 	})
 }
@@ -255,6 +330,7 @@ func (a *App) setHidden(keys []string) {
 	if a.OnSettings != nil {
 		a.OnSettings()
 	}
+	a.Notify()
 }
 
 func (a *App) hideIssue(key string) {
@@ -273,20 +349,19 @@ func (a *App) unhideIssue(key string) {
 	a.setHidden(next)
 }
 
-func (a *App) hiddenProblemsSection(c *ui.Context, hidden []attentionItem) {
-	t := c.Theme()
-	pal := Colors(t)
-	ui.Column(c).Gap(10).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.ProblemsHidden(len(hidden))).FontSize(12).TextColor(t.TextMuted)
+func (a *App) hiddenProblemsSection(hidden []attentionItem) {
+	ui.Column().Style(s.Gap(10)).Children(func() {
+		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+			ui.Text(locales.ProblemsHidden(len(hidden))).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 			toggleLabel := locales.ProblemsShowHidden()
 			if a.problemsShowHidden {
 				toggleLabel = locales.ProblemsHideHidden()
 			}
-			ui.Button(c.Key("problems-toggle-hidden"), toggleLabel).Height(controlHeight).OnClick(func() {
+			ui.Button(toggleLabel).Key("problems-toggle-hidden").Style(s.Height(controlHeight)).OnClick(func() {
 				a.problemsShowHidden = !a.problemsShowHidden
+				a.Notify()
 			})
-			ui.Button(c.Key("problems-unhide"), locales.ProblemsRestoreAll()).Height(controlHeight).OnClick(func() {
+			ui.Button(locales.ProblemsRestoreAll()).Key("problems-unhide").Style(s.Height(controlHeight)).OnClick(func() {
 				a.problemsShowHidden = false
 				a.setHidden(nil)
 			})
@@ -294,115 +369,98 @@ func (a *App) hiddenProblemsSection(c *ui.Context, hidden []attentionItem) {
 		if !a.problemsShowHidden {
 			return
 		}
-		groupIsland(c, "problems-hidden-empty", func() {
-			groupIslandHeader(c, nil, locales.ProblemsGroupHidden(), func() {
-				ui.Text(c, strconv.Itoa(len(hidden))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-			})
+		titledGroupIsland("problems-hidden-empty", nil, locales.ProblemsGroupHidden(), func() {
+			ui.Text(strconv.Itoa(len(hidden))).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
+		}, func() {
 			for _, it := range hidden {
-				a.hiddenProblemRow(c, it)
+				a.hiddenProblemRow(it)
 			}
 		})
 	})
 }
 
-func (a *App) hiddenProblemRow(c *ui.Context, it attentionItem) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) hiddenProblemRow(it attentionItem) {
+	isNarrow := narrowReader()
 	icon := "triangle-alert"
 	if it.severity == issues.Info {
 		icon = "info"
 	}
 	restoreKey := cmp.Or(it.hiddenKey, it.key)
 	actions := func() {
-		ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-			iconButton(c.Key("restore"), "eye", locales.ProblemsRestore()).OnClick(func() { a.unhideIssue(restoreKey) })
-			iconButton(c.Key("open"), "arrow-up-right", locales.IssueOpen()).OnClick(func() { a.router.Push(it.page) })
+		ui.Row().Style(s.Gap(2), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			iconButton("eye", locales.ProblemsRestore()).OnClick(func() { a.unhideIssue(restoreKey) })
+			iconButton("arrow-up-right", locales.IssueOpen()).OnClick(func() { a.Go(it.page) })
 		})
 	}
-	align := ui.Center
-	if narrow(c) {
-		align = ui.Start
-	}
-	ui.Row(c.Key("hidden-problem:"+it.key)).Gap(10).Padding(13, 14).AlignItems(align).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-		ui.Box(c).Size(28, 28).Shrink(0).Radius(8).Center().Background(pal.Muted).Children(func() {
-			ui.Icon(c, Icon(icon)).Size(16, 16).TextColor(t.TextMuted)
-		})
-		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Text(c, it.title).FontSize(13.5).FontWeight(500).TextColor(t.TextMuted)
-			ui.Text(c, it.explain).FontSize(11.5).TextColor(pal.TextFaint)
-			if narrow(c) {
-				ui.Box(c).Height(5)
-				actions()
+	ui.Row().Key("hidden-problem:"+it.key).Style(
+		s.Gap(10), s.Padding(13, 14),
+		s.Align(func() s.Alignment {
+			if isNarrow() {
+				return s.Start
 			}
+			return s.Center
+		}),
+		s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0),
+	).Children(func() {
+		ui.Box().Style(s.Width(28), s.Height(28), s.NoShrink(true), s.Radius(8), s.Align(s.Center), s.Justify(s.Center), s.Background(pal.Muted)).Children(func() {
+			ui.Icon(Icon(icon)).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.TextMuted))
 		})
-		if !narrow(c) {
-			actions()
-		}
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
+			ui.Text(it.title).Style(s.FontSize(13.5), s.FontWeight(500), s.TextColor(s.Palette.TextMuted))
+			ui.Text(it.explain).Style(s.FontSize(11.5), s.TextColor(pal.TextFaint))
+			ui.Show(isNarrow, func() {
+				ui.Box().Style(s.Height(5))
+				actions()
+			})
+		})
+		ui.Show(func() bool { return !isNarrow() }, actions)
 	})
 }
 
 // problemRow is an issue in the table: its level, what it is and the whole
 // of why it matters, and on the right its fix and the page it lives on.
-func (a *App) problemRow(c *ui.Context, it attentionItem) {
-	t := c.Theme()
-	pal := Colors(t)
-	icon, bg, color := "triangle-alert", pal.WarningSoft, t.Warning
+func (a *App) problemRow(it attentionItem) {
+	isNarrow := narrowReader()
+	icon, bg, color := "triangle-alert", pal.WarningSoft, s.Palette.Warning
 	if it.severity == issues.Info {
-		icon, bg, color = "info", pal.Muted, t.TextMuted
+		icon, bg, color = "info", pal.Muted, s.Palette.TextMuted
 	}
 	actions := func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Wrap().Children(func() {
+		ui.Row().Style(s.Gap(6), s.Align(s.Center), s.NoShrink(true), s.Wrap(true)).Children(func() {
 			if it.fix != nil {
 				fixLabel := cmp.Or(it.fixLabel, locales.IssueFix())
-				ui.Button(c.Key("fix"), "").Height(rowControlHeight).Padding(0, 10).Background(t.Text).BorderColor(t.Text).
-					Label(fixLabel).OnClick(it.fix).Children(func() {
-					ui.Text(c, fixLabel).FontSize(12).TextColor(t.Background).SingleLine()
-				})
-				rowActionDivider(c)
+				darkActionButton(fixLabel, rowControlHeight).Key("fix").OnClick(it.fix)
+				rowActionDivider()
 			}
-			ui.Row(c).Gap(2).AlignItems(ui.Center).Shrink(0).Children(func() {
-				iconButtonTip(c.Key("hide"), "eye-off", locales.ProblemHide(), locales.ProblemHideHint()).
+			ui.Row().Style(s.Gap(2), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+				iconButtonTip("eye-off", locales.ProblemHide(), locales.ProblemHideHint()).
 					OnClick(func() { a.hideIssue(it.key) })
-				iconButton(c.Key("open"), "arrow-up-right", locales.IssueOpen()).
-					OnClick(func() { a.router.Push(it.page) })
+				iconButton("arrow-up-right", locales.IssueOpen()).
+					OnClick(func() { a.Go(it.page) })
 			})
 		})
 	}
-	align := ui.Center
-	if narrow(c) {
-		align = ui.Start
-	}
-	ui.Row(c.Key("problem:"+it.key)).Gap(10).Padding(13, 14).AlignItems(align).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
-		ui.Box(c).Size(28, 28).Shrink(0).Radius(8).Center().Background(bg).Children(func() {
-			ui.Icon(c, Icon(icon)).Size(16, 16).TextColor(color)
-		})
-		ui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
-			ui.Text(c, it.title).FontSize(13.5).FontWeight(500)
-			ui.Text(c, it.explain).FontSize(11.5).TextColor(t.TextMuted)
-			if narrow(c) {
-				ui.Box(c).Height(5)
-				actions()
+	ui.Row().Key("problem:"+it.key).Style(
+		s.Gap(10), s.Padding(13, 14),
+		s.Align(func() s.Alignment {
+			if isNarrow() {
+				return s.Start
 			}
+			return s.Center
+		}),
+		s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0),
+	).Children(func() {
+		ui.Box().Style(s.Width(28), s.Height(28), s.NoShrink(true), s.Radius(8), s.Align(s.Center), s.Justify(s.Center), s.Background(bg)).Children(func() {
+			ui.Icon(Icon(icon)).Style(s.Width(16), s.Height(16), s.TextColor(color))
 		})
-		if !narrow(c) {
-			actions()
-		}
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(3)).Children(func() {
+			ui.Text(it.title).Style(s.FontSize(13.5), s.FontWeight(500))
+			ui.Text(it.explain).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
+			ui.Show(isNarrow, func() {
+				ui.Box().Style(s.Height(5))
+				actions()
+			})
+		})
+		ui.Show(func() bool { return !isNarrow() }, actions)
 	})
-}
-
-// problemsEnd is the Issues item's end in the sidebar: how many there are.
-func (a *App) problemsEnd(c *ui.Context) func() {
-	visible, _ := a.visibleIssues(a.issues(c))
-	return warningCount(c, len(needAttention(visible)))
-}
-
-// warningCount shows n in the warning color, as the other items show
-// their counts; nil for none.
-func warningCount(c *ui.Context, n int) func() {
-	if n == 0 {
-		return nil
-	}
-	return func() {
-		ui.Text(c, strconv.Itoa(n)).FontSize(11).FontWeight(500).TextColor(Colors(c.Theme()).WarningText).SingleLine()
-	}
 }

@@ -42,7 +42,7 @@ func (w *clusterWatches) running() []kube.Target {
 }
 
 func shopCluster() kube.Cluster {
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	ago := func(d time.Duration) time.Time { return now.Add(-d) }
 	checkout := kube.Owner{Kind: "Deployment", Name: "checkout-api"}
 	running := func(name, image string) kube.Container {
@@ -105,6 +105,7 @@ func TestKubeCluster(t *testing.T) {
 	a.BuildPlan = func(func(sysenv.Env, ops.Terminal) (ops.Plan, error), func(ops.Plan, error)) { plans++ }
 	a.router.Push(kubePage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if len(w.targets) != 0 {
 		t.Fatal("the Kubernetes page read a cluster")
@@ -123,7 +124,7 @@ func TestKubeCluster(t *testing.T) {
 	expandGroups(a, shopCluster())
 	tt.Frame()
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "checkout-api-7d9f8c5b-x2k4p", "CrashLoopBackOff", "1/2", "14", "CPU", "MEMORY", "Running")
+	hasTexts(t, tt, "checkout-api-7d9f8c5b-x2k4p", "CrashLoopBackOff", "1/2", "14", "CPU", "Memory", "Running")
 	screenshot(t, tt, "kube-cluster")
 	// The pod in trouble comes first.
 	texts := tt.Texts()
@@ -131,6 +132,7 @@ func TestKubeCluster(t *testing.T) {
 		t.Error("the pod in trouble is not first")
 	}
 	a.cluster.kind = kindDeployments
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "checkout-api", "2 of 3 ready", "2/3", "12d")
@@ -154,6 +156,7 @@ func TestKubeCluster(t *testing.T) {
 	// Another context: the last watch stops, the new one reads its
 	// namespace; kubectl's context is not changed.
 	a.cluster.contextOpen = true
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Choosing here changes only what Hearth shows. kubectl in the terminal still uses staging.", "Make kind-dev current in kubectl…")
@@ -188,6 +191,7 @@ func TestKubeCluster(t *testing.T) {
 
 	// Leaving the page stops reading.
 	a.router.Push(kubePage)
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if got := w.running(); len(got) != 0 {
@@ -250,6 +254,7 @@ func TestKubeClusterNamespaces(t *testing.T) {
 	}
 	a.router.Push(kubeClusterPath("kind-dev"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if err := tt.Click("default"); err != nil { // the namespace's select
 		t.Fatal(err)
@@ -278,10 +283,12 @@ func TestKubeClusterNamespaces(t *testing.T) {
 
 	// A cluster that lets no one list namespaces takes one typed.
 	a.cluster.namespaceOpen = false
+	a.NotifyAll()
 	tt.Frame()
 	a.cluster.namespaceOpen = true
 	a.listNamespaces("kind-dev")
 	answer(nil, &kube.Error{Access: detect.KubeAccess{State: detect.KubeForbidden}})
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "Could not list namespaces: no access. Type one instead.")
@@ -309,6 +316,7 @@ func TestKubeClusterNamespaceListLifetime(t *testing.T) {
 	}
 	open("default")
 	a.cluster.namespaceOpen = false
+	a.NotifyKube()
 	tt.Frame()
 	open("default")
 	if len(requests) != 2 || !requests[0].stopped {
@@ -377,7 +385,7 @@ func TestKubeClusterCachesKinds(t *testing.T) {
 	if !tt.HasText(locales.KubeClusterReading("kind-dev")) {
 		t.Fatalf("first Helm visit should show skeleton before data arrives: %q", tt.Texts())
 	}
-	w.got[len(w.got)-1](kube.Cluster{Taken: time.Now(), HelmReleases: helmTestReleases()}, nil)
+	w.got[len(w.got)-1](kube.Cluster{Taken: time.Unix(1_000_000, 0), HelmReleases: helmTestReleases()}, nil)
 	tt.Frame()
 	if !tt.HasText("helm-z") {
 		t.Fatalf("helm release not shown: %q", tt.Texts())
@@ -397,7 +405,7 @@ func TestKubeClusterCachesKinds(t *testing.T) {
 	a.selectClusterKind(kindAccess, nil)
 	tt.Frame()
 	w.got[len(w.got)-1](kube.Cluster{
-		Taken:  time.Now(),
+		Taken:  time.Unix(1_000_000, 0),
 		Access: &kube.AccessReview{Namespace: "default", Rules: []kube.AccessRule{{Resource: "pods", Verbs: "get"}}},
 	}, nil)
 	tt.Frame()
@@ -428,6 +436,7 @@ func TestKubeClusterWithoutKubectl(t *testing.T) {
 	a.router.Push(kubePage)
 
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if err := tt.Click("kind-dev"); err != nil {
 		t.Fatalf("context row should be clickable without kubectl: %v", err)
@@ -461,6 +470,7 @@ func TestKubeClusterWithoutKubectl(t *testing.T) {
 
 	// Open Deployment details: Scale, Restart, Edit YAML, Delete must be hidden.
 	a.cluster.kind, a.cluster.deployment = kindDeployments, "d1"
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	for _, hidden := range []string{locales.KubeRestartOpen(), locales.KubeScaleApply(), locales.KubeResourceEdit(), locales.KubeResourceDelete()} {

@@ -50,7 +50,7 @@ func colimaSnapshot() *inventory.Snapshot {
 }
 
 func colimaEngine() docker.Engine {
-	return docker.Engine{Taken: time.Now(), Version: "27.5.1", OS: "Ubuntu 24.04.1 LTS", Arch: "aarch64", CPUs: 4, Memory: 8 << 30,
+	return docker.Engine{Taken: time.Unix(1_000_000, 0), Version: "27.5.1", OS: "Ubuntu 24.04.1 LTS", Arch: "aarch64", CPUs: 4, Memory: 8 << 30,
 		Containers: 8, Running: 4, Stopped: 4, Images: 23}
 }
 
@@ -90,6 +90,7 @@ func TestDockerEngineOpenAndBack(t *testing.T) {
 		t.Fatalf("first view = %d", a.engine.view)
 	}
 	a.engine.view = dockerOverview
+	a.NotifyAll()
 	tt.Frame()
 	screenshot(t, tt, "docker-engine")
 	for _, text := range []string{"Overview", "Containers", "Images", "Volumes", "Networks", "4 of 8 running", "Colima · Docker 27.5.1 · aarch64", "8.6 GB"} {
@@ -175,11 +176,13 @@ func TestDockerEngineSwitchContext(t *testing.T) {
 	a.Home = home
 	a.router.Push(dockerEnginePath("colima"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	w.got[0](colimaEngine(), nil)
 	tt.Advance(time.Second)
 	// The path's context select, as clicking it does.
 	a.engine.contextOpen = true
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(250 * time.Millisecond)
 	screenshot(t, tt, "docker-engine-context-popover")
@@ -209,6 +212,7 @@ func TestDockerEngineSwitchContext(t *testing.T) {
 	}
 	// Clicking All contexts navigates back to the Docker overview page.
 	a.engine.contextOpen = true
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click("All contexts"); err != nil {
 		t.Fatal(err)
@@ -274,6 +278,7 @@ func TestDockerEngineDown(t *testing.T) {
 	a.Home = home
 	a.router.Push(dockerEnginePath("orbstack"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	w.got[0](docker.Engine{}, &docker.Error{Text: "Cannot connect to the Docker daemon. Is the docker daemon running?"})
 	tt.Advance(time.Second)
@@ -300,6 +305,7 @@ func TestDockerEngineRemote(t *testing.T) {
 	a.Home = home
 	a.router.Push(dockerEnginePath("build-server"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if len(w.targets) != 0 || !tt.HasText("build-server is a remote context: Hearth opens local engines only.") {
 		t.Fatalf("watches %+v: %q", w.targets, tt.Texts())
@@ -313,6 +319,7 @@ func TestStopDocker(t *testing.T) {
 	a.WatchDocker = w.watch
 	a.router.Push(dockerEnginePath("colima"))
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	a.StopDocker()
 	if len(w.running()) != 0 {

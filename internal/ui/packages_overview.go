@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/cleanup"
@@ -13,8 +14,7 @@ import (
 	"github.com/Blinks44/hearth/locales"
 )
 
-func (a *App) packagesOverviewView(c *ui.Context, m inventory.PackageManager, orphans []inventory.SystemPackage) {
-	pal := Colors(c.Theme())
+func (a *App) packagesOverviewView(m inventory.PackageManager, orphans []inventory.SystemPackage) {
 	partial := m.Unlisted && !m.UpdatesFetched.IsZero()
 	failed := pkgProbeFailed(m)
 	installedCount := strconv.Itoa(len(m.Packages))
@@ -65,67 +65,68 @@ func (a *App) packagesOverviewView(c *ui.Context, m inventory.PackageManager, or
 			unusedCaption = locales.PkgUnusedDepsCount(len(orphans))
 		}
 	}
-	ui.Row(c).Gap(12).AlignItems(ui.Stretch).Children(func() {
-		overviewStat(c, locales.PkgViewPackages(), installedCount, func() {
-			dockerOverviewCaption(c, pkgCaption, pal.TextFaint)
+	ui.Row().Style(s.Gap(12), s.Align(s.Stretch)).Children(func() {
+		overviewStat(locales.PkgViewPackages(), installedCount, func() {
+			dockerOverviewCaption(pkgCaption, pal.TextFaint)
 		})
-		overviewStat(c, locales.PkgViewUpdates(), updateCount, func() {
+		overviewStat(locales.PkgViewUpdates(), updateCount, func() {
 			color := pal.TextFaint
 			if updates > 0 || (failed && !m.UpdatesKnown) {
 				color = pal.WarningText
 			}
-			dockerOverviewCaption(c, updateCaption, color)
+			dockerOverviewCaption(updateCaption, color)
 		})
-		overviewStat(c, locales.PkgUnusedDeps(), unusedVal, func() {
-			dockerOverviewCaption(c, unusedCaption, pal.TextFaint)
+		overviewStat(locales.PkgUnusedDeps(), unusedVal, func() {
+			dockerOverviewCaption(unusedCaption, pal.TextFaint)
 		})
-		overviewStat(c, locales.PkgDiskCard(), diskVal, func() {
-			dockerOverviewCaption(c, diskCaption, pal.TextFaint)
+		overviewStat(locales.PkgDiskCard(), diskVal, func() {
+			dockerOverviewCaption(diskCaption, pal.TextFaint)
 		})
 	})
 	if failed {
-		a.pkgProbeBanner(c, m)
+		a.pkgProbeBanner(m)
 	}
 	if m.Unlisted && !partial {
-		infoBanner(c, locales.PkgWingetLocal(), nil)
+		infoBanner(locales.PkgWingetLocal(), nil)
 	} else if !m.UpdatesKnown && !partial && !failed {
-		infoBanner(c, packageUpdatesNote(m.ID, a.VersionLists), nil)
+		infoBanner(packageUpdatesNote(m.ID, a.VersionLists), nil)
 	}
-	columns(c, 14, func() {
-		a.packagesOverviewAttention(c, m, updates, orphans)
-		a.packagesOverviewDisk(c, m, disk, hasDisk)
+	columns(14, func() {
+		a.packagesOverviewAttention(m, updates, orphans)
+		a.packagesOverviewDisk(m, disk, hasDisk)
 	}, func() {
-		a.packagesStatusCard(c, m, updates)
+		a.packagesStatusCard(m, updates)
 		if len(m.Settings) > 0 {
-			listCard(c, locales.PkgSettings(), m.Name, func() {
+			listCard(locales.PkgSettings(), m.Name, func() {
 				for _, setting := range m.Settings {
-					cardNote(c, setting)
+					cardNote(setting)
 				}
 			})
 		}
 		if m.ID == "brew" {
-			listCard(c, "Taps", "brew tap", func() {
+			listCard("Taps", "brew tap", func() {
 				for _, tap := range m.Taps {
 					tapName := tap
-					navListRow(c, "tap:"+tapName, tapName, "", locales.PkgTapFilterPrefix(tapName), func() {
+					navListRow("tap:"+tapName, tapName, "", locales.PkgTapFilterPrefix(tapName), func() {
 						a.packageTapFilter = tapName
 						a.packageTab = 0
 						a.pkg.view = pkgViewPackages
 						a.pkg.detailKey = ""
+						a.NotifyScan()
 					})
 				}
 				if len(m.Taps) == 0 {
-					cardNote(c, locales.PkgNoTaps())
+					cardNote(locales.PkgNoTaps())
 				}
 			})
 		}
 		if services := packageServices(a.Snapshot, m.ID); len(services) > 0 {
-			listCard(c, locales.DatabaseServices(), strconv.Itoa(len(services)), func() {
+			listCard(locales.DatabaseServices(), strconv.Itoa(len(services)), func() {
 				for _, server := range services {
-					status, _ := databaseStatus(c, server.Status)
-					listRow(c.Key("ov-svc:"+server.Service), server.Service, false, status, func() {})
+					status, _ := databaseStatus(server.Status)
+					listRow(server.Service, false, status, func() {})
 				}
-				navListRow(c, "pkg-ov-databases", locales.DatabasesTitle(), locales.PkgMaintenanceDatabasesCaption(), locales.DatabasesTitle(), func() {
+				navListRow("pkg-ov-databases", locales.DatabasesTitle(), locales.PkgMaintenanceDatabasesCaption(), locales.DatabasesTitle(), func() {
 					a.router.Push("/tools/databases")
 				})
 			})
@@ -133,61 +134,61 @@ func (a *App) packagesOverviewView(c *ui.Context, m inventory.PackageManager, or
 	})
 }
 
-func (a *App) packagesOverviewAttention(c *ui.Context, m inventory.PackageManager, updates int, orphans []inventory.SystemPackage) {
-	pal := Colors(c.Theme())
-	listCard(c, locales.AttentionTitle(), "", func() {
+func (a *App) packagesOverviewAttention(m inventory.PackageManager, updates int, orphans []inventory.SystemPackage) {
+	listCard(locales.AttentionTitle(), "", func() {
 		any := false
 		if pkgProbeFailed(m) {
 			any = true
-			a.pkgProbeAttentionRow(c, "ov-attn-probe", "ov-attn-retry", m)
+			a.pkgProbeAttentionRow("ov-attn-probe", "ov-attn-retry", m)
 		}
 		if updates > 0 {
 			any = true
 			if p, ok := a.packagePlan(ops.PackageUpgrade, m, upgradable(m)); m.ID == "pacman" && ok {
-				listRow(c.Key("ov-attn-updates"), locales.PkgAttentionUpdates(updates), false, locales.PkgAttentionUpdatesCaption(), func() {
-					ui.Button(c.Key("ov-pacman-upgrade"), locales.PkgUpgradeSystem()).Shrink(0).OnClick(func() { a.Propose(p) })
+				listRow(locales.PkgAttentionUpdates(updates), false, locales.PkgAttentionUpdatesCaption(), func() {
+					ui.Button(locales.PkgUpgradeSystem()).Key("ov-pacman-upgrade").Style(s.NoShrink(true)).OnClick(func() { a.Propose(p) })
 				})
 			} else {
-				navListRow(c, "ov-attn-updates", locales.PkgAttentionUpdates(updates), locales.PkgAttentionUpdatesCaption(), locales.PkgReviewUpdates(), func() {
+				navListRow("ov-attn-updates", locales.PkgAttentionUpdates(updates), locales.PkgAttentionUpdatesCaption(), locales.PkgReviewUpdates(), func() {
 					a.pkg.view = pkgViewUpdates
 					a.pkg.detailKey = ""
+					a.NotifyScan()
 				})
 			}
 			if updates > 1 && choosable(m) {
-				ui.Box(c).Padding(10, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-					warningRow(c, locales.PkgUpgradeAllWarning(updates))
+				ui.Box().Style(s.Padding(10, 14), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+					toolNote(locales.PkgUpgradeAllWarning(updates))
 				})
 			}
 		}
 		if len(orphans) > 0 {
 			any = true
 			if plan, ok := ops.PackageAutoremovePlan(m, orphans, a.reread(m)); ok {
-				listRow(c.Key("ov-attn-unused"), locales.PkgAttentionUnused(len(orphans)), false, locales.PkgAttentionUnusedCaption(), func() {
-					ui.Button(c.Key("ov-autoremove"), locales.PkgAutoremoveAction()).Shrink(0).OnClick(func() { a.Propose(plan) })
+				listRow(locales.PkgAttentionUnused(len(orphans)), false, locales.PkgAttentionUnusedCaption(), func() {
+					ui.Button(locales.PkgAutoremoveAction()).Key("ov-autoremove").Style(s.NoShrink(true)).OnClick(func() { a.Propose(plan) })
 				})
 			} else {
-				navListRow(c, "ov-attn-unused", locales.PkgAttentionUnused(len(orphans)), locales.PkgAttentionUnusedCaption(), locales.PkgReviewUpdates(), func() {
+				navListRow("ov-attn-unused", locales.PkgAttentionUnused(len(orphans)), locales.PkgAttentionUnusedCaption(), locales.PkgReviewUpdates(), func() {
 					a.pkg.view = pkgViewDependencies
 					a.pkg.depsFilter = 1
 					a.pkg.detailKey = ""
+					a.NotifyScan()
 				})
 			}
 		}
 		if !any {
-			cardNote(c, locales.PkgNoAttention())
+			cardNote(locales.PkgNoAttention())
 		}
 	})
 }
 
-func (a *App) packagesOverviewDisk(c *ui.Context, m inventory.PackageManager, total inventory.Usage, hasDisk bool) {
-	pal := Colors(c.Theme())
+func (a *App) packagesOverviewDisk(m inventory.PackageManager, total inventory.Usage, hasDisk bool) {
 	aside := ""
 	if hasDisk {
 		aside = formatUsage(total)
 	}
-	listCard(c, locales.PkgDiskCard(), aside, func() {
+	listCard(locales.PkgDiskCard(), aside, func() {
 		if !hasDisk || total.Bytes <= 0 {
-			cardNote(c, locales.PkgDiskNoSize())
+			cardNote(locales.PkgDiskNoSize())
 		} else {
 			type sizedPkg struct {
 				pkg   inventory.SystemPackage
@@ -205,48 +206,49 @@ func (a *App) packagesOverviewDisk(c *ui.Context, m inventory.PackageManager, to
 			limit := min(len(sized), 5)
 			for _, item := range sized[:limit] {
 				pkg := item.pkg
-				ui.Column(c.Key("ov-disk-"+packageKey(pkg))).Gap(5).Padding(8, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-						clipped(c, pkg.Name).Font(FontMono).FontSize(12).Grow(1).MinWidth(0)
-						ui.Text(c, formatUsage(item.usage)).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+				ui.Column().Key("ov-disk-"+packageKey(pkg)).Style(s.Gap(5), s.Padding(8, 14), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+					ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+						clipped(pkg.Name).Style(s.Font(FontMono), s.FontSize(12), s.Grow(1), s.MinWidth(0))
+						ui.Text(formatUsage(item.usage)).Style(s.Font(FontMono), s.FontSize(11.5), s.TextColor(pal.TextFaint), s.SingleLine(true))
 					})
-					requestBar(c, float64(item.usage.Bytes)/float64(total.Bytes), pal.InfoText)
+					requestBar(float64(item.usage.Bytes)/float64(total.Bytes), pal.InfoText)
 				})
 			}
 		}
-		navListRow(c, "pkg-ov-cleanup", locales.PkgOpenCleanup(), locales.PkgMaintenanceCleanupCaption(), locales.PkgOpenCleanup(), func() {
+		navListRow("pkg-ov-cleanup", locales.PkgOpenCleanup(), locales.PkgMaintenanceCleanupCaption(), locales.PkgOpenCleanup(), func() {
 			if idx := slices.Index(cleanupGroups, cleanup.Caches); idx >= 0 {
 				a.cleanupTab = idx + 1
 			} else {
 				a.cleanupTab = 0
 			}
 			a.cleanupFilter = ""
+			a.Notify()
 			a.router.Push(cleanupPage)
 		})
 	})
 }
 
-func (a *App) packagesStatusCard(c *ui.Context, m inventory.PackageManager, _ int) {
+func (a *App) packagesStatusCard(m inventory.PackageManager, _ int) {
 	statusAside := ""
 	if !ops.PackageManaged(m.ID) {
 		statusAside = locales.PkgReadOnlyLabel()
 	}
-	listCard(c, locales.PkgStatus(), statusAside, func() {
+	listCard(locales.PkgStatus(), statusAside, func() {
 		ver := cmp.Or(m.Version, locales.UnknownVersion())
-		listRow(c.Key("ov-status-bin"), m.Name+" · "+ver, false, tilde(m.Path, a.Home), func() {
-			a.pathActions(c, "pkg-mgr-path", m.Path)
+		listRow(m.Name+" · "+ver, false, tilde(m.Path, a.Home), func() {
+			a.pathActions("pkg-mgr-path", m.Path)
 		})
 		if m.Prefix != "" && m.Prefix != m.Path {
-			listRow(c.Key("ov-status-prefix"), locales.PkgDetailPath(), false, tilde(m.Prefix, a.Home), func() {
-				a.pathActions(c, "pkg-mgr-prefix", m.Prefix)
+			listRow(locales.PkgDetailPath(), false, tilde(m.Prefix, a.Home), func() {
+				a.pathActions("pkg-mgr-prefix", m.Prefix)
 			})
 		}
 		if !ops.PackageManaged(m.ID) {
-			cardNote(c, locales.PkgReadOnly())
+			cardNote(locales.PkgReadOnly())
 		}
-		cardNote(c, locales.PkgCachedNote())
+		cardNote(locales.PkgCachedNote())
 		if !m.UpdatesFetched.IsZero() {
-			cardNote(c, locales.VersionsAsOf(m.UpdatesFetched))
+			cardNote(locales.VersionsAsOf(m.UpdatesFetched))
 		}
 	})
 }

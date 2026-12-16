@@ -22,7 +22,7 @@ func (h *appHost) wireDocker() {
 		ctx, cancel := context.WithCancel(h.dockerCtx)
 		h.dockerWG.Go(func() {
 			docker.Watch(ctx, run.Exec{}, env, t, overview, func(e docker.Engine, err error) {
-				h.win.Update(func() { got(e, err) })
+				h.updateDocker(func() { got(e, err) })
 			})
 		})
 		return cancel
@@ -33,7 +33,7 @@ func (h *appHost) wireDocker() {
 		ctx, cancel := context.WithCancel(h.dockerCtx)
 		h.dockerWG.Go(func() {
 			docker.WatchContainers(ctx, run.Exec{}, env, t, func(items []docker.Container, err, statsErr error) {
-				h.win.Update(func() { got(items, err, statsErr) })
+				h.updateDocker(func() { got(items, err, statsErr) })
 			})
 		})
 		return cancel
@@ -44,7 +44,7 @@ func (h *appHost) wireDocker() {
 		ctx, cancel := context.WithCancel(h.dockerCtx)
 		h.dockerWG.Go(func() {
 			docker.WatchResources(ctx, run.Exec{}, env, t, kind, func(items []docker.Resource, err, sizeErr error) {
-				h.win.Update(func() { got(items, err, sizeErr) })
+				h.updateDocker(func() { got(items, err, sizeErr) })
 			})
 		})
 		return cancel
@@ -55,7 +55,7 @@ func (h *appHost) wireDocker() {
 		ctx, cancel := context.WithCancel(h.dockerCtx)
 		h.dockerWG.Go(func() {
 			docker.WatchImages(ctx, run.Exec{}, env, t, func(items []docker.Image, err error) {
-				h.win.Update(func() { got(items, err) })
+				h.updateDocker(func() { got(items, err) })
 			})
 		})
 		return cancel
@@ -76,7 +76,7 @@ func (h *appHost) wireDocker() {
 			if ctx.Err() != nil {
 				return
 			}
-			h.win.Update(func() {
+			h.updateDocker(func() {
 				if ctx.Err() == nil {
 					done(results, err)
 				}
@@ -93,7 +93,7 @@ func (h *appHost) wireDocker() {
 			if ctx.Err() != nil {
 				return
 			}
-			h.win.Update(func() {
+			h.updateDocker(func() {
 				if ctx.Err() == nil {
 					done(tags, err)
 				}
@@ -107,7 +107,7 @@ func (h *appHost) wireDocker() {
 		ctx, cancel := context.WithCancel(h.dockerCtx)
 		h.dockerWG.Go(func() {
 			d, err := docker.ReadContainerDetail(ctx, run.Exec{}, env, t, id)
-			h.win.Update(func() {
+			h.updateDocker(func() {
 				if ctx.Err() == nil {
 					done(d, err)
 				}
@@ -125,7 +125,7 @@ func (h *appHost) wireDocker() {
 				clear(value)
 				return
 			}
-			h.win.Update(func() {
+			h.updateDocker(func() {
 				if ctx.Err() != nil {
 					clear(value)
 					return
@@ -142,7 +142,7 @@ func (h *appHost) wireDocker() {
 		h.dockerWG.Go(func() {
 			err := l.Stream(ctx, run.CombinedLines, env, func(batch []containerlog.LogLine) {
 				if ctx.Err() == nil {
-					h.win.Update(func() {
+					h.updateDocker(func() {
 						if ctx.Err() == nil {
 							got(batch)
 						}
@@ -150,7 +150,7 @@ func (h *appHost) wireDocker() {
 				}
 			})
 			if ctx.Err() == nil {
-				h.win.Update(func() {
+				h.updateDocker(func() {
 					if ctx.Err() == nil {
 						done(err)
 					}
@@ -168,15 +168,15 @@ func (h *appHost) wireDocker() {
 			if err == nil {
 				err = run.OpenTerminal(ctx, run.Exec{}, terminal, cmd.Args, cmd.Env, env.Get("PATH"), env.Get("KUBECONFIG"), hint, "DOCKER_CONTEXT=")
 			}
-			h.win.Update(func() { done(err) })
+			h.updateDocker(func() { done(err) })
 		}()
 	}
 
 	a.StartDockerExec = func(spec docker.ExecSpec, onData func([]byte), onExit func(error)) (termbuf.ExecHandle, error) {
 		return docker.StartExec(context.Background(), spec, func(chunk []byte) {
-			h.win.Update(func() { onData(chunk) })
+			h.updateDocker(func() { onData(chunk) })
 		}, func(err error) {
-			h.win.Update(func() { onExit(err) })
+			h.updateDocker(func() { onExit(err) })
 		})
 	}
 
@@ -184,7 +184,7 @@ func (h *appHost) wireDocker() {
 		env, terminal, hint := h.scanner.Terminal(), a.Terminal, locales.KubeShellCloseHint()
 		go func() {
 			err := run.OpenTerminal(context.Background(), run.Exec{}, terminal, argv, env, env.Get("PATH"), "", hint)
-			h.win.Update(func() { done(err) })
+			h.updateDocker(func() { done(err) })
 		}()
 	}
 
@@ -197,7 +197,7 @@ func (h *appHost) wireDocker() {
 
 func (h *appHost) refreshDocker() {
 	h.scanner.Refresh([]string{"docker", "databases"}, func(states []inventory.ToolState) {
-		h.win.Update(func() {
+		h.updateDocker(func() {
 			if h.app.Snapshot == nil {
 				return
 			}

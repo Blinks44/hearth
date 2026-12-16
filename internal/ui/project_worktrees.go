@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -44,6 +45,7 @@ func (a *App) SetWorktrees(dir string, wts []projects.Worktree) {
 		a.worktreesByDir = map[string][]projects.Worktree{}
 	}
 	a.worktreesByDir[store.ProjectPathKey(dir)] = slices.Clone(wts)
+	a.Notify()
 }
 
 func (a *App) worktreesFor(dir string) ([]projects.Worktree, bool) {
@@ -102,10 +104,12 @@ func (a *App) refreshWorktrees(dir string, enrich bool) {
 	}
 	a.worktreesLoading[key] = true
 	a.worktreesErr[key] = ""
+	a.Notify()
 	a.LoadWorktrees(dir, enrich, func(wts []projects.Worktree, err error) {
 		delete(a.worktreesLoading, key)
 		if err != nil {
 			a.worktreesErr[key] = err.Error()
+			a.Notify()
 			return
 		}
 		delete(a.worktreesErr, key)
@@ -114,6 +118,14 @@ func (a *App) refreshWorktrees(dir string, enrich bool) {
 }
 
 func (a *App) openNewWorktreeDialog(p projects.Project) {
+	a.openNewWorktreeDialogBranch(p, "")
+}
+
+func (a *App) openWorktreeForBranch(p projects.Project, branch string) {
+	a.openNewWorktreeDialogBranch(p, strings.TrimSpace(branch))
+}
+
+func (a *App) openNewWorktreeDialogBranch(p projects.Project, prefillBranch string) {
 	defaultBase := ""
 	if p.Git != nil {
 		defaultBase = p.Git.Branch
@@ -126,19 +138,25 @@ func (a *App) openNewWorktreeDialog(p projects.Project) {
 		baseBranch: defaultBase,
 		copyEnv:    hasEnv,
 	}
-	if defaultBase != "" {
+	if prefillBranch != "" {
+		st.mode = 1
+		st.existingBranch = prefillBranch
+		st.branches = []string{prefillBranch}
+	} else if defaultBase != "" {
 		st.branches = []string{defaultBase}
 	}
 	a.worktreeDlg = st
 	if a.ListProjectGitBranches != nil {
 		st.branchesLoading = true
 		dir := p.Dir
+		a.Notify()
 		a.ListProjectGitBranches(dir, func(list projects.GitBranchList, err error) {
 			if a.worktreeDlg != st {
 				return
 			}
 			st.branchesLoading = false
 			if err != nil {
+				a.Notify()
 				return
 			}
 			var names []string
@@ -174,8 +192,11 @@ func (a *App) openNewWorktreeDialog(p projects.Project) {
 					}
 				}
 			}
+			a.Notify()
 		})
+		return
 	}
+	a.Notify()
 }
 
 func (a *App) worktreePorts(wtPath string) []string {
@@ -229,124 +250,130 @@ func (a *App) worktreeAgents(wtPath string) []inventory.ActiveAgentSession {
 	return out
 }
 
-func (a *App) projectWorktreesTab(c *ui.Context, p projects.Project) {
-	t := c.Theme()
-	pal := Colors(t)
-
+func (a *App) projectWorktreesTab(p projects.Project) {
 	if p.Git == nil {
-		listCard(c, locales.WorktreesTitle(), "", func() {
-			cardNote(c, locales.WorktreeNotGit())
+		listCard(locales.WorktreesTitle(), "", func() {
+			cardNote(locales.WorktreeNotGit())
 		})
 		return
 	}
 
-	a.ensureWorktreesLoaded(p.Dir, true)
-	key := store.ProjectPathKey(p.Dir)
-	wts, hasData := a.worktreesFor(p.Dir)
-	loading := a.worktreesLoading[key]
-	errText := a.worktreesErr[key]
-
-	hasPrunable := slices.ContainsFunc(wts, func(w projects.Worktree) bool { return w.Prunable })
-	hasCleanupWorktree := hasPrunable
-	if !hasCleanupWorktree && a.Sizes != nil {
-		for _, cw := range a.Sizes.Worktrees {
-			if store.ProjectPathKey(cw.RepoDir) == key {
-				hasCleanupWorktree = true
-				break
-			}
-		}
-	}
-
-	ui.Column(c.Key("project-worktrees-card")).Radius(12).Clip().Background(t.Background).
-		BorderWidth(1).BorderColor(pal.Divider).Children(func() {
-		// Card Header
-		ui.Row(c).Gap(8).Padding(12, 16).AlignItems(ui.Center).Wrap().Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, locales.WorktreesTitle()).FontSize(14).FontWeight(600).SingleLine()
-					if len(wts) > 0 {
-						ui.Text(c, strconv.Itoa(len(wts))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint)
-					}
-				})
-				ui.Text(c, locales.WorktreesSubtitle()).FontSize(12).TextColor(t.TextMuted)
-			})
-			if a.LoadWorktrees != nil {
-				iconButton(c.Key("wt-refresh"), "refresh-cw", locales.PortsRefresh()).Disabled(loading).OnClick(func() {
-					a.refreshWorktrees(p.Dir, true)
-				})
-			}
-			if hasPrunable && a.BuildPlan != nil {
-				ui.Button(c.Key("wt-prune"), locales.WorktreePruneBtn()).Height(controlHeight).OnClick(func() {
-					repoDir := p.Dir
-					a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
-						return ops.PruneWorktreesPlan(projects.GitBinary(env), env, repoDir)
-					}, a.proposeThen(func() {
-						a.refreshWorktrees(repoDir, true)
-					}))
-				})
-			}
-			if a.BuildPlan != nil {
-				ui.PrimaryButton(c.Key("wt-new"), locales.WorktreeNewBtn()).Height(controlHeight).OnClick(func() {
-					a.openNewWorktreeDialog(p)
-				})
-			}
+	ui.Effect(func() {
+		ui.Untrack(func() struct{} {
+			a.ensureWorktreesLoaded(p.Dir, true)
+			return struct{}{}
 		})
+	})
 
-		if errText != "" {
-			ui.Row(c).Gap(8).Padding(10, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
-				Background(pal.WarningSoft).AlignItems(ui.Center).Children(func() {
-				ui.Icon(c, Icon("triangle-alert")).Size(14, 14).TextColor(pal.WarningText)
-				ui.Text(c, errText).FontSize(12).TextColor(pal.WarningText).Grow(1).MinWidth(0)
-			})
+	isNarrow := narrowReader()
+	ui.Dynamic(func() {
+		a.readGeneral()
+		a.readSnap()
+		a.readAI()
+		compact := isNarrow()
+
+		key := store.ProjectPathKey(p.Dir)
+		wts, hasData := a.worktreesFor(p.Dir)
+		loading := a.worktreesLoading[key]
+		errText := a.worktreesErr[key]
+
+		hasPrunable := slices.ContainsFunc(wts, func(w projects.Worktree) bool { return w.Prunable })
+		hasCleanupWorktree := hasPrunable
+		if !hasCleanupWorktree && a.Sizes != nil {
+			for _, cw := range a.Sizes.Worktrees {
+				if store.ProjectPathKey(cw.RepoDir) == key {
+					hasCleanupWorktree = true
+					break
+				}
+			}
 		}
 
-		if loading && !hasData {
-			cardNote(c, locales.Loading())
-			return
-		}
-		if len(wts) == 0 {
-			cardNote(c, locales.WorktreeEmpty())
-			return
-		}
-
-		// Column header row (desktop layout)
-		compact := narrow(c)
-		if !compact {
-			ui.Row(c).Gap(12).Padding(8, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
-				Background(t.Background).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, locales.WorktreeColBranch()).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Width(175)
-				ui.Text(c, locales.WorktreeColPath()).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
-				ui.Text(c, locales.WorktreeColStatus()).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Width(135)
-				ui.Text(c, locales.WorktreeColActivity()).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Width(155)
-				ui.Text(c, locales.WorktreeColArtifacts()).FontSize(11).FontWeight(600).TextColor(pal.TextFaint).Width(84)
-				ui.Box(c).Width(128).Height(1)
-			})
-		}
-
-		for idx, w := range wts {
-			wt := w
-			rowKey := "wt-row-" + strconv.Itoa(idx)
-			a.worktreeRow(c, p, wt, rowKey, compact)
-		}
-
-		if hasCleanupWorktree {
-			ui.Row(c).Gap(10).Padding(10, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
-				Background(t.Background).AlignItems(ui.Center).Children(func() {
-				ui.Icon(c, Icon("brush-cleaning")).Size(14, 14).TextColor(t.TextMuted)
-				ui.Text(c, locales.WorktreeCleanupHint()).FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
-				pageLinkAction(c, "wt-open-cleanup", locales.WorktreeOpenCleanup(), func() {
-					a.cleanupTab = 0
-					a.router.Push(cleanupPage)
+		ui.Column().Key("project-worktrees-section").Style(style.Gap(10)).Children(func() {
+			// Section toolbar above the table island
+			ui.Row().Style(style.Gap(8), style.Padding(0, 2), style.Align(style.Center), style.Wrap(true)).Children(func() {
+				ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+					ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+						ui.Text(locales.WorktreesTitle()).Style(style.FontSize(14), style.FontWeight(600), style.SingleLine(true))
+						if len(wts) > 0 {
+							ui.Text(strconv.Itoa(len(wts))).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(pal.TextFaint))
+						}
+					})
+					ui.Text(locales.WorktreesSubtitle()).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted))
 				})
+				if a.LoadWorktrees != nil {
+					iconButton("refresh-cw", locales.PortsRefresh()).Disabled(loading).OnClick(func() {
+						a.refreshWorktrees(p.Dir, true)
+					})
+				}
+				if hasPrunable && a.BuildPlan != nil {
+					ui.Button(locales.WorktreePruneBtn()).Key("wt-prune").Style(style.Height(controlHeight)).OnClick(func() {
+						repoDir := p.Dir
+						a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+							return ops.PruneWorktreesPlan(projects.GitBinary(env), env, repoDir)
+						}, a.proposeThen(func() {
+							a.refreshWorktrees(repoDir, true)
+						}))
+					})
+				}
+				if a.BuildPlan != nil {
+					ui.PrimaryButton(locales.WorktreeNewBtn()).Key("wt-new").Style(style.Height(controlHeight)).OnClick(func() {
+						a.openNewWorktreeDialog(p)
+					})
+				}
 			})
-		}
+
+			ui.Column().Key("project-worktrees-card").Style(style.Radius(12), style.Overflow(style.Clip), style.Background(style.Palette.Background), style.BorderWidth(1), style.BorderColor(pal.Divider)).Children(func() {
+				if errText != "" {
+					ui.Row().Style(style.Gap(8), style.Padding(10, 16), style.BorderColor(pal.Line), style.Background(pal.WarningSoft), style.Align(style.Center), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+						ui.Icon(Icon("triangle-alert")).Style(style.Width(14), style.Height(14), style.TextColor(pal.WarningText))
+						ui.Text(errText).Style(style.FontSize(12), style.TextColor(pal.WarningText), style.Grow(1), style.MinWidth(0))
+					})
+				}
+
+				if loading && !hasData {
+					cardNote(locales.Loading())
+					return
+				}
+				if len(wts) == 0 {
+					cardNote(locales.WorktreeEmpty())
+					return
+				}
+
+				// Column header row (desktop layout)
+				if !compact {
+					ui.Row().Style(style.Gap(12), style.Padding(9, 16), style.Background(style.Palette.Background), style.Align(style.Center)).Children(func() {
+						ui.Text(locales.WorktreeColBranch()).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(pal.TextFaint), style.Width(175))
+						ui.Text(locales.WorktreeColPath()).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(pal.TextFaint), style.Grow(1), style.MinWidth(0))
+						ui.Text(locales.WorktreeColStatus()).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(pal.TextFaint), style.Width(135))
+						ui.Text(locales.WorktreeColActivity()).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(pal.TextFaint), style.Width(155))
+						ui.Text(locales.WorktreeColArtifacts()).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(pal.TextFaint), style.Width(84))
+						ui.Box().Style(style.Width(128), style.Height(1))
+					})
+				}
+
+				for idx, w := range wts {
+					wt := w
+					rowKey := "wt-row-" + strconv.Itoa(idx)
+					a.worktreeRow(p, wt, rowKey, compact)
+				}
+
+				if hasCleanupWorktree {
+					ui.Row().Style(style.Gap(10), style.Padding(10, 16), style.BorderColor(pal.Line), style.Background(style.Palette.Background), style.Align(style.Center), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+						ui.Icon(Icon("brush-cleaning")).Style(style.Width(14), style.Height(14), style.TextColor(style.Palette.TextMuted))
+						ui.Text(locales.WorktreeCleanupHint()).Style(style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0))
+						pageLinkAction("wt-open-cleanup", locales.WorktreeOpenCleanup(), func() {
+							a.cleanupTab = 0
+							a.Notify()
+							a.Go(cleanupPage)
+						})
+					})
+				}
+			})
+		})
 	})
 }
 
-func (a *App) worktreeRow(c *ui.Context, p projects.Project, wt projects.Worktree, rowKey string, compact bool) {
-	t := c.Theme()
-	pal := Colors(t)
-
+func (a *App) worktreeRow(p projects.Project, wt projects.Worktree, rowKey string, compact bool) {
 	branchLabel := wt.Branch
 	if branchLabel == "" {
 		if wt.HEAD != "" && len(wt.HEAD) >= 7 {
@@ -357,21 +384,21 @@ func (a *App) worktreeRow(c *ui.Context, p projects.Project, wt projects.Worktre
 	}
 
 	renderBranch := func() {
-		ui.Column(c).Gap(4).Children(func() {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				ui.Icon(c, Icon("git-branch")).Size(13, 13).TextColor(t.TextMuted)
-				clipped(c, branchLabel).Font(FontMono).FontSize(12.5).FontWeight(500).Grow(1).MinWidth(0)
+		ui.Column().Style(style.Gap(4)).Children(func() {
+			ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+				ui.Icon(Icon("git-branch")).Style(style.Width(13), style.Height(13), style.TextColor(style.Palette.TextMuted))
+				clipped(branchLabel).Style(style.Font(FontMono), style.FontSize(12.5), style.FontWeight(500), style.Grow(1), style.MinWidth(0))
 			})
 			if wt.Main || wt.Locked || wt.Prunable {
-				ui.Row(c).Gap(4).Wrap().Children(func() {
+				ui.Row().Style(style.Gap(4), style.Wrap(true)).Children(func() {
 					if wt.Main {
-						aiTag(c, locales.WorktreeMainBadge(), pal.Subtle, t.TextMuted)
+						aiTag(locales.WorktreeMainBadge(), pal.Subtle, style.Palette.TextMuted)
 					}
 					if wt.Locked {
-						aiTag(c, locales.WorktreeLockedBadge(), pal.WarningSoft, pal.WarningText)
+						aiTag(locales.WorktreeLockedBadge(), pal.WarningSoft, pal.WarningText)
 					}
 					if wt.Prunable {
-						aiTag(c, locales.WorktreePrunableBadge(), pal.DangerSoft, pal.DangerText)
+						aiTag(locales.WorktreePrunableBadge(), pal.DangerSoft, pal.DangerText)
 					}
 				})
 			}
@@ -381,13 +408,13 @@ func (a *App) worktreeRow(c *ui.Context, p projects.Project, wt projects.Worktre
 	renderStatus := func() {
 		switch {
 		case wt.Prunable:
-			chip(c, t.Danger, pal.DangerSoft, pal.DangerText, locales.WorktreePrunableBadge())
+			chip(style.Palette.Danger, pal.DangerSoft, pal.DangerText, locales.WorktreePrunableBadge())
 		case wt.Dirty:
 			count := wt.Modified
 			if count <= 0 {
 				count = 1
 			}
-			chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.WorktreeStatusDirty(count))
+			chip(style.Palette.Warning, pal.WarningSoft, pal.WarningText, locales.WorktreeStatusDirty(count))
 		case wt.StatusChecked:
 			lbl := locales.WorktreeStatusClean()
 			if wt.Ahead > 0 || wt.Behind > 0 {
@@ -400,9 +427,9 @@ func (a *App) worktreeRow(c *ui.Context, p projects.Project, wt projects.Worktre
 				}
 				lbl = lbl + " · " + strings.Join(ab, " ")
 			}
-			chip(c, t.Success, pal.SuccessSoft, pal.SuccessText, lbl)
+			chip(style.Palette.Success, pal.SuccessSoft, pal.SuccessText, lbl)
 		default:
-			ui.Text(c, "-").FontSize(12).TextColor(pal.TextFaint)
+			ui.Text("-").Style(style.FontSize(12), style.TextColor(pal.TextFaint))
 		}
 	}
 
@@ -410,10 +437,10 @@ func (a *App) worktreeRow(c *ui.Context, p projects.Project, wt projects.Worktre
 		ports := a.worktreePorts(wt.Path)
 		agents := a.worktreeAgents(wt.Path)
 		if len(ports) == 0 && len(agents) == 0 {
-			ui.Text(c, locales.WorktreeActivityIdle()).FontSize(12).TextColor(pal.TextFaint)
+			ui.Text(locales.WorktreeActivityIdle()).Style(style.FontSize(12), style.TextColor(pal.TextFaint))
 			return
 		}
-		ui.Row(c).Gap(4).Wrap().AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Gap(4), style.Wrap(true), style.Align(style.Center)).Children(func() {
 			for i, ag := range agents {
 				session := ag
 				name := agentTitle(session.Agent)
@@ -421,28 +448,26 @@ func (a *App) worktreeRow(c *ui.Context, p projects.Project, wt projects.Worktre
 					name = session.Agent
 				}
 				tip := locales.WorktreeAgentTooltip(name)
-				ui.ButtonBase(c.Key(rowKey+"-ag-"+strconv.Itoa(i))).Row().Gap(4).Padding(2, 7).Radius(999).
-					AlignItems(ui.Center).Background(pal.SuccessSoft).Label(tip).Tooltip(tip).
+				ui.ButtonBase().Key(rowKey+"-ag-"+strconv.Itoa(i)).Style(style.Direction(style.Horizontal), style.Gap(4), style.Padding(2, 7), style.Radius(999), style.Align(style.Center), style.Background(pal.SuccessSoft)).Label(tip).Tooltip(tip).
 					OnClick(func() {
 						if slices.ContainsFunc(a.agents(), func(x inventory.Agent) bool { return x.ID == session.Agent }) {
-							a.router.Push(agentPath(session.Agent))
+							a.Go(agentPath(session.Agent))
 						} else {
-							a.router.Push("/ai/agents")
+							a.Go("/ai/agents")
 						}
 					}).Children(func() {
-					ui.Box(c).Size(6, 6).Radius(3).Background(t.Success)
-					ui.Text(c, name).FontSize(11).FontWeight(500).TextColor(pal.SuccessText).SingleLine()
-					ui.Icon(c, Icon("arrow-up-right")).Size(11, 11).TextColor(pal.SuccessText)
+					ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(style.Palette.Success))
+					ui.Text(name).Style(style.FontSize(11), style.FontWeight(500), style.TextColor(pal.SuccessText), style.SingleLine(true))
+					ui.Icon(Icon("arrow-up-right")).Style(style.Width(11), style.Height(11), style.TextColor(pal.SuccessText))
 				})
 			}
 			for i, port := range ports {
 				pt := port
-				ui.ButtonBase(c.Key(rowKey+"-port-"+strconv.Itoa(i))).Padding(2, 6).Radius(6).
-					Background(pal.Subtle).BorderWidth(1).BorderColor(pal.Line).
+				ui.ButtonBase().Key(rowKey+"-port-"+strconv.Itoa(i)).Style(style.Padding(2, 6), style.Radius(6), style.Background(pal.Subtle), style.BorderWidth(1), style.BorderColor(pal.Line)).
 					Label(pt).OnClick(func() {
-					a.router.Push(portsPathWithFilter(strings.TrimPrefix(pt, ":")))
+					a.Go(portsPathWithFilter(strings.TrimPrefix(pt, ":")))
 				}).Children(func() {
-					ui.Text(c, pt).Font(FontMono).FontSize(11).TextColor(t.TextMuted).SingleLine()
+					ui.Text(pt).Style(style.Font(FontMono), style.FontSize(11), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 				})
 			}
 		})
@@ -450,43 +475,44 @@ func (a *App) worktreeRow(c *ui.Context, p projects.Project, wt projects.Worktre
 
 	renderArtifacts := func() {
 		if wt.ArtifactBytes <= 0 {
-			ui.Text(c, locales.WorktreeArtifactsNone()).FontSize(12).TextColor(pal.TextFaint)
+			ui.Text(locales.WorktreeArtifactsNone()).Style(style.FontSize(12), style.TextColor(pal.TextFaint))
 			return
 		}
 		tip := strings.Join(wt.ArtifactNames, ", ")
-		txt := ui.Text(c, ops.FormatSize(wt.ArtifactBytes)).Font(FontMono).FontSize(12).TextColor(t.TextMuted).SingleLine()
+		txt := ui.Text(ops.FormatSize(wt.ArtifactBytes)).Style(style.Font(FontMono), style.FontSize(12), style.TextColor(style.Palette.TextMuted), style.SingleLine(true))
 		if tip != "" {
 			txt.Tooltip(tip)
 		}
 	}
 
 	renderActions := func() {
-		ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
 			if a.canOpenFile() {
-				iconButton(c.Key(rowKey+"-ed"), "external-link", locales.OpenInEditor()).
+				iconButton("external-link", locales.OpenInEditor()).
 					Disabled(wt.Prunable).OnClick(func() {
-					a.openFile(c, wt.Path)
+					a.openFile(wt.Path)
 				})
 			}
 			if a.OpenTerminalInDir != nil {
-				iconButton(c.Key(rowKey+"-term"), "terminal", locales.ProjectOpenTerminal()).
+				iconButton("terminal", locales.ProjectOpenTerminal()).
 					Disabled(wt.Prunable).OnClick(func() {
 					a.OpenTerminalInDir(wt.Path, func(err error) {
 						if err != nil {
 							a.planErr = err.Error()
+							a.Notify()
 						}
 					})
 				})
 			}
 			if a.Shell != nil {
-				iconButton(c.Key(rowKey+"-dir"), "folder-open", showInFolder()).
+				iconButton("folder-open", showInFolder()).
 					Disabled(wt.Prunable).OnClick(func() {
 					a.Shell.ShowItemInFolder(wt.Path)
 				})
 			}
 			if a.BuildPlan != nil {
 				if wt.Prunable {
-					iconButton(c.Key(rowKey+"-prune"), "brush-cleaning", locales.WorktreePruneBtn()).
+					iconButton("brush-cleaning", locales.WorktreePruneBtn()).
 						OnClick(func() {
 							repoDir := p.Dir
 							a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
@@ -497,7 +523,7 @@ func (a *App) worktreeRow(c *ui.Context, p projects.Project, wt projects.Worktre
 						})
 				} else {
 					disabled := wt.Main || wt.Locked
-					iconButton(c.Key(rowKey+"-rm"), "trash-2", locales.WorktreeRemoveAction()).
+					iconButton("trash-2", locales.WorktreeRemoveAction()).
 						Disabled(disabled).OnClick(func() {
 						repoDir := p.Dir
 						req := ops.RemoveWorktreeRequest{
@@ -519,13 +545,13 @@ func (a *App) worktreeRow(c *ui.Context, p projects.Project, wt projects.Worktre
 
 	displayPath := displayWorktreePath(wt.Path, p.Dir, a.Home)
 	if compact {
-		ui.Column(c.Key(rowKey)).Gap(8).Padding(12, 16).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Box(c).Grow(1).MinWidth(0).Children(renderBranch)
+		ui.Column().Key(rowKey).Style(style.Gap(8), style.Padding(12, 16), style.BorderColor(pal.Line), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+				ui.Box().Style(style.Grow(1), style.MinWidth(0)).Children(renderBranch)
 				renderActions()
 			})
-			clipped(c, displayPath).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).Tooltip(wt.Path)
-			ui.Row(c).Gap(10).Wrap().AlignItems(ui.Center).Children(func() {
+			clipped(displayPath).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(style.Palette.TextMuted)).Tooltip(wt.Path)
+			ui.Row().Style(style.Gap(10), style.Wrap(true), style.Align(style.Center)).Children(func() {
 				renderStatus()
 				renderActivity()
 				renderArtifacts()
@@ -534,15 +560,13 @@ func (a *App) worktreeRow(c *ui.Context, p projects.Project, wt projects.Worktre
 		return
 	}
 
-	ui.Row(c.Key(rowKey)).Gap(12).Padding(10, 16).MinHeight(52).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).
-		AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Width(175).Shrink(0).Children(renderBranch)
-		clipped(c, displayPath).Font(FontMono).FontSize(11.5).TextColor(t.TextMuted).
-			Grow(1).MinWidth(0).Tooltip(wt.Path)
-		ui.Row(c).Width(135).Shrink(0).AlignItems(ui.Center).Children(renderStatus)
-		ui.Row(c).Width(155).Shrink(0).AlignItems(ui.Center).Children(renderActivity)
-		ui.Row(c).Width(84).Shrink(0).AlignItems(ui.Center).Children(renderArtifacts)
-		ui.Row(c).Width(128).Shrink(0).AlignItems(ui.Center).Justify(ui.End).Children(renderActions)
+	ui.Row().Key(rowKey).Style(style.Gap(12), style.Padding(10, 16), style.MinHeight(52), style.BorderColor(pal.Line), style.Align(style.Center), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		ui.Box().Style(style.Width(175), style.NoShrink(true)).Children(renderBranch)
+		clipped(displayPath).Style(style.Font(FontMono), style.FontSize(11.5), style.TextColor(style.Palette.TextMuted), style.Grow(1), style.MinWidth(0)).Tooltip(wt.Path)
+		ui.Row().Style(style.Width(135), style.NoShrink(true), style.Align(style.Center)).Children(renderStatus)
+		ui.Row().Style(style.Width(155), style.NoShrink(true), style.Align(style.Center)).Children(renderActivity)
+		ui.Row().Style(style.Width(84), style.NoShrink(true), style.Align(style.Center)).Children(renderArtifacts)
+		ui.Row().Style(style.Width(128), style.NoShrink(true), style.Align(style.Center), style.Justify(style.End)).Children(renderActions)
 	})
 }
 
@@ -564,172 +588,271 @@ func displayWorktreePath(wtPath, repoDir, home string) string {
 	return tilde(wtPath, home)
 }
 
-func (a *App) newWorktreeDialogView(c *ui.Context) {
-	st := a.worktreeDlg
-	if st == nil || !st.open {
-		return
-	}
-	t := c.Theme()
-	pal := Colors(t)
-
-	activeBranch := strings.TrimSpace(st.branch)
-	if st.mode == 1 {
-		activeBranch = strings.TrimSpace(st.existingBranch)
-	}
-	autoKey := strconv.Itoa(st.pathPreset) + "\x00" + activeBranch
-	if autoKey != st.lastAutoKey {
-		st.lastAutoKey = autoKey
-		computed := ops.DefaultWorktreePath(st.repoDir, activeBranch, st.pathPreset == 1)
-		if !st.pathEdited || strings.TrimSpace(st.targetPath) == "" || st.targetPath == st.autoPath {
-			st.targetPath = computed
-			st.autoPath = computed
-			st.pathEdited = false
+func (a *App) newWorktreeDialogView() {
+	openSig := boundSignal(func() bool {
+		a.readGeneral()
+		return a.worktreeDlg != nil && a.worktreeDlg.open
+	}, func(v bool) {
+		if !v && a.worktreeDlg != nil {
+			a.worktreeDlg.open = false
+			a.worktreeDlg = nil
+			a.Notify()
 		}
-	}
+	})
 
-	submit := func() {
-		branch := strings.TrimSpace(st.branch)
-		if st.mode == 1 {
-			branch = strings.TrimSpace(st.existingBranch)
-		}
-		target := strings.TrimSpace(st.targetPath)
-		if branch == "" || target == "" {
+	dialogBase(openSig, func(backdrop, panel ui.Element) {
+		st := a.worktreeDlg
+		if st == nil {
 			return
 		}
-		envMode := ops.WorktreeEnvNone
-		if st.hasEnv && st.copyEnv {
-			if st.envMode == 1 {
-				envMode = ops.WorktreeEnvSymlink
-			} else {
-				envMode = ops.WorktreeEnvCopy
+		closeDlg := func() {
+			st.open = false
+			if a.worktreeDlg == st {
+				a.worktreeDlg = nil
 			}
+			a.Notify()
 		}
-		req := ops.CreateWorktreeRequest{
-			RepoDir:    st.repoDir,
-			TargetPath: target,
-			Branch:     branch,
-			BaseBranch: st.baseBranch,
-			NewBranch:  st.mode == 0,
-			EnvMode:    envMode,
+
+		modeSig := ui.NewSignal(st.mode)
+		branchSig := ui.NewSignal(st.branch)
+		existingBranchSig := ui.NewSignal(st.existingBranch)
+		baseBranchSig := ui.NewSignal(st.baseBranch)
+		pathPresetSig := ui.NewSignal(st.pathPreset)
+		targetPathSig := ui.NewSignal(st.targetPath)
+		copyEnvSig := ui.NewSignal(st.copyEnv)
+		envModeSig := ui.NewSignal(st.envMode)
+		runPrepareSig := ui.NewSignal(st.runPrepare)
+
+		type worktreeSync struct {
+			mode, pathPreset, envMode                      int
+			branch, existingBranch, baseBranch, targetPath string
+			copyEnv, runPrepare                            bool
 		}
-		repoDir := st.repoDir
-		runPrep := st.runPrepare
-		st.err = ""
-		st.open = false
-		if a.BuildPlan == nil {
-			return
+		ui.Watch(func() worktreeSync {
+			a.readGeneral()
+			return worktreeSync{
+				mode:           st.mode,
+				branch:         st.branch,
+				existingBranch: st.existingBranch,
+				baseBranch:     st.baseBranch,
+				pathPreset:     st.pathPreset,
+				targetPath:     st.targetPath,
+				copyEnv:        st.copyEnv,
+				envMode:        st.envMode,
+				runPrepare:     st.runPrepare,
+			}
+		}, func(s, _ worktreeSync) {
+			modeSig.Set(s.mode)
+			branchSig.Set(s.branch)
+			existingBranchSig.Set(s.existingBranch)
+			baseBranchSig.Set(s.baseBranch)
+			pathPresetSig.Set(s.pathPreset)
+			targetPathSig.Set(s.targetPath)
+			copyEnvSig.Set(s.copyEnv)
+			envModeSig.Set(s.envMode)
+			runPrepareSig.Set(s.runPrepare)
+		})
+
+		type worktreeAutoKey struct {
+			preset int
+			branch string
 		}
-		a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
-			return ops.CreateWorktreePlan(projects.GitBinary(env), env, req)
-		}, a.proposeThen(func() {
-			a.refreshWorktrees(repoDir, true)
-			if runPrep {
-				if a.AddProjects != nil {
-					a.AddProjects([]string{target})
+		ui.Watch(func() worktreeAutoKey {
+			a.readGeneral()
+			mode := modeSig.Get()
+			preset := pathPresetSig.Get()
+			activeBranch := strings.TrimSpace(branchSig.Get())
+			if mode == 1 {
+				activeBranch = strings.TrimSpace(existingBranchSig.Get())
+			}
+			return worktreeAutoKey{preset: preset, branch: activeBranch}
+		}, func(k, _ worktreeAutoKey) {
+			autoKey := strconv.Itoa(k.preset) + "\x00" + k.branch
+			if autoKey != st.lastAutoKey {
+				st.lastAutoKey = autoKey
+				computed := ops.DefaultWorktreePath(st.repoDir, k.branch, k.preset == 1)
+				if !st.pathEdited || strings.TrimSpace(st.targetPath) == "" || st.targetPath == st.autoPath {
+					st.targetPath = computed
+					st.autoPath = computed
+					st.pathEdited = false
+					if targetPathSig.Peek() != computed {
+						targetPathSig.Set(computed)
+					}
 				}
-				a.prepareProject(target)
 			}
-		}))
-	}
+		})
 
-	canSubmit := activeBranch != "" && strings.TrimSpace(st.targetPath) != ""
+		submit := func() {
+			branch := strings.TrimSpace(st.branch)
+			if st.mode == 1 {
+				branch = strings.TrimSpace(st.existingBranch)
+			}
+			target := strings.TrimSpace(st.targetPath)
+			if branch == "" || target == "" {
+				return
+			}
+			envMode := ops.WorktreeEnvNone
+			if st.hasEnv && st.copyEnv {
+				if st.envMode == 1 {
+					envMode = ops.WorktreeEnvSymlink
+				} else {
+					envMode = ops.WorktreeEnvCopy
+				}
+			}
+			req := ops.CreateWorktreeRequest{
+				RepoDir:    st.repoDir,
+				TargetPath: target,
+				Branch:     branch,
+				BaseBranch: st.baseBranch,
+				NewBranch:  st.mode == 0,
+				EnvMode:    envMode,
+			}
+			repoDir := st.repoDir
+			runPrep := st.runPrepare
+			st.err = ""
+			closeDlg()
+			if a.BuildPlan == nil {
+				return
+			}
+			a.BuildPlan(func(env sysenv.Env, _ ops.Terminal) (ops.Plan, error) {
+				return ops.CreateWorktreePlan(projects.GitBinary(env), env, req)
+			}, a.proposeThen(func() {
+				a.refreshWorktrees(repoDir, true)
+				if runPrep {
+					if a.AddProjects != nil {
+						a.AddProjects([]string{target})
+					}
+					a.prepareProject(target)
+				}
+			}))
+		}
 
-	_, height := c.Size()
-	bodyMaxH := min(float32(480), max(float32(220), height-220))
+		canSubmit := func() bool {
+			activeBranch := strings.TrimSpace(branchSig.Get())
+			if modeSig.Get() == 1 {
+				activeBranch = strings.TrimSpace(existingBranchSig.Get())
+			}
+			return activeBranch != "" && strings.TrimSpace(targetPathSig.Get()) != ""
+		}
 
-	dialogBase(c.Key("new-worktree-dialog"), &st.open, func(backdrop, panel ui.Element) {
-		styleDialogPanel(backdrop, panel, t, 540)
-		ui.Column(c).Children(func() {
-			dialogHeader(c, locales.WorktreeDialogTitle(), locales.WorktreeDialogNote(), "wt-x", func() { st.open = false })
+		branchesList := func() []string {
+			a.readGeneral()
+			return st.branches
+		}
+		hasBranches := func() bool {
+			return len(branchesList()) > 0
+		}
 
-			ui.Scroll(c.Key("new-worktree-scroll")).MaxHeight(bodyMaxH).Children(func() {
-				ui.Column(c).Gap(14).Padding(16, dialogPadX).Children(func() {
-					segments(c, "wt-mode-seg", &st.mode, []segment{
+		winSize := ui.Current().Size()
+		bodyMaxH := func() float32 {
+			return min(float32(480), max(float32(220), winSize.Get().Height-220))
+		}
+
+		styleDialogPanel(backdrop, panel, 540)
+		ui.Column().Children(func() {
+			dialogHeader(locales.WorktreeDialogTitle(), locales.WorktreeDialogNote(), "wt-x", closeDlg)
+
+			ui.ScrollView().Key("new-worktree-scroll").Style(style.MaxHeight(bodyMaxH)).Children(func() {
+				ui.Column().Style(style.Gap(14), style.Padding(16, dialogPadX)).Children(func() {
+					segments("wt-mode-seg", modeSig, []segment{
 						{locales.WorktreeModeNew(), ""},
 						{locales.WorktreeModeExisting(), ""},
+					}).OnChange(func() { st.mode = modeSig.Peek() })
+
+					ui.Show(func() bool { return modeSig.Get() == 0 }, func() {
+						ui.Row().Style(style.Gap(10)).Children(func() {
+							ui.Column().Style(style.Grow(2), style.MinWidth(0), style.Gap(4)).Children(func() {
+								ui.Text(locales.WorktreeBranchLabel()).Style(style.FontSize(12), style.FontWeight(500))
+								ui.TextInput(branchSig).
+									OnChange(func() { st.branch = branchSig.Peek() }).
+									Placeholder(locales.WorktreeBranchPlaceholder()).
+									OnSubmit(submit).
+									Key("wt-branch-input").
+									Style(style.Height(controlHeight), style.Width(style.Fill)).
+									AutoFocus()
+							})
+							ui.Show(hasBranches, func() {
+								ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(4)).Children(func() {
+									ui.Text(locales.WorktreeBaseLabel()).Style(style.FontSize(12), style.FontWeight(500))
+									styledSelect(baseBranchSig, branchesList).
+										Label(locales.WorktreeBaseLabel()).Style(style.Width(style.Fill)).
+										OnChange(func() { st.baseBranch = baseBranchSig.Peek() })
+								})
+							})
+						})
+					}, func() {
+						ui.Column().Style(style.Gap(4)).Children(func() {
+							ui.Text(locales.WorktreeBranchLabel()).Style(style.FontSize(12), style.FontWeight(500))
+							ui.Show(hasBranches, func() {
+								styledSelect(existingBranchSig, branchesList).
+									Label(locales.WorktreeBranchLabel()).Style(style.Width(style.Fill)).
+									OnChange(func() { st.existingBranch = existingBranchSig.Peek() })
+							}, func() {
+								ui.TextInput(existingBranchSig).
+									OnChange(func() { st.existingBranch = existingBranchSig.Peek() }).
+									Placeholder(locales.WorktreeBranchPlaceholder()).
+									OnSubmit(submit).
+									Key("wt-existing-input").
+									Style(style.Height(controlHeight), style.Width(style.Fill))
+							})
+						})
 					})
 
-					if st.mode == 0 {
-						ui.Row(c).Gap(10).Children(func() {
-							ui.Column(c).Grow(2).MinWidth(0).Gap(4).Children(func() {
-								ui.Text(c, locales.WorktreeBranchLabel()).FontSize(12).FontWeight(500)
-								ui.TextInput(c.Key("wt-branch-input"), &st.branch).
-									Placeholder(locales.WorktreeBranchPlaceholder()).
-									Height(controlHeight).FillWidth().AutoFocus().OnSubmit(submit)
-							})
-							if len(st.branches) > 0 {
-								ui.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-									ui.Text(c, locales.WorktreeBaseLabel()).FontSize(12).FontWeight(500)
-									styledSelect(c.Key("wt-base-select"), &st.baseBranch, st.branches).
-										Label(locales.WorktreeBaseLabel()).FillWidth()
-								})
-							}
-						})
-					} else {
-						ui.Column(c).Gap(4).Children(func() {
-							ui.Text(c, locales.WorktreeBranchLabel()).FontSize(12).FontWeight(500)
-							if len(st.branches) > 0 {
-								styledSelect(c.Key("wt-existing-select"), &st.existingBranch, st.branches).
-									Label(locales.WorktreeBranchLabel()).FillWidth()
-							} else {
-								ui.TextInput(c.Key("wt-existing-input"), &st.existingBranch).
-									Placeholder(locales.WorktreeBranchPlaceholder()).
-									Height(controlHeight).FillWidth().OnSubmit(submit)
-							}
-						})
-					}
-
-					ui.Column(c).Gap(6).Children(func() {
-						ui.Text(c, locales.WorktreePathPresetLabel()).FontSize(12).FontWeight(500)
-						segments(c, "wt-preset-seg", &st.pathPreset, []segment{
+					ui.Column().Style(style.Gap(6)).Children(func() {
+						ui.Text(locales.WorktreePathPresetLabel()).Style(style.FontSize(12), style.FontWeight(500))
+						segments("wt-preset-seg", pathPresetSig, []segment{
 							{locales.WorktreePathSibling(), ""},
 							{locales.WorktreePathNested(), ""},
-						})
+						}).OnChange(func() { st.pathPreset = pathPresetSig.Peek() })
 					})
 
-					ui.Column(c).Gap(4).Children(func() {
-						ui.Text(c, locales.WorktreePathLabel()).FontSize(12).FontWeight(500)
-						prev := st.targetPath
-						ui.TextInput(c.Key("wt-target-path"), &st.targetPath).
-							Height(controlHeight).FillWidth().OnSubmit(submit)
-						if st.targetPath != prev {
-							st.pathEdited = strings.TrimSpace(st.targetPath) != "" && st.targetPath != st.autoPath
-						}
+					ui.Column().Style(style.Gap(4)).Children(func() {
+						ui.Text(locales.WorktreePathLabel()).Style(style.FontSize(12), style.FontWeight(500))
+						ui.TextInput(targetPathSig).
+							OnChange(func() {
+								v := targetPathSig.Peek()
+								st.targetPath = v
+								st.pathEdited = strings.TrimSpace(v) != "" && v != st.autoPath
+							}).
+							OnSubmit(submit).
+							Key("wt-target-path").
+							Style(style.Height(controlHeight), style.Width(style.Fill))
 					})
 
 					if st.hasEnv {
-						ui.Column(c).Gap(8).Padding(10, 12).Radius(8).Background(pal.Subtle).
-							BorderWidth(1).BorderColor(pal.Line).Children(func() {
-							ui.Checkbox(c.Key("wt-copy-env"), &st.copyEnv, locales.WorktreeCopyEnv())
-							if st.copyEnv {
-								segments(c, "wt-env-mode", &st.envMode, []segment{
+						ui.Column().Style(style.Gap(8), style.Padding(10, 12), style.Radius(8), style.Background(pal.Subtle), style.BorderWidth(1), style.BorderColor(pal.Line)).Children(func() {
+							ui.Checkbox(copyEnvSig, locales.WorktreeCopyEnv()).Key("wt-copy-env").
+								OnChange(func() { st.copyEnv = copyEnvSig.Peek() })
+							ui.Show(copyEnvSig.Get, func() {
+								segments("wt-env-mode", envModeSig, []segment{
 									{locales.WorktreeCopyEnvCopy(), ""},
 									{locales.WorktreeCopyEnvSymlink(), ""},
-								})
-							}
-							ui.Text(c, locales.WorktreeCopyEnvHint()).FontSize(11.5).TextColor(t.TextMuted)
+								}).OnChange(func() { st.envMode = envModeSig.Peek() })
+							})
+							ui.Text(locales.WorktreeCopyEnvHint()).Style(style.FontSize(11.5), style.TextColor(style.Palette.TextMuted))
 						})
 					}
 
-					ui.Checkbox(c.Key("wt-run-prepare"), &st.runPrepare, locales.WorktreeRunPrepare())
+					ui.Checkbox(runPrepareSig, locales.WorktreeRunPrepare()).Key("wt-run-prepare").
+						OnChange(func() { st.runPrepare = runPrepareSig.Peek() })
 				})
 			})
 
-			if st.err != "" {
-				ui.Text(c, st.err).FontSize(12).TextColor(pal.WarningText).Padding(0, dialogPadX, 8, dialogPadX)
-			}
+			ui.Show(func() bool {
+				a.readGeneral()
+				return st.err != ""
+			}, func() {
+				ui.Text(func() string {
+					a.readGeneral()
+					return st.err
+				}).Style(style.FontSize(12), style.TextColor(pal.WarningText), style.Padding(0, dialogPadX, 8, dialogPadX))
+			})
 
-			dialogFooter(c, func() {
-				ui.Button(c.Key("wt-cancel"), locales.Cancel()).Height(controlHeight).OnClick(func() {
-					st.open = false
-				})
-				ui.PrimaryButton(c.Key("wt-submit"), locales.WorktreeCreateAction()).Height(controlHeight).
-					Disabled(!canSubmit).OnClick(submit)
+			dialogFooter(func() {
+				ui.Button(locales.Cancel()).Key("wt-cancel").Style(style.Height(controlHeight)).OnClick(closeDlg)
+				ui.PrimaryButton(locales.WorktreeCreateAction()).Key("wt-submit").Style(style.Height(controlHeight)).
+					Disabled(func() bool { return !canSubmit() }).OnClick(submit)
 			})
 		})
 	})
-
-	if !st.open {
-		a.worktreeDlg = nil
-	}
 }

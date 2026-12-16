@@ -296,7 +296,7 @@ func TestStage2MultiLocaleNoOverflow(t *testing.T) {
 			a := stage2App(now)
 			a.Locale = lang
 			for _, sz := range [][2]int{{1280, 820}, {1000, 680}} {
-				tt := ui.NewTester(a.View, sz[0], sz[1])
+				tt := ui.NewTester(a.View, float32(sz[0]), float32(sz[1]))
 				for _, route := range routes {
 					a.router.Push(route)
 					tt.Advance(time.Second)

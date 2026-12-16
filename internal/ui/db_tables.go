@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/dbview"
@@ -13,32 +14,28 @@ import (
 
 // dbStructureSections renders Columns, Indexes, Foreign Keys, and DDL cards
 // inside a table tab's "Structure" subview.
-func (a *App) dbStructureSections(c *ui.Context, st dbview.TableStructure) {
-	t := c.Theme()
-	pal := Colors(t)
-
+func (a *App) dbStructureSections(st dbview.TableStructure) {
 	// Columns table
-	listCard(c, locales.DbStructureColumns(), strconv.Itoa(len(st.Columns)), func() {
+	listCard(locales.DbStructureColumns(), strconv.Itoa(len(st.Columns)), func() {
 		for i, col := range st.Columns {
-			ui.Row(c.Key("scol:"+strconv.Itoa(i))).Gap(10).Padding(8, 14).MinHeight(38).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Row(c).Width(200).Shrink(0).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, col.Name).Font(FontMono).FontSize(12).FontWeight(500).SingleLine().MinWidth(0)
+			ui.Row().Key("scol:"+strconv.Itoa(i)).Style(s.Gap(10), s.Padding(8, 14), s.MinHeight(38), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+				ui.Row().Style(s.Width(200), s.NoShrink(true), s.Gap(6), s.Align(s.Center)).Children(func() {
+					ui.Text(col.Name).Style(s.Font(FontMono), s.FontSize(12), s.FontWeight(500), s.SingleLine(true), s.MinWidth(0))
 					if col.PrimaryKey {
-						chip(c, t.Accent, pal.AccentSoft, pal.AccentInk, "PK")
+						chip(s.Palette.Accent, pal.AccentSoft, pal.AccentInk, "PK")
 					}
 				})
-				ui.Text(c, col.Type).Width(150).Shrink(0).Font(FontMono).FontSize(11.5).TextColor(pal.MonoText).SingleLine()
+				ui.Text(col.Type).Style(s.Width(150), s.NoShrink(true), s.Font(FontMono), s.FontSize(11.5), s.TextColor(pal.MonoText), s.SingleLine(true))
 				nullTag := "NOT NULL"
 				if col.Nullable {
 					nullTag = "NULL"
 				}
-				ui.Text(c, nullTag).Width(74).Shrink(0).Font(FontMono).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
-				ui.Text(c, cmp.Or(col.Default, "—")).Grow(1).MinWidth(0).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+				ui.Text(nullTag).Style(s.Width(74), s.NoShrink(true), s.Font(FontMono), s.FontSize(10.5), s.TextColor(pal.TextFaint), s.SingleLine(true))
+				ui.Text(cmp.Or(col.Default, "—")).Style(s.Grow(1), s.MinWidth(0), s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
 				if col.ForeignKey != nil && col.ForeignKey.RefTable != "" {
 					fk := col.ForeignKey
 					fkLabel := "→ " + fk.RefTable + "." + fk.RefColumn
-					ui.Button(c.Key("fk:"+col.Name), fkLabel).Height(22).Shrink(0).OnClick(func() {
+					ui.Button(fkLabel).Key("fk:"+col.Name).Style(s.Height(22), s.NoShrink(true)).OnClick(func() {
 						a.openTableTab(cmp.Or(fk.RefSchema, st.Schema), fk.RefTable, nil)
 					})
 				}
@@ -47,20 +44,19 @@ func (a *App) dbStructureSections(c *ui.Context, st dbview.TableStructure) {
 	})
 
 	// Indexes
-	listCard(c, locales.DbStructureIndexes(), strconv.Itoa(len(st.Indexes)), func() {
+	listCard(locales.DbStructureIndexes(), strconv.Itoa(len(st.Indexes)), func() {
 		if len(st.Indexes) == 0 {
-			cardNote(c, locales.DbStructureNoIndexes())
+			cardNote(locales.DbStructureNoIndexes())
 			return
 		}
 		for i, idx := range st.Indexes {
-			ui.Row(c.Key("sidx:"+strconv.Itoa(i))).Gap(10).Padding(8, 14).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, idx.Name).Font(FontMono).FontSize(12).FontWeight(500).Width(220).Shrink(0).SingleLine()
-				ui.Text(c, strings.Join(idx.Columns, ", ")).Font(FontMono).FontSize(11.5).TextColor(pal.MonoText).Grow(1).MinWidth(0).SingleLine()
+			ui.Row().Key("sidx:"+strconv.Itoa(i)).Style(s.Gap(10), s.Padding(8, 14), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+				ui.Text(idx.Name).Style(s.Font(FontMono), s.FontSize(12), s.FontWeight(500), s.Width(220), s.NoShrink(true), s.SingleLine(true))
+				ui.Text(strings.Join(idx.Columns, ", ")).Style(s.Font(FontMono), s.FontSize(11.5), s.TextColor(pal.MonoText), s.Grow(1), s.MinWidth(0), s.SingleLine(true))
 				if idx.Primary {
-					chip(c, t.Accent, pal.AccentSoft, pal.AccentInk, "PRIMARY")
+					chip(s.Palette.Accent, pal.AccentSoft, pal.AccentInk, "PRIMARY")
 				} else if idx.Unique {
-					chip(c, pal.Info, pal.InfoSoft, pal.InfoText, "UNIQUE")
+					chip(pal.Info, pal.InfoSoft, pal.InfoText, "UNIQUE")
 				}
 			})
 		}
@@ -73,19 +69,18 @@ func (a *App) dbStructureSections(c *ui.Context, st dbview.TableStructure) {
 			fks = append(fks, col)
 		}
 	}
-	listCard(c, locales.DbStructureRelations(), strconv.Itoa(len(fks)), func() {
+	listCard(locales.DbStructureRelations(), strconv.Itoa(len(fks)), func() {
 		if len(fks) == 0 {
-			cardNote(c, locales.DbStructureNoRelations())
+			cardNote(locales.DbStructureNoRelations())
 			return
 		}
 		for i, col := range fks {
 			fkCol := col
 			fk := fkCol.ForeignKey
-			ui.Row(c.Key("sfk:"+strconv.Itoa(i))).Gap(10).Padding(8, 14).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, fkCol.Name).Font(FontMono).FontSize(12).FontWeight(500).Width(180).Shrink(0).SingleLine()
-				ui.Text(c, "→ "+fk.RefTable+"."+fk.RefColumn).Font(FontMono).FontSize(11.5).TextColor(pal.MonoText).Grow(1).MinWidth(0).SingleLine()
-				ui.Button(c.Key("sfk-open:"+fkCol.Name), locales.DbInspectorFollowFK(fk.RefTable)).Height(24).Shrink(0).OnClick(func() {
+			ui.Row().Key("sfk:"+strconv.Itoa(i)).Style(s.Gap(10), s.Padding(8, 14), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+				ui.Text(fkCol.Name).Style(s.Font(FontMono), s.FontSize(12), s.FontWeight(500), s.Width(180), s.NoShrink(true), s.SingleLine(true))
+				ui.Text("→ "+fk.RefTable+"."+fk.RefColumn).Style(s.Font(FontMono), s.FontSize(11.5), s.TextColor(pal.MonoText), s.Grow(1), s.MinWidth(0), s.SingleLine(true))
+				ui.Button(locales.DbInspectorFollowFK(fk.RefTable)).Key("sfk-open:"+fkCol.Name).Style(s.Height(24), s.NoShrink(true)).OnClick(func() {
 					a.openTableTab(cmp.Or(fk.RefSchema, st.Schema), fk.RefTable, nil)
 				})
 			})
@@ -94,9 +89,9 @@ func (a *App) dbStructureSections(c *ui.Context, st dbview.TableStructure) {
 
 	// DDL block
 	if st.DDL != "" {
-		listCard(c, locales.DbStructureDDL(), "", func() {
-			ui.Column(c).Padding(12, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Text(c, st.DDL).Font(FontMono).FontSize(11.5).TextColor(pal.MonoText).Wrap().Selectable()
+		listCard(locales.DbStructureDDL(), "", func() {
+			ui.Column().Style(s.Padding(12, 14), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+				ui.Text(st.DDL).Style(s.Font(FontMono), s.FontSize(11.5), s.TextColor(pal.MonoText)).Selectable()
 			})
 		})
 	}

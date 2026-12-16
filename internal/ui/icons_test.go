@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/catalog"
@@ -50,10 +51,10 @@ func TestIconsParse(t *testing.T) {
 }
 
 func TestIconTakesTextColor(t *testing.T) {
-	red := ui.Hex("#FF0000")
-	view := func(c *ui.Context) {
-		ui.Column(c).Fill().Center().Children(func() {
-			ui.Icon(c, Icon("database")).FontSize(48).TextColor(red)
+	red := s.Hex("#FF0000")
+	view := func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			ui.Icon(Icon("database")).Style(s.FontSize(48), s.TextColor(red))
 		})
 	}
 	img := ui.NewTester(view, 80, 80).Image()
@@ -107,9 +108,9 @@ func TestLogoKeepsItsColors(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			view := func(c *ui.Context) {
-				ui.Column(c).Fill().Center().Background(ui.Hex("#808080")).Children(func() {
-					iconOrLogo(c, "brand/"+tt.slug, 48, ui.Hex("#808080"))
+			view := func() {
+				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Background(s.Hex("#808080"))).Children(func() {
+					iconOrLogo("brand/"+tt.slug, 48, s.Hex("#808080"))
 				})
 			}
 			tester := ui.NewTester(view, 80, 80)
@@ -157,9 +158,9 @@ func TestSetupToolIconsRender(t *testing.T) {
 	// Verify every catalog tool icon renders visible pixels on its tile on both themes.
 	for _, dark := range []bool{false, true} {
 		for _, e := range catalog.Tools {
-			view := func(c *ui.Context) {
-				ui.Column(c).Fill().Center().Background(c.Theme().Background).Children(func() {
-					setupToolTile(c, e.ID, 36, false, false)
+			view := func() {
+				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Background(s.Palette.Background)).Children(func() {
+					setupToolTile(e.ID, 36, false, false)
 				})
 			}
 			tt := ui.NewTester(view, 48, 48)
@@ -181,17 +182,16 @@ func TestSetupToolIconsRender(t *testing.T) {
 		}
 
 		// Render a visual contact sheet of all catalog tool tiles when screenshots are enabled.
-		gridView := func(c *ui.Context) {
-			t := c.Theme()
-			ui.Column(c).Fill().Background(t.Background).Padding(16).Gap(8).Children(func() {
+		gridView := func() {
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background), s.Padding(16), s.Gap(8)).Children(func() {
 				const cols = 6
 				for i := 0; i < len(catalog.Tools); i += cols {
 					end := min(i+cols, len(catalog.Tools))
-					ui.Row(c).Gap(8).Children(func() {
+					ui.Row().Style(s.Gap(8)).Children(func() {
 						for _, e := range catalog.Tools[i:end] {
-							ui.Row(c).Width(155).Gap(8).AlignItems(ui.Center).Children(func() {
-								setupToolTile(c, e.ID, 28, false, false)
-								ui.Text(c, e.ID).FontSize(12).TextColor(t.Text)
+							ui.Row().Style(s.Width(155), s.Gap(8), s.Align(s.Center)).Children(func() {
+								setupToolTile(e.ID, 28, false, false)
+								ui.Text(e.ID).Style(s.FontSize(12), s.TextColor(s.Palette.Text))
 							})
 						}
 					})
@@ -235,9 +235,9 @@ func TestEntityBrandIconsRender(t *testing.T) {
 	}
 	for _, dark := range []bool{false, true} {
 		for _, key := range keys {
-			view := func(c *ui.Context) {
-				ui.Column(c).Fill().Center().Background(c.Theme().Background).Children(func() {
-					entityTile(c, key, 28)
+			view := func() {
+				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Background(s.Palette.Background)).Children(func() {
+					entityTile(key, 28)
 				})
 			}
 			tt := ui.NewTester(view, 40, 40)
@@ -259,17 +259,16 @@ func TestEntityBrandIconsRender(t *testing.T) {
 		}
 
 		// Contact sheet when UI screenshots are enabled.
-		gridView := func(c *ui.Context) {
-			th := c.Theme()
-			ui.Column(c).Fill().Background(th.Background).Padding(16).Gap(8).Children(func() {
+		gridView := func() {
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background), s.Padding(16), s.Gap(8)).Children(func() {
 				const cols = 4
 				for i := 0; i < len(keys); i += cols {
 					end := min(i+cols, len(keys))
-					ui.Row(c).Gap(10).Children(func() {
+					ui.Row().Style(s.Gap(10)).Children(func() {
 						for _, key := range keys[i:end] {
-							ui.Row(c).Width(175).Gap(8).AlignItems(ui.Center).Children(func() {
-								entityTile(c, key, 28)
-								ui.Text(c, key).FontSize(12).TextColor(th.Text)
+							ui.Row().Style(s.Width(175), s.Gap(8), s.Align(s.Center)).Children(func() {
+								entityTile(key, 28)
+								ui.Text(key).Style(s.FontSize(12), s.TextColor(s.Palette.Text))
 							})
 						}
 					})
@@ -352,9 +351,9 @@ func TestAllLogosRenderVisible(t *testing.T) {
 
 	for _, dark := range []bool{false, true} {
 		for _, slug := range slugs {
-			view := func(c *ui.Context) {
-				ui.Column(c).Fill().Center().Background(c.Theme().Background).Children(func() {
-					entityTile(c, "brand/"+slug, 28)
+			view := func() {
+				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Background(s.Palette.Background)).Children(func() {
+					entityTile("brand/"+slug, 28)
 				})
 			}
 			tt := ui.NewTester(view, 40, 40)
@@ -378,16 +377,15 @@ func TestAllLogosRenderVisible(t *testing.T) {
 		// Render a visual contact sheet of all logos when screenshots are enabled.
 		const cols = 8
 		rows := (len(slugs) + cols - 1) / cols
-		gridView := func(c *ui.Context) {
-			th := c.Theme()
-			ui.Column(c).Fill().Background(th.Background).Padding(16).Gap(8).Children(func() {
+		gridView := func() {
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background), s.Padding(16), s.Gap(8)).Children(func() {
 				for i := 0; i < len(slugs); i += cols {
 					end := min(i+cols, len(slugs))
-					ui.Row(c).Gap(8).Children(func() {
+					ui.Row().Style(s.Gap(8)).Children(func() {
 						for _, slug := range slugs[i:end] {
-							ui.Row(c).Width(155).Gap(8).AlignItems(ui.Center).Children(func() {
-								entityTile(c, "brand/"+slug, 28)
-								ui.Text(c, slug).FontSize(11).TextColor(th.Text).SingleLine()
+							ui.Row().Style(s.Width(155), s.Gap(8), s.Align(s.Center)).Children(func() {
+								entityTile("brand/"+slug, 28)
+								ui.Text(slug).Style(s.FontSize(11), s.TextColor(s.Palette.Text), s.SingleLine(true))
 							})
 						}
 					})
@@ -395,7 +393,7 @@ func TestAllLogosRenderVisible(t *testing.T) {
 			})
 		}
 		h := rows*36 + 32
-		tt := ui.NewTester(gridView, 1320, h)
+		tt := ui.NewTester(gridView, 1320, float32(h))
 		tt.SetDark(dark)
 		tt.Frame()
 		name := "all-logos-light"

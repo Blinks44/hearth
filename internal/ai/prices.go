@@ -13,7 +13,7 @@ import (
 type price struct{ input, output, cacheRead float64 }
 
 // PricesAsOf is the month the prices are of.
-const PricesAsOf = "2026-11"
+const PricesAsOf = "2026-12"
 
 // prices are the first-party API prices of the models, by normalized ID:
 // Anthropic, OpenAI, Google Gemini, xAI Grok, and Moonshot Kimi as of PricesAsOf.

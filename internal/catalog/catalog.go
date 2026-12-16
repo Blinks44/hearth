@@ -259,6 +259,16 @@ var Tools = []Entry{
 		{Manager: "apk", Package: "github-cli"},
 		{Manager: "mise", Package: "gh"},
 	}},
+	{ID: "glab", Group: Tool, Methods: []Method{
+		{Manager: "brew", Package: "glab", Kind: "formula"},
+		{Manager: "winget", Package: "GLab.GLab"},
+		{Manager: "apt", Package: "glab"},
+		{Manager: "dnf", Package: "glab"},
+		{Manager: "pacman", Package: "glab"},
+		{Manager: "zypper", Package: "glab"},
+		{Manager: "apk", Package: "glab"},
+		{Manager: "mise", Package: "glab"},
+	}},
 
 	// Each language's own tools, after the language. mise has no
 	// Composer and WinGet has no official Composer package: on Windows,
@@ -639,6 +649,7 @@ var catalogAbout = map[string]func() string{
 	"yarn":        locales.CatalogYarn,
 	"git":         locales.CatalogGit,
 	"gh":          locales.CatalogGh,
+	"glab":        locales.CatalogGlab,
 	"docker":      locales.CatalogDocker,
 	"claude":      locales.CatalogClaude,
 	"codex":       locales.CatalogCodex,

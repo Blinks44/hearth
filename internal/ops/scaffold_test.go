@@ -292,6 +292,151 @@ func TestScaffoldPlanAllFrameworks(t *testing.T) {
 			wantSteps: 1,
 			wantArgv0: []string{"npx", "--yes", "create-expo-app@latest", "mobile-expo", "--template", "tabs", "--yes"},
 		},
+		{
+			name: "laravel_php_livewire_workos_teams_no_node",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("laravel-php", "pnpm")
+				r.Name = "portal-php"
+				r.ParentDir = parent
+				r.StarterKit = "livewire"
+				r.Auth = "workos"
+				r.Teams = true
+				r.LivewireClass = true
+				r.Database = "sqlsrv"
+				r.InstallNPM = false
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{laravelBin, "new", "portal-php", "--php", "--livewire", "--workos", "--teams", "--livewire-class-components", "--database", "sqlsrv", "--pest", "--boost", "--no-node"},
+		},
+		{
+			name: "nextjs_api_src_cache_no_agents",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("nextjs", "pnpm")
+				r.Name = "api-next"
+				r.ParentDir = parent
+				r.Preset = "api"
+				r.SrcDir = true
+				r.CacheComponents = true
+				r.AgentsMD = false
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"pnpm", "dlx", "create-next-app@latest", "api-next", "--yes", "--use-pnpm", "--ts", "--tailwind", "--eslint", "--api", "--src-dir", "--cache-components", "--no-agents-md"},
+		},
+		{
+			name: "nuxt_official_modules",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("nuxt", "pnpm")
+				r.Name = "web-nuxt-mods"
+				r.ParentDir = parent
+				r.AddOns = []string{"fonts", "eslint", "image"}
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"pnpm", "create", "nuxt@latest", "web-nuxt-mods", "--template", "minimal", "--packageManager", "pnpm", "--modules", "eslint,image,fonts", "--gitInit"},
+		},
+		{
+			name: "rsbuild_js_react_compiler_and_addons",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("rsbuild", "pnpm")
+				r.Name = "app-rsbuild-js"
+				r.ParentDir = parent
+				r.TypeScript = false
+				r.ReactCompiler = true
+				r.AddOns = []string{"storybook", "prettier", "rstest"}
+				return r
+			}(),
+			wantSteps: 2,
+			wantArgv0: []string{"pnpm", "create", "rsbuild@latest", "app-rsbuild-js", "--template", "react-js", "--tools", "react-compiler,prettier,rstest,storybook"},
+		},
+		{
+			name: "sveltekit_addons_and_adapter",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("sveltekit", "pnpm")
+				r.Name = "app-svelte-full"
+				r.ParentDir = parent
+				r.Tailwind = true
+				r.Adapter = "cloudflare"
+				r.AddOns = []string{"playwright", "eslint", "prettier", "vitest", "devtools"}
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{
+				"pnpm", "dlx", "sv@latest", "create", "--template", "minimal", "--types", "ts",
+				"--add", "tailwindcss=plugins:none", "eslint", "prettier", "vitest=usages:unit,component", "playwright=demo:no", "devtools=plugins:rolldown,vite,vitest", "sveltekit-adapter=adapter:cloudflare",
+				"--install", "pnpm", "app-svelte-full",
+			},
+		},
+		{
+			name: "astro_integrations_and_ai_files",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("astro", "pnpm")
+				r.Name = "site-astro-full"
+				r.ParentDir = parent
+				r.Tailwind = true
+				r.UIFramework = "react"
+				r.Adapter = "cloudflare"
+				r.AddOns = []string{"sitemap", "mdx"}
+				r.AgentsMD = true
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"pnpm", "create", "astro@latest", "site-astro-full", "--template", "minimal", "--add", "tailwind,react,mdx,sitemap,cloudflare", "--install", "--skip-houston", "--yes", "--git"},
+		},
+		{
+			name: "tanstack_start_deploy_addons_intent_no_examples",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("tanstack-start", "pnpm")
+				r.Name = "app-ts-full"
+				r.ParentDir = parent
+				r.Adapter = "cloudflare"
+				r.AddOns = []string{"shadcn", "tanstack-query", "better-auth"}
+				r.IncludeExamples = false
+				r.TanStackIntent = true
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"pnpm", "dlx", "@tanstack/cli@latest", "create", "app-ts-full", "--package-manager", "pnpm", "--framework", "React", "--deployment", "cloudflare", "--add-ons", "tanstack-query,shadcn,better-auth", "-y", "--no-examples", "--intent"},
+		},
+		{
+			name: "vite_js_eslint_devtools",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("vite", "pnpm")
+				r.Name = "spa-vite-js"
+				r.ParentDir = parent
+				r.TypeScript = false
+				r.Linter = "eslint"
+				r.DevTools = true
+				return r
+			}(),
+			wantSteps: 2,
+			wantArgv0: []string{"pnpm", "create", "vite@latest", "spa-vite-js", "--template", "react", "--eslint", "--devtools", "--no-interactive"},
+		},
+		{
+			name: "hono_aws_lambda",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("hono", "pnpm")
+				r.Name = "fn-hono"
+				r.ParentDir = parent
+				r.Template = "aws-lambda"
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"pnpm", "create", "hono@latest", "fn-hono", "--template", "aws-lambda", "--pm", "pnpm", "--install"},
+		},
+		{
+			name: "expo_no_agents_md",
+			req: func() ScaffoldRequest {
+				r := DefaultScaffoldRequest("expo", "pnpm")
+				r.Name = "mobile-no-agents"
+				r.ParentDir = parent
+				r.AgentsMD = false
+				return r
+			}(),
+			wantSteps: 1,
+			wantArgv0: []string{"pnpm", "dlx", "create-expo-app@latest", "mobile-no-agents", "--template", "default", "--no-agents-md", "--yes"},
+		},
 	}
 
 	for _, tc := range cases {

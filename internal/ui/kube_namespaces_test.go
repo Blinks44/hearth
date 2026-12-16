@@ -27,7 +27,8 @@ func TestKubeNamespaces(t *testing.T) {
 			a.WatchCluster = watches.watch
 			a.BuildPlan = func(func(sysenv.Env, ops.Terminal) (ops.Plan, error), func(ops.Plan, error)) {}
 			a.openCluster("kind-dev")
-			tt := ui.NewTester(a.View, size[0], size[1])
+			tt := ui.NewTester(a.View, float32(size[0]), float32(size[1]))
+			a.NotifyAll()
 			tt.Advance(time.Second)
 			click := func(label string) {
 				t.Helper()
@@ -49,7 +50,7 @@ func TestKubeNamespaces(t *testing.T) {
 			list := &kube.ResourceList{Kind: kube.NamespaceKind, Items: []kube.Resource{ns},
 				NamespaceMembers: []kube.NamespaceMember{{Kind: "ConfigMap", Name: "keep-me", UID: "cm", Finalizers: "hearth.example/test"}}}
 			show := func(uid string) {
-				watches.got[len(watches.got)-1](kube.Cluster{Taken: time.Now(), Resources: list, EventsOf: kube.Ref{UID: uid}}, nil)
+				watches.got[len(watches.got)-1](kube.Cluster{Taken: time.Unix(1_000_000, 0), Resources: list, EventsOf: kube.Ref{UID: uid}}, nil)
 				tt.Frame()
 				tt.Advance(time.Second)
 			}
@@ -57,7 +58,7 @@ func TestKubeNamespaces(t *testing.T) {
 			click(ns.Name)
 			show(ns.UID)
 			hasTexts(t, tt, locales.KubeNamespaceNew(), strings.ToUpper(locales.KubeNamespaceDeletionBlockers()), "NamespaceFinalizersRemaining", "keep-me · hearth.example/test")
-			header, headerOK := tt.Find(strings.ToUpper(locales.KubeClusterStatus()))
+			header, headerOK := tt.Find(locales.KubeClusterStatus())
 			status, statusOK := tt.Find(locales.KubeResourceTerminating())
 			if !headerOK || !statusOK || status.X < header.X || status.X > header.X+12 {
 				t.Fatalf("status column misaligned: header=%+v status=%+v", header, status)

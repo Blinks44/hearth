@@ -66,7 +66,7 @@ func TestRowIssueDockerImagesUniformHeightAndTooltip(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing emulation badge in %q", tt.Texts())
 	}
-	tt.Move(badge.X+badge.W/2, badge.Y+badge.H/2)
+	tt.MoveTo(ui.Point{X: badge.X + badge.W/2, Y: badge.Y + badge.H/2})
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "amd64 · "+locales.DockerImagesEmulation(), locales.DockerImageEmulationHint("amd64", "aarch64"))
 	screenshot(t, tt, "row-issue-docker-images-tooltip")
@@ -172,7 +172,7 @@ func TestRowIssueKubePodAndHelmClickDoesNotOpenDetails(t *testing.T) {
 	a2.openCluster("kind-dev")
 	tt2 := ui.NewTester(a2.View, 1280, 820)
 	tt2.Advance(time.Second)
-	w.got[0](kube.Cluster{Taken: time.Now(), HelmReleases: helmTestReleases()}, nil)
+	w.got[0](kube.Cluster{Taken: time.Unix(1_000_000, 0), HelmReleases: helmTestReleases()}, nil)
 	tt2.Advance(time.Second)
 	h0, _ := tt2.Find("helm-z")
 	h1, _ := tt2.Find("helm-pending")
@@ -189,9 +189,10 @@ func TestRowIssueKubePodAndHelmClickDoesNotOpenDetails(t *testing.T) {
 	}
 	hasTexts(t, tt2, "The deployment timed out")
 	screenshot(t, tt2, "row-issue-kube-helm-popover")
-	ttDark := ui.NewTester(func(c *ui.Context) {
+	ttDark := ui.NewTester(func() {
+		c := ui.Current()
 		c.SetTheme(ui.DarkTheme())
-		a2.View(c)
+		a2.View()
 	}, 1280, 820)
 	ttDark.Advance(time.Second)
 	screenshot(t, ttDark, "row-issue-kube-helm-popover-dark")

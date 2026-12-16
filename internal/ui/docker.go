@@ -11,174 +11,226 @@ import (
 	"github.com/Blinks44/hearth/internal/cleanup"
 	"github.com/Blinks44/hearth/internal/ops"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/locales"
 )
 
-func (a *App) docker(c *ui.Context, p page) {
-	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{
-			after: func() {
-				st, _ := a.Snapshot.Tool("docker")
-				if a.dockerWSLHeaderCTA(c, st) {
-					return
-				}
-				if st.Docker != nil && inventory.TerminalCopy(st.Installations) < 0 && a.canInstallColima() {
-					ui.PrimaryButton(c.Key("colima-install"), locales.ColimaInstall()).Height(controlHeight).OnClick(func() { a.installColima(false) })
-				} else if plan, ok := a.nativeDockerInstallPlan(st); ok {
-					ui.PrimaryButton(c.Key("docker-install"), locales.DockerEngineInstall()).Height(controlHeight).OnClick(func() { a.Propose(plan) })
-				} else if profile, ok := dockerSelectedColima(st.Docker); ok && profile.Status == "stopped" {
-					ui.PrimaryButton(c.Key("colima-start"), locales.TrayColimaStart()).Height(controlHeight).Disabled(a.BuildPlan == nil).
-						OnClick(func() { a.changeColima(*st.Docker.Colima, profile, ops.ColimaStart, ops.ColimaLimits{}) })
-				} else if plan, ok := a.engineStartPlan(); ok {
-					ui.PrimaryButton(c.Key("engine-start"), plan.Title+"…").Height(controlHeight).OnClick(func() { a.Propose(plan) })
-				} else if a.dockerAnswers() && a.dockerOpenable(st.Docker.Selected) {
-					name := st.Docker.Selected
-					ui.PrimaryButton(c.Key("engine-open"), locales.DockerOpenContext(name)).Height(controlHeight).OnClick(func() { a.router.Push(dockerEnginePath(name)) })
-				}
-			},
-			help: func() {
-				helpSection(c, locales.DockerHow(), "", true, func() {
-					helpRow(c, locales.DockerHowScan(), locales.DockerHowScanCaption(), true)
-					helpRow(c, locales.DockerHowView(), locales.DockerHowViewCaption(), false)
-					helpRow(c, locales.DockerHowPlan(), locales.DockerHowPlanCaption(), false)
-				})
-			},
-		})
+func (a *App) docker(p page) {
+	tabSig := boundSignal(func() int {
+		a.readDocker()
+		a.readSnap()
+		return a.dockerTab
+	}, func(v int) {
+		a.dockerTab = v
+		a.NotifyDocker()
+	})
+	filterSig := boundSignal(func() string {
+		a.readDocker()
+		return a.dockerFilter
+	}, func(v string) {
+		a.dockerFilter = v
+		a.NotifyDocker()
+	})
+	type dockerTabState struct {
+		ready, noCLI, hasWSL, onWSL bool
+	}
+	ui.Watch(func() dockerTabState {
+		a.readSnap()
+		a.readDocker()
 		st, checked := a.Snapshot.Tool("docker")
 		if !checked || st.Err != "" || st.Docker == nil {
-			a.toolEmpty(c, "docker", "Docker")
-			return
+			return dockerTabState{}
 		}
-		d := st.Docker
-		active := inventory.TerminalCopy(st.Installations)
-		if a.RefreshDocker != nil && active >= 0 {
-			for _, ctx := range d.Contexts {
-				if ctx.Name == d.Selected && ctx.Local && !ctx.Denied && ctx.Status == "unavailable" {
-					now := time.Now()
-					if a.dockerLastCheck.IsZero() || now.Sub(a.dockerLastCheck) >= 5*time.Second {
-						a.dockerLastCheck = now
-						a.RefreshDocker()
-					}
-					break
-				}
-			}
+		return dockerTabState{
+			ready:  true,
+			noCLI:  inventory.TerminalCopy(st.Installations) < 0,
+			hasWSL: st.Docker.WSL != nil,
+			onWSL:  a.dockerTab == dockerTabWSL,
+		}
+	}, func(st, _ dockerTabState) {
+		if !st.ready {
+			return
 		}
 		if !a.dockerTabsReady {
 			a.dockerTabsReady = true
-			if active < 0 {
+			if st.noCLI {
 				a.dockerTab = 1
+				tabSig.Set(1)
 			}
 		}
-		if d.WSL == nil && a.dockerTab == dockerTabWSL {
+		if !st.hasWSL && a.dockerTab == dockerTabWSL {
 			a.dockerTab = 0
+			tabSig.Set(0)
 		}
-		a.canvasScroll(c, "docker-scroll", func() {
-			ui.Column(c).Gap(18).Padding(22, 28, 24, 28).Children(func() {
-				for _, context := range d.Contexts {
-					if context.Name == d.Selected && context.Status == "unavailable" {
-						if context.Denied {
-							explain := locales.DockerDeniedExplain()
-							if context.Joined {
-								explain = locales.DockerSignInExplain()
-							}
-							warningRow(c, explain)
-						} else {
-							warningRow(c, locales.DockerUnavailableExplain())
-						}
-					}
-				}
-				if active < 0 {
-					toolNote(c, locales.DockerNoCli())
-				}
-				if d.Err != "" {
-					warningRow(c, locales.DockerConfigError())
-				}
-				toolbar := ui.Row(c).Gap(12).AlignItems(ui.Center)
-				if narrow(c) {
-					toolbar.Wrap()
-				}
-				toolbar.Children(func() {
-					tabs := []segment{
-						{locales.DockerContexts(), strconv.Itoa(len(d.Contexts))},
-						{locales.DockerEngines(), strconv.Itoa(len(d.Engines))},
-						{locales.ProjectsTitle(), strconv.Itoa(len(a.dockerProjects()))},
-						{locales.DockerPluginsTab(), strconv.Itoa(len(d.Plugins))},
-						{"PATH", ""},
-					}
-					if d.WSL != nil {
-						wslBadge := ""
-						if len(d.WSL.Distros) > 0 {
-							wslBadge = strconv.Itoa(len(d.WSL.Distros))
-						}
-						tabs = append(tabs, segment{locales.WslTab(), wslBadge})
-					}
-					segments(c, "docker-tabs", &a.dockerTab, tabs)
-					ui.Box(c).Grow(1)
-					if a.dockerTab != dockerTabWSL || (d.WSL != nil && d.WSL.Status == inventory.WSLReady) {
-						ui.SearchField(c.Key("docker-filter"), &a.dockerFilter).Bind(&a.filterField).Placeholder(locales.DockerFilter()).Height(controlHeight).Width(200).MinWidth(140).Shrink(1)
-					}
-				})
-				columns(c, 12, func() {
-					switch a.dockerTab {
-					case 0:
-						a.dockerContexts(c, d)
-						a.dockerQuickViewsCard(c, d)
-						a.dockerDiskSummaryCard(c)
-						toolNote(c, locales.DockerContextNote())
-						if d.Override != "" {
-							toolNote(c, locales.DockerOverrideNote(d.Override))
-						}
-					case 1:
-						a.dockerEngines(c, st)
-					case 2:
-						a.dockerProjectList(c)
-					case 3:
-						plugins := filterDockerPlugins(d.Plugins, a.dockerFilter)
-						emptyMsg := locales.DockerNoPlugins()
-						if strings.TrimSpace(a.dockerFilter) != "" && len(d.Plugins) > 0 {
-							emptyMsg = locales.DockerNoMatches()
-						}
-						globalsCard(c, locales.DockerPlugins(), emptyMsg, plugins, tilde(d.PluginDir, a.Home))
-					case 4:
-						insts, filteredActive := filterDockerInstalls(st.Installations, active, a.dockerFilter)
-						if len(insts) == 0 && strings.TrimSpace(a.dockerFilter) != "" && len(st.Installations) > 0 {
-							listCard(c, "PATH", "", func() {
-								cardNote(c, locales.DockerNoMatches())
-							})
-						} else {
-							pathCard(c, "docker", insts, filteredActive, a.Home)
-						}
-					case dockerTabWSL:
-						a.dockerWSLTab(c, st)
-					}
-				}, func() {
-					if a.dockerTab == dockerTabWSL && d.WSL != nil {
-						a.dockerWSLSidebar(c, st)
+	})
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		a.headerWith(p.title(), p.subtitle(), headerExtras{
+			after: func() {
+				ui.Dynamic(func() {
+					a.readSnap()
+					a.readDocker()
+					a.readOps()
+					st, _ := a.Snapshot.Tool("docker")
+					if a.dockerWSLHeaderCTA(st) {
 						return
 					}
-					a.dockerHealthCard(c, st, d.Selected, d.Health, false)
-					a.dockerManagement(c, st)
-					if d.WSL != nil {
-						a.dockerWSLSubsystemCard(c, st, true)
+					if st.Docker != nil && inventory.TerminalCopy(st.Installations) < 0 && a.canInstallColima() {
+						ui.PrimaryButton(locales.ColimaInstall()).Key("colima-install").Style(s.Height(controlHeight)).OnClick(func() { a.installColima(false) })
+					} else if plan, ok := a.nativeDockerInstallPlan(st); ok {
+						ui.PrimaryButton(locales.DockerEngineInstall()).Key("docker-install").Style(s.Height(controlHeight)).OnClick(func() { a.Propose(plan) })
+					} else if profile, ok := dockerSelectedColima(st.Docker); ok && profile.Status == "stopped" {
+						ui.PrimaryButton(locales.TrayColimaStart()).Key("colima-start").Style(s.Height(controlHeight)).Disabled(a.BuildPlan == nil).
+							OnClick(func() { a.changeColima(*st.Docker.Colima, profile, ops.ColimaStart, ops.ColimaLimits{}) })
+					} else if plan, ok := a.engineStartPlan(); ok {
+						ui.PrimaryButton(plan.Title + "…").Key("engine-start").Style(s.Height(controlHeight)).OnClick(func() { a.Propose(plan) })
+					} else if a.dockerAnswers() && a.dockerOpenable(st.Docker.Selected) {
+						name := st.Docker.Selected
+						ui.PrimaryButton(locales.DockerOpenContext(name)).Key("engine-open").Style(s.Height(controlHeight)).OnClick(func() { a.router.Push(dockerEnginePath(name)) })
 					}
-					a.dockerRegistries(c, st, active)
+				})
+			},
+			help: func() {
+				helpSection(locales.DockerHow(), "", true, func() {
+					helpRow(locales.DockerHowScan(), locales.DockerHowScanCaption(), true)
+					helpRow(locales.DockerHowView(), locales.DockerHowViewCaption(), false)
+					helpRow(locales.DockerHowPlan(), locales.DockerHowPlanCaption(), false)
+				})
+			},
+		})
+		ui.Dynamic(func() {
+			a.readSnap()
+			st, checked := a.Snapshot.Tool("docker")
+			if !checked || st.Err != "" || st.Docker == nil {
+				a.toolEmpty("docker", "Docker")
+				return
+			}
+			d := st.Docker
+			active := inventory.TerminalCopy(st.Installations)
+			if a.RefreshDocker != nil && active >= 0 {
+				for _, ctx := range d.Contexts {
+					if ctx.Name == d.Selected && ctx.Local && !ctx.Denied && ctx.Status == "unavailable" {
+						now := time.Now()
+						if a.dockerLastCheck.IsZero() || now.Sub(a.dockerLastCheck) >= 5*time.Second {
+							a.dockerLastCheck = now
+							a.RefreshDocker()
+						}
+						break
+					}
+				}
+			}
+			a.canvasScroll("docker-scroll", func() {
+				ui.Column().Style(s.Gap(18), s.Padding(22, 28, 24, 28)).Children(func() {
+					for _, context := range d.Contexts {
+						if context.Name == d.Selected && context.Status == "unavailable" {
+							if context.Denied {
+								explain := locales.DockerDeniedExplain()
+								if context.Joined {
+									explain = locales.DockerSignInExplain()
+								}
+								warningRow(explain)
+							} else {
+								warningRow(locales.DockerUnavailableExplain())
+							}
+						}
+					}
+					if active < 0 {
+						toolNote(locales.DockerNoCli())
+					}
+					if d.Err != "" {
+						warningRow(locales.DockerConfigError())
+					}
+					ui.Row().Style(s.Gap(12), s.Align(s.Center), s.Wrap(narrow)).Children(func() {
+						tabs := []segment{
+							{locales.DockerContexts(), strconv.Itoa(len(d.Contexts))},
+							{locales.DockerEngines(), strconv.Itoa(len(d.Engines))},
+							{locales.ProjectsTitle(), strconv.Itoa(len(a.dockerProjects()))},
+							{locales.DockerPluginsTab(), strconv.Itoa(len(d.Plugins))},
+							{"PATH", ""},
+						}
+						if d.WSL != nil {
+							wslBadge := ""
+							if len(d.WSL.Distros) > 0 {
+								wslBadge = strconv.Itoa(len(d.WSL.Distros))
+							}
+							tabs = append(tabs, segment{locales.WslTab(), wslBadge})
+						}
+						segments("docker-tabs", tabSig, tabs)
+						ui.Box().Style(s.Grow(1))
+						ui.Show(func() bool {
+							return tabSig.Get() != dockerTabWSL || (d.WSL != nil && d.WSL.Status == inventory.WSLReady)
+						}, func() {
+							ui.SearchField(filterSig).Placeholder(locales.DockerFilter()).Key("docker-filter").Ref(&a.filterField).Style(s.Height(controlHeight), s.Width(200), s.MinWidth(140), s.Shrink(1))
+						})
+					})
+					ui.Dynamic(func() {
+						a.readDocker()
+						a.readOps()
+						a.readGeneral()
+						tab := tabSig.Get()
+						filter := filterSig.Get()
+						columns(12, func() {
+							switch tab {
+							case 0:
+								a.dockerContexts(d)
+								a.dockerQuickViewsCard(d)
+								a.dockerDiskSummaryCard()
+								toolNote(locales.DockerContextNote())
+								if d.Override != "" {
+									toolNote(locales.DockerOverrideNote(d.Override))
+								}
+							case 1:
+								a.dockerEngines(st)
+							case 2:
+								a.dockerProjectList()
+							case 3:
+								plugins := filterDockerPlugins(d.Plugins, filter)
+								emptyMsg := locales.DockerNoPlugins()
+								if strings.TrimSpace(filter) != "" && len(d.Plugins) > 0 {
+									emptyMsg = locales.DockerNoMatches()
+								}
+								globalsCard(locales.DockerPlugins(), emptyMsg, plugins, tilde(d.PluginDir, a.Home))
+							case 4:
+								insts, filteredActive := filterDockerInstalls(st.Installations, active, filter)
+								if len(insts) == 0 && strings.TrimSpace(filter) != "" && len(st.Installations) > 0 {
+									listCard("PATH", "", func() {
+										cardNote(locales.DockerNoMatches())
+									})
+								} else {
+									pathCard("docker", insts, filteredActive, a.Home)
+								}
+							case dockerTabWSL:
+								a.dockerWSLTab(st)
+							}
+						}, func() {
+							if tab == dockerTabWSL && d.WSL != nil {
+								a.dockerWSLSidebar(st)
+								return
+							}
+							a.dockerHealthCard(st, d.Selected, d.Health, false)
+							a.dockerManagement(st)
+							if d.WSL != nil {
+								a.dockerWSLSubsystemCard(st, true)
+							}
+							a.dockerRegistries(st, active)
+						})
+					})
 				})
 			})
 		})
 	})
 }
 
-func dockerStatus(c *ui.Context, status string) (string, ui.Color) {
+func dockerStatus(status string) (string, s.Color) {
 	switch status {
 	case "available":
-		return locales.DockerAvailable(), c.Theme().Success
+		return locales.DockerAvailable(), s.Palette.Success
 	case "unavailable":
-		return locales.DockerUnavailable(), c.Theme().Warning
+		return locales.DockerUnavailable(), s.Palette.Warning
 	default:
-		return locales.DockerUnchecked(), Colors(c.Theme()).TextFaint
+		return locales.DockerUnchecked(), pal.TextFaint
 	}
 }
 
@@ -194,10 +246,9 @@ func endpointText(endpoint, home string) string {
 // dockerContexts lists the contexts, local ones first, as the Kubernetes
 // page lists its own: what each points to, the status of the one checked,
 // and Open for an engine on this computer.
-func (a *App) dockerContexts(c *ui.Context, d *inventory.DockerState) {
-	pal := Colors(c.Theme())
+func (a *App) dockerContexts(d *inventory.DockerState) {
 	shown := 0
-	ui.Column(c).Gap(12).Children(func() {
+	ui.Column().Style(s.Gap(12)).Children(func() {
 		for _, local := range []bool{true, false} {
 			var rows []inventory.DockerContext
 			for _, k := range d.Contexts {
@@ -215,19 +266,18 @@ func (a *App) dockerContexts(c *ui.Context, d *inventory.DockerState) {
 				key = "docker-local"
 			}
 			grpRows := rows
-			groupIsland(c, key, func() {
-				groupIslandHeader(c, nil, title, func() {
-					ui.Text(c, strconv.Itoa(len(grpRows))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-				})
+			titledGroupIsland(key, nil, title, func() {
+				ui.Text(strconv.Itoa(len(grpRows))).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
+			}, func() {
 				for _, k := range grpRows {
-					a.dockerContextRow(c.Key("context:"+k.Name), d, k)
+					a.dockerContextRow(d, k)
 				}
 			})
 			shown += len(rows)
 		}
 		if shown == 0 {
-			groupIsland(c, "docker-no-matches", func() {
-				cardNote(c, locales.DockerNoMatches())
+			groupIsland("docker-no-matches", func() {
+				cardNote(locales.DockerNoMatches())
 			})
 		}
 	})
@@ -236,68 +286,87 @@ func (a *App) dockerContexts(c *ui.Context, d *inventory.DockerState) {
 // dockerContextRow is a context: its engine and address, whether the CLI
 // uses it, what the scan found of its engine, and its actions; the row's
 // right-click and its ⋯ open the same menu.
-func (a *App) dockerContextRow(c *ui.Context, d *inventory.DockerState, k inventory.DockerContext) {
-	pal := Colors(c.Theme())
+func (a *App) dockerContextRow(d *inventory.DockerState, k inventory.DockerContext) {
+	c := ui.Current()
 	selected := k.Name == d.Selected
 	plan, canUse := a.contextPlan(k.Name)
 	removePlan, canRemove := a.contextRemovePlan(k.Name)
 	menu := func(m *ui.Menu) {
-		if canUse && m.Item(locales.DockerUseContext()).Icon(menuIcon("check")).Chosen() {
-			a.Propose(plan)
+		if canUse {
+			m.Item(locales.DockerUseContext()).Icon(menuIcon("check")).OnClick(func() {
+				a.Propose(plan)
+			})
 		}
-		if k.Local && m.Item(locales.CopyPath()).Icon(menuIcon("copy")).Chosen() {
-			c.WriteClipboard(k.Endpoint)
-			c.Toast(locales.PathCopied())
+		if k.Local {
+			m.Item(locales.CopyPath()).Icon(menuIcon("copy")).OnClick(func() {
+				c.WriteClipboard(k.Endpoint)
+				c.Toast(locales.PathCopied())
+			})
 		}
 		if canRemove {
 			if canUse || k.Local {
 				m.Separator()
 			}
-			if dangerItem(m.Item(locales.DockerContextRemove()).Icon(menuIcon("trash-2"))).Chosen() {
+			dangerItem(m.Item(locales.DockerContextRemove()).Icon(menuIcon("trash-2"))).OnClick(func() {
 				a.Propose(removePlan)
-			}
+			})
 		}
 	}
 	openable := a.dockerOpenable(k.Name)
 	hasMenu := canUse || k.Local || canRemove
-	var row ui.Element
-	if openable {
-		row = ui.ButtonBase(c.Key("docker-ctx:"+k.Name)).Row().Gap(10).Padding(6, 16).MinHeight(44).
-			AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).
-			Label(k.Name).Transition(colorFade)
-	} else {
-		row = ui.Row(c).Gap(10).Padding(6, 16).MinHeight(44).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
-	}
-	contextMenu(c, row, menu)
+	var bgAttr s.Attr
 	switch {
-	case selected && openable && row.Hovered():
-		row.Background(pal.AccentSoft.Alpha(0.62))
+	case selected && openable:
+		bgAttr = s.Of(s.Background(pal.AccentSoft.Alpha(0.4)), s.Hover(s.Background(pal.AccentSoft.Alpha(0.62))))
 	case selected:
-		row.Background(pal.AccentSoft.Alpha(0.4))
-	case openable && row.Hovered():
-		row.Background(pal.RowHover)
+		bgAttr = s.Background(pal.AccentSoft.Alpha(0.4))
+	case openable:
+		bgAttr = s.Hover(s.Background(pal.RowHover))
+	default:
+		bgAttr = s.Of()
 	}
 	childClicked := false
+	var row ui.Element
+	if openable {
+		row = ui.ButtonBase().Key("docker-ctx:"+k.Name).Group().Style(
+			s.Direction(s.Horizontal), s.Gap(10), s.Padding(6, 16), s.MinHeight(44), s.Align(s.Center),
+			s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0),
+			bgAttr, colorFade,
+		).Label(k.Name).OnClick(func() {
+			if childClicked {
+				childClicked = false
+				return
+			}
+			a.router.Push(dockerEnginePath(k.Name))
+		})
+	} else {
+		row = ui.Row().Key("docker-ctx:"+k.Name).Style(
+			s.Gap(10), s.Padding(6, 16), s.MinHeight(44), s.Align(s.Center),
+			s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0),
+			bgAttr,
+		)
+	}
+	contextMenu(row, menu)
 	row.Children(func() {
-		entityTile(c, dockerContextIcon(d, k), 28)
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			clipped(c, k.Name).Font(FontMono).FontSize(13)
+		entityTile(dockerContextIcon(d, k), 28)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			clipped(k.Name).Style(s.Font(FontMono), s.FontSize(13))
 			caption := dockerContextCaption(k, a.Home)
 			if label := dockerManagementLabel(dockerContextEngine(d, k)); k.Local && label != "" {
 				caption += " · " + label
 			}
-			clippedTip(c, caption, "", 10.5, 0).TextColor(pal.TextFaint)
+			clippedTip(caption, "", 10.5, 0).Style(s.TextColor(pal.TextFaint))
 			if !k.Local && k.Endpoint != "" {
-				clipped(c, locales.DockerRemoteNote()).FontSize(10.5).TextColor(pal.TextFaint)
+				clipped(locales.DockerRemoteNote()).Style(s.FontSize(10.5), s.TextColor(pal.TextFaint))
 			}
 		})
 		if selected {
-			aiTag(c, locales.DockerInCli(), pal.InfoSoft, pal.InfoText)
+			aiTag(locales.DockerInCli(), pal.InfoSoft, pal.InfoText)
 		}
 		// Only the selected context is probed: saying the others were not
 		// checked tells nothing.
 		if selected || k.Status != "" {
-			status, dot := dockerStatus(c, k.Status)
+			status, dot := dockerStatus(k.Status)
 			bg, ink := pal.Muted, pal.TextFaint
 			switch k.Status {
 			case "available":
@@ -305,31 +374,27 @@ func (a *App) dockerContextRow(c *ui.Context, d *inventory.DockerState, k invent
 			case "unavailable":
 				bg, ink = pal.WarningSoft, pal.WarningText
 			}
-			chip(c, dot, bg, ink, status)
+			chip(dot, bg, ink, status)
 		}
 		if openable {
-			chevCol := pal.TextFaint
-			if row.Hovered() {
-				chevCol = Accent
-			}
-			ui.Icon(c, Icon("chevron-right")).Size(14, 14).Shrink(0).TextColor(chevCol)
+			ui.Icon(Icon("chevron-right")).Style(
+				s.Width(14), s.Height(14), s.NoShrink(true),
+				s.TextColor(pal.TextFaint),
+				s.GroupHover(s.TextColor(Accent)),
+			)
 		}
 		if openable && hasMenu {
-			rowActionDivider(c)
+			rowActionDivider()
 		}
 		if hasMenu {
-			moreBtn := iconButton(c, "ellipsis", locales.MoreActions())
-			if moreBtn.Clicked() {
+			moreBtn := iconButton("ellipsis", locales.MoreActions()).OnClick(func() {
 				childClicked = true
-			}
-			rowMenu(c, moreBtn, menu)
+			})
+			rowMenu(moreBtn, menu)
 		} else {
-			disabledIconButton(c, "ellipsis", locales.MoreActions())
+			disabledIconButton("ellipsis", locales.MoreActions())
 		}
 	})
-	if openable && row.Clicked() && !childClicked {
-		a.router.Push(dockerEnginePath(k.Name))
-	}
 }
 
 func dockerContextIcon(d *inventory.DockerState, k inventory.DockerContext) string {
@@ -361,17 +426,17 @@ func dockerEngineIcon(name string) string {
 	}
 }
 
-func (a *App) dockerEngines(c *ui.Context, st inventory.ToolState) {
-	pal := Colors(c.Theme())
+func (a *App) dockerEngines(st inventory.ToolState) {
+	c := ui.Current()
 	query := strings.ToLower(strings.TrimSpace(a.dockerFilter))
 	engines := st.Docker.Engines
 	cli := inventory.TerminalCopy(st.Installations) >= 0
-	heroShown := query == "" && a.dockerHearthHeroCard(c, st)
+	heroShown := query == "" && a.dockerHearthHeroCard(st)
 	title := locales.DockerEngineOptions()
 	if heroShown {
 		title = locales.DockerHearthOtherEngines()
 	}
-	listCard(c, title, dockerPlatform(), func() {
+	listCard(title, dockerPlatform(), func() {
 		shown := 0
 		for _, engine := range engines {
 			if heroShown && engine.Name == recommendedDockerEngine {
@@ -393,9 +458,9 @@ func (a *App) dockerEngines(c *ui.Context, st inventory.ToolState) {
 			if label := dockerManagementLabel(engine.Name); label != "" {
 				caption += " · " + label
 			}
-			listRowWithTile(c.Key("engine:"+engine.Name), dockerEngineIcon(engine.Name), engine.Name, false, caption, func() {
+			listRowWithTile(dockerEngineIcon(engine.Name), engine.Name, false, caption, func() {
 				if engine.Name == recommendedDockerEngine {
-					chip(c, c.Theme().Success, pal.SuccessSoft, pal.SuccessText, locales.ColimaRecommended())
+					chip(s.Palette.Success, pal.SuccessSoft, pal.SuccessText, locales.ColimaRecommended())
 				}
 				if engine.Name == "Colima" && engine.Path == "" && a.canInstallColima() {
 					label := locales.ColimaInstall()
@@ -403,88 +468,83 @@ func (a *App) dockerEngines(c *ui.Context, st inventory.ToolState) {
 					if migrate {
 						label = locales.ColimaMigrate()
 					}
-					ui.Button(c.Key("install-colima"), label).Height(rowControlHeight).Shrink(0).OnClick(func() { a.installColima(migrate) })
+					ui.Button(label).Key("install-colima").Style(s.Height(rowControlHeight), s.NoShrink(true)).OnClick(func() { a.installColima(migrate) })
 					return
 				}
 				if engine.Name == "Docker Engine" && engine.Path == "" && recommendedDockerEngine == "Docker Engine" {
 					if plan, ok := a.dockerEngineInstallOrSwitchPlan(st, cli); ok {
-						ui.Button(c.Key("install-docker-engine"), locales.DockerEngineInstall()).Height(rowControlHeight).Shrink(0).OnClick(func() { a.Propose(plan) })
+						ui.Button(locales.DockerEngineInstall()).Key("install-docker-engine").Style(s.Height(rowControlHeight), s.NoShrink(true)).OnClick(func() { a.Propose(plan) })
 						return
 					}
 				}
 				if engine.Path != "" {
-					chip(c, c.Theme().Success, pal.SuccessSoft, pal.SuccessText, locales.DockerInstalled())
+					chip(s.Palette.Success, pal.SuccessSoft, pal.SuccessText, locales.DockerInstalled())
 					return
 				}
-				ui.Text(c, locales.DockerNotInstalled()).FontSize(10.5).TextColor(pal.TextFaint).SingleLine()
+				ui.Text(locales.DockerNotInstalled()).Style(s.FontSize(10.5), s.TextColor(pal.TextFaint), s.SingleLine(true))
 				if plan, ok := a.engineInstallPlan(engine.Name, cli); ok && engine.Name != "Colima" {
-					iconButton(c.Key("install:"+engine.Name), "download", plan.Title).OnClick(func() { a.Propose(plan) })
+					iconButton("download", plan.Title).OnClick(func() { a.Propose(plan) })
 				} else if m, ok := catalog.EngineMethod(engine.Name, "installer"); ok {
 					// No system manager has it: its maker's page, not an install.
 					site := strings.TrimSuffix(strings.TrimPrefix(m.Package, "https://"), "/")
 					site, _, _ = strings.Cut(site, "/")
-					iconButton(c.Key("site:"+engine.Name), "external-link", locales.DockerEngineSite(site)).OnClick(func() { c.OpenURL(m.Package) })
+					iconButton("external-link", locales.DockerEngineSite(site)).OnClick(func() { c.OpenURL(m.Package) })
 				}
 			})
 		}
 		if shown == 0 {
-			cardNote(c, locales.DockerNoMatches())
+			cardNote(locales.DockerNoMatches())
 		}
-		ui.Row(c).Gap(8).Padding(10, 14).Children(func() {
+		ui.Row().Style(s.Gap(8), s.Padding(10, 14)).Children(func() {
 			for _, engine := range engines {
 				switch engine.Name {
 				case "Docker Desktop":
-					ui.Link(c, "Docker Desktop · "+locales.DockerTerms(), "https://docs.docker.com/subscription-billing/desktop-license/").FontSize(11)
+					ui.Link("Docker Desktop · "+locales.DockerTerms(), "https://docs.docker.com/subscription-billing/desktop-license/").Style(s.FontSize(11))
 				case "OrbStack":
-					ui.Link(c, "OrbStack · "+locales.DockerTerms(), "https://orbstack.dev/pricing").FontSize(11)
+					ui.Link("OrbStack · "+locales.DockerTerms(), "https://orbstack.dev/pricing").Style(s.FontSize(11))
 				}
 			}
 		})
 	})
 }
 
-func (a *App) dockerQuickViewsCard(c *ui.Context, d *inventory.DockerState) {
+func (a *App) dockerQuickViewsCard(d *inventory.DockerState) {
 	if !a.dockerAnswers() || !a.dockerOpenable(d.Selected) {
 		return
 	}
-	t := c.Theme()
-	pal := Colors(t)
 	selected := d.Selected
-	listCard(c, locales.DockerQuickViews(), selected, func() {
-		ui.Row(c).Gap(8).Padding(12, 14).Wrap().Children(func() {
+	listCard(locales.DockerQuickViews(), selected, func() {
+		ui.Row().Style(s.Gap(8), s.Padding(12, 14), s.Wrap(true)).Children(func() {
 			for i, v := range dockerViews() {
 				view := i
-				tile := ui.ButtonBase(c.Key("quick-view-"+strconv.Itoa(view))).Padding(8, 12).
-					Radius(9).BorderWidth(1).BorderColor(pal.Line).Gap(7).AlignItems(ui.Center).
-					Label(v.label).Transition(colorFade).OnClick(func() {
+				tile := ui.ButtonBase().Key("quick-view-"+strconv.Itoa(view)).Style(
+					s.Padding(8, 12), s.Radius(9), s.BorderWidth(1), s.BorderColor(pal.Line),
+					s.Background(s.Palette.Background),
+					s.Hover(s.Background(pal.Subtle), s.BorderColor(pal.ControlBorder)),
+					s.Gap(7), s.Align(s.Center), colorFade,
+				).Label(v.label).OnClick(func() {
 					a.engine.view = view
+					a.NotifyDocker()
 					a.router.Push(dockerEnginePath(selected))
 				})
-				if tile.Hovered() {
-					tile.Background(pal.Subtle).BorderColor(pal.ControlBorder)
-				} else {
-					tile.Background(t.Background)
-				}
 				tile.Children(func() {
-					ui.Icon(c, Icon(v.icon)).Size(15, 15).Shrink(0).TextColor(t.TextMuted)
-					clipped(c, v.label).FontSize(12.5).FontWeight(500).MinWidth(0)
+					ui.Icon(Icon(v.icon)).Style(s.Width(15), s.Height(15), s.NoShrink(true), s.TextColor(s.Palette.TextMuted))
+					clipped(v.label).Style(s.FontSize(12.5), s.FontWeight(500), s.MinWidth(0))
 				})
 			}
 		})
 	})
 }
 
-func (a *App) dockerDiskSummaryCard(c *ui.Context) {
+func (a *App) dockerDiskSummaryCard() {
 	if a.Sizes == nil || len(a.Sizes.Docker) == 0 {
 		if a.DockerCounting && a.dockerAnswers() {
-			listCard(c, locales.DockerOverviewDisk(), "", func() {
-				cardNote(c, locales.DockerDiskCounting())
+			listCard(locales.DockerOverviewDisk(), "", func() {
+				cardNote(locales.DockerDiskCounting())
 			})
 		}
 		return
 	}
-	t := c.Theme()
-	pal := Colors(t)
 	var total, reclaimable int64
 	for _, row := range a.Sizes.Docker {
 		total += row.Bytes
@@ -493,12 +553,12 @@ func (a *App) dockerDiskSummaryCard(c *ui.Context) {
 	if total <= 0 {
 		return
 	}
-	listCardHeader(c, locales.DockerOverviewDisk(), func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+	listCardHeader(locales.DockerOverviewDisk(), func() {
+		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 			if a.DockerCounting {
-				chip(c, t.Warning, pal.WarningSoft, pal.WarningText, locales.DockerDiskRefreshing())
+				chip(s.Palette.Warning, pal.WarningSoft, pal.WarningText, locales.DockerDiskRefreshing())
 			}
-			ui.Text(c, formatBytes(total)).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+			ui.Text(formatBytes(total)).Style(s.Font(FontMono), s.FontSize(11.5), s.TextColor(pal.TextFaint), s.SingleLine(true))
 		})
 	}, func() {
 		for _, row := range a.Sizes.Docker {
@@ -513,22 +573,22 @@ func (a *App) dockerDiskSummaryCard(c *ui.Context) {
 			case "Build Cache":
 				label = locales.DockerImageBuildCache()
 			}
-			ui.Column(c.Key("disk-"+row.Type)).Gap(5).Padding(8, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Text(c, label).Grow(1).MinWidth(0).FontSize(12).SingleLine()
-					ui.Text(c, formatBytes(row.Bytes)).Font(FontMono).FontSize(11.5).TextColor(pal.TextFaint).SingleLine()
+			ui.Column().Key("disk-"+row.Type).Style(s.Gap(5), s.Padding(8, 14), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					ui.Text(label).Style(s.Grow(1), s.MinWidth(0), s.FontSize(12), s.SingleLine(true))
+					ui.Text(formatBytes(row.Bytes)).Style(s.Font(FontMono), s.FontSize(11.5), s.TextColor(pal.TextFaint), s.SingleLine(true))
 					if row.Reclaimable > 0 {
-						ui.Text(c, "· "+locales.DockerOverviewReclaimable(formatBytes(row.Reclaimable))).FontSize(11).TextColor(pal.TextFaint).SingleLine()
+						ui.Text("· "+locales.DockerOverviewReclaimable(formatBytes(row.Reclaimable))).Style(s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
 					}
 				})
-				requestBar(c, float64(row.Bytes)/float64(total), pal.InfoText)
+				requestBar(float64(row.Bytes)/float64(total), pal.InfoText)
 			})
 		}
 		caption := locales.DockerOverviewReclaimable(formatBytes(reclaimable))
 		if a.DockerCounting {
 			caption += " · " + locales.DockerDiskCachedNote()
 		}
-		navListRow(c, "docker-disk-cleanup", locales.ChangesOpenCleanup(), caption, locales.ChangesOpenCleanup(), func() {
+		navListRow("docker-disk-cleanup", locales.ChangesOpenCleanup(), caption, locales.ChangesOpenCleanup(), func() {
 			a.cleanupTab = slices.Index(cleanupGroups, cleanup.Docker) + 1
 			a.cleanupFilter = ""
 			a.router.Push(cleanupPage)
@@ -553,10 +613,8 @@ func (a *App) dockerProjects() []int {
 	return out
 }
 
-func (a *App) dockerProjectList(c *ui.Context) {
-	t := c.Theme()
-	pal := Colors(t)
-	listCard(c, locales.ProjectsTitle(), "", func() {
+func (a *App) dockerProjectList() {
+	listCard(locales.ProjectsTitle(), "", func() {
 		rows := a.dockerProjects()
 		query := strings.ToLower(strings.TrimSpace(a.dockerFilter))
 		shown := 0
@@ -568,7 +626,7 @@ func (a *App) dockerProjectList(c *ui.Context) {
 			}
 			shown++
 			composeFile, running, total := a.projectDockerContainersSummary(p)
-			projectRow(c, projectRowSpec{
+			projectRow(projectRowSpec{
 				key:         "docker-proj:" + dir,
 				iconKey:     a.projectIconKey(p),
 				name:        filepath.Base(dir),
@@ -580,24 +638,24 @@ func (a *App) dockerProjectList(c *ui.Context) {
 				},
 				end: func() {
 					if composeFile != "" {
-						aiTag(c, composeFile, pal.Subtle, pal.MonoText)
+						aiTag(composeFile, pal.Subtle, pal.MonoText)
 					}
 					if total > 0 {
 						ratio := strconv.Itoa(running) + "/" + strconv.Itoa(total)
-						dot, bg, ink := pal.TextFaint, pal.Muted, t.TextMuted
+						dot, bg, ink := pal.TextFaint, pal.Muted, s.Palette.TextMuted
 						if running > 0 {
-							dot, bg, ink = t.Success, pal.SuccessSoft, pal.SuccessText
+							dot, bg, ink = s.Palette.Success, pal.SuccessSoft, pal.SuccessText
 						}
-						chip(c, dot, bg, ink, ratio)
+						chip(dot, bg, ink, ratio)
 					}
 				},
 			})
 		}
 		switch {
 		case len(rows) == 0:
-			cardNote(c, locales.DockerNoProjects())
+			cardNote(locales.DockerNoProjects())
 		case shown == 0:
-			cardNote(c, locales.DockerNoMatches())
+			cardNote(locales.DockerNoMatches())
 		}
 	})
 }

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/kube"
@@ -38,14 +39,14 @@ func policyKindName(kind kube.ResourceKind) string {
 	return ""
 }
 
-func policyTabs(c *ui.Context, tab *int, lists []kube.ResourceList) {
+func policyTabs(tab *ui.Signal[int], lists []kube.ResourceList) {
 	tabs := []segment{{"HPA", ""}, {"PDB", ""}, {locales.KubePolicyQuotas(), ""}, {"LimitRange", ""}}
 	for i, list := range lists {
 		if list.Err == nil {
 			tabs[i].count = strconv.Itoa(len(list.Items))
 		}
 	}
-	segments(c, "policy-tabs", tab, tabs)
+	segments("policy-tabs", tab, tabs)
 }
 
 func autoscalerCondition(h *kube.Autoscaler, kind string) kube.CustomCondition {
@@ -94,8 +95,7 @@ func policyPriority(item kube.Resource) int {
 	return 0
 }
 
-func policyStatus(c *ui.Context, item kube.Resource) (string, ui.Color, ui.Color) {
-	pal := Colors(c.Theme())
+func policyStatus(item kube.Resource) (string, style.Color, style.Color) {
 	switch {
 	case item.Autoscaler != nil:
 		h := item.Autoscaler
@@ -118,18 +118,18 @@ func policyStatus(c *ui.Context, item kube.Resource) (string, ui.Color, ui.Color
 		}
 	case item.Quota != nil:
 		if n := len(item.Quota.Hard); n > 0 {
-			return locales.KubePolicyCount(n), pal.Muted, c.Theme().TextMuted
+			return locales.KubePolicyCount(n), pal.Muted, style.Palette.TextMuted
 		}
 	default:
-		return locales.KubePolicyCount(len(item.Limits)), pal.Muted, c.Theme().TextMuted
+		return locales.KubePolicyCount(len(item.Limits)), pal.Muted, style.Palette.TextMuted
 	}
-	return locales.KubePolicyPending(), pal.Muted, c.Theme().TextMuted
+	return locales.KubePolicyPending(), pal.Muted, style.Palette.TextMuted
 }
 
-func (a *App) policyOverview(c *ui.Context, item kube.Resource, lists []kube.ResourceList) {
+func (a *App) policyOverview(item kube.Resource, lists []kube.ResourceList) {
 	switch {
 	case item.Autoscaler != nil:
-		a.autoscalerOverview(c, item, lists)
+		a.autoscalerOverview(item, lists)
 	case item.Budget != nil:
 		b := item.Budget
 		var facts [][2]string
@@ -146,26 +146,26 @@ func (a *App) policyOverview(c *ui.Context, item kube.Resource, lists []kube.Res
 				{locales.KubePolicyDisruptions(), strconv.Itoa(b.DisruptionsAllowed)},
 			}...)
 		} else {
-			storageReadNote(c, locales.KubePolicyPending())
+			storageReadNote(locales.KubePolicyPending())
 		}
-		factRows(c, facts)
+		factRows(facts)
 		if b.CurrentStatus {
-			policyConditions(c, b.Conditions)
+			policyConditions(b.Conditions)
 		}
 	case item.Quota != nil:
 		if len(item.Quota.Hard) == 0 {
-			storageReadNote(c, locales.KubePolicyPending())
+			storageReadNote(locales.KubePolicyPending())
 			return
 		}
-		detailSection(c, locales.KubePolicyUsedOfLimit())
+		detailSection(locales.KubePolicyUsedOfLimit())
 		var facts [][2]string
 		for _, key := range slices.Sorted(maps.Keys(item.Quota.Hard)) {
 			facts = append(facts, [2]string{key, quotaUsage(item.Quota, key)})
 		}
-		factRows(c, facts)
+		factRows(facts)
 	default:
 		for _, limit := range item.Limits {
-			detailSection(c, limit.Type)
+			detailSection(limit.Type)
 			var facts [][2]string
 			for _, group := range []struct {
 				name   string
@@ -179,25 +179,24 @@ func (a *App) policyOverview(c *ui.Context, item kube.Resource, lists []kube.Res
 					facts = append(facts, [2]string{group.name + " · " + key, group.values[key]})
 				}
 			}
-			factRows(c, facts)
+			factRows(facts)
 		}
 	}
 }
 
-func (a *App) autoscalerOverview(c *ui.Context, item kube.Resource, lists []kube.ResourceList) {
+func (a *App) autoscalerOverview(item kube.Resource, lists []kube.ResourceList) {
 	h := item.Autoscaler
 	if label, condition := autoscalerProblem(h); label != "" {
-		pal := Colors(c.Theme())
-		ui.Column(c).Gap(4).Margin(0, 16, 6, 16).Padding(10, 12).Radius(9).Background(pal.DangerSoft).Children(func() {
-			ui.Text(c, label).FontSize(12.5).FontWeight(600).TextColor(pal.DangerText).Wrap()
+		ui.Column().Style(style.Gap(4), style.Margin(0, 16, 6, 16), style.Padding(10, 12), style.Radius(9), style.Background(pal.DangerSoft)).Children(func() {
+			ui.Text(label).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(pal.DangerText))
 			for _, line := range []string{condition.Message, condition.Type + " · " + condition.Reason} {
 				if line != "" {
-					ui.Text(c, line).FontSize(11.5).TextColor(pal.DangerText).Wrap().Selectable()
+					ui.Text(line).Style(style.FontSize(11.5), style.TextColor(pal.DangerText)).Selectable()
 				}
 			}
 		})
 	}
-	detailSection(c, locales.KubeTabOverview())
+	detailSection(locales.KubeTabOverview())
 	facts := [][2]string{
 		{locales.KubeAutoscalerCurrent(), replicaValue(h.Current)},
 		{locales.KubeWanted(), replicaValue(h.Desired)},
@@ -207,44 +206,44 @@ func (a *App) autoscalerOverview(c *ui.Context, item kube.Resource, lists []kube
 		facts = append(facts, [2]string{locales.KubeAutoscalerDownscale(), locales.KubeAgeSeconds(*h.DownscaleWindow)})
 	}
 	if !h.LastScale.IsZero() {
-		facts = append(facts, [2]string{locales.KubeAutoscalerLastScale(), locales.KubeCreatedAgo(age(c, h.LastScale))})
+		facts = append(facts, [2]string{locales.KubeAutoscalerLastScale(), locales.KubeCreatedAgo(age(h.LastScale))})
 	}
 	for _, metric := range h.Metrics {
 		facts = append(facts, [2]string{metric.Name, metricSummary(metric)})
 	}
-	factRows(c, facts)
-	detailSection(c, locales.KubePolicyRelated(item.Namespace))
+	factRows(facts)
+	detailSection(locales.KubePolicyRelated(item.Namespace))
 	if h.Target.TargetsDeployment(h.Target.Name) {
-		a.resourceLinkRow(c.Key("hpa-target"), h.Target.Kind+" "+h.Target.Name, "", locales.KubeClusterOpen(),
+		a.resourceLinkRow(h.Target.Kind+" "+h.Target.Name, "", locales.KubeClusterOpen(),
 			resourceLink{kind: kindDeployments, namespace: item.Namespace, name: h.Target.Name})
 	} else {
-		storageReadNote(c, h.Target.Kind+" "+h.Target.Name)
+		storageReadNote(h.Target.Kind + " " + h.Target.Name)
 	}
 	for i, list := range lists {
 		if list.Kind == kube.Autoscalers {
 			continue
 		}
 		if list.Err != nil {
-			storageReadNote(c, policyKindName(list.Kind)+" · "+a.accessWords(list.Err))
+			storageReadNote(policyKindName(list.Kind) + " · " + a.accessWords(list.Err))
 			continue
 		}
 		for _, related := range list.Items {
 			if related.Namespace != item.Namespace {
 				continue
 			}
-			label := policyLinkSummary(c, related)
-			a.resourceLinkRow(c.Key("policy-related-"+related.UID), policyKindName(related.Kind)+" "+related.Name, label, locales.KubeClusterOpen(),
+			label := policyLinkSummary(related)
+			a.resourceLinkRow(policyKindName(related.Kind)+" "+related.Name, label, locales.KubeClusterOpen(),
 				resourceLink{kind: kindPolicies, policyTab: i, namespace: related.Namespace, name: related.Name, uid: related.UID})
 		}
 	}
-	policyConditions(c, h.Conditions)
+	policyConditions(h.Conditions)
 }
 
 func quotaUsage(quota *kube.ResourceQuota, key string) string {
 	return cmp.Or(quota.Used[key], "—") + " / " + quota.Hard[key]
 }
 
-func policyLinkSummary(c *ui.Context, item kube.Resource) string {
+func policyLinkSummary(item kube.Resource) string {
 	var values []string
 	switch {
 	case item.Quota != nil:
@@ -261,7 +260,7 @@ func policyLinkSummary(c *ui.Context, item kube.Resource) string {
 	if len(values) > 0 {
 		return strings.Join(values, " · ")
 	}
-	label, _, _ := policyStatus(c, item)
+	label, _, _ := policyStatus(item)
 	return label
 }
 
@@ -276,26 +275,26 @@ func metricSummary(metric kube.AutoscalerMetric) string {
 	return cmp.Or(metric.Current, "—") + " / " + cmp.Or(metric.Target, "—")
 }
 
-func autoscalerMetricsView(c *ui.Context, metrics []kube.AutoscalerMetric) {
+func autoscalerMetricsView(metrics []kube.AutoscalerMetric) {
 	if len(metrics) == 0 {
-		storageReadNote(c, locales.KubeAutoscalerNoMetrics())
+		storageReadNote(locales.KubeAutoscalerNoMetrics())
 		return
 	}
-	detailSection(c, locales.KubeAutoscalerCurrentOfTarget())
+	detailSection(locales.KubeAutoscalerCurrentOfTarget())
 	var facts [][2]string
 	for _, metric := range metrics {
 		facts = append(facts, [2]string{metric.Name + " · " + metric.Source, metricSummary(metric)})
 	}
-	factRows(c, facts)
+	factRows(facts)
 }
 
-func policyConditions(c *ui.Context, conditions []kube.CustomCondition) {
+func policyConditions(conditions []kube.CustomCondition) {
 	if len(conditions) == 0 {
 		return
 	}
-	detailSection(c, locales.KubeCustomConditions())
+	detailSection(locales.KubeCustomConditions())
 	for _, condition := range conditions {
-		detailSection(c, condition.Type+" · "+condition.Status)
-		storageReadNote(c, strings.TrimSpace(condition.Reason+" "+condition.Message))
+		detailSection(condition.Type + " · " + condition.Status)
+		storageReadNote(strings.TrimSpace(condition.Reason + " " + condition.Message))
 	}
 }

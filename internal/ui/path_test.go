@@ -29,6 +29,7 @@ func TestPathPage(t *testing.T) {
 	}
 	a.router.Push(pathPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "path")
 	// These Unix paths are not absolute on Windows, and so problems there.
@@ -64,6 +65,7 @@ func TestPathPage(t *testing.T) {
 		}
 	}
 	a.pathTab = 1
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if tt.HasText("Directory missing") {
@@ -71,6 +73,7 @@ func TestPathPage(t *testing.T) {
 	}
 	a.pathTab = 0
 	a.pathFilter = "not-found"
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if !tt.HasText("No matching directories.") {
@@ -78,12 +81,14 @@ func TestPathPage(t *testing.T) {
 	}
 	a.pathFilter = ""
 	a.pathTab = 2
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if !tt.HasText("Terminal: /jdk") || !tt.HasText("Applications: Not set") {
 		t.Fatal(tt.Texts())
 	}
 	a.Snapshot = nil
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if !tt.HasText("No PATH entries in this snapshot.") {
@@ -117,6 +122,7 @@ func TestPathFix(t *testing.T) {
 	}
 	a.router.Push(pathPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	screenshot(t, tt, "path-fix")
 	// The repeat's row and the missing folder's from the user's file can
@@ -138,6 +144,7 @@ func TestPathFix(t *testing.T) {
 	}
 	a.op = nil
 	err = ops.ErrNoFix
+	a.NotifyAll()
 	tt.Frame()
 	tt.Advance(time.Second)
 	if err := tt.Click("Remove ~/.nvm/versions/node/v16.20.2/bin from PATH"); err != nil {
@@ -169,6 +176,7 @@ func TestPathFirst(t *testing.T) {
 	}
 	a.router.Push(pathPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	var enabledMore []ui.Rect
 	for _, info := range tt.AccessAll() {
@@ -180,8 +188,8 @@ func TestPathFirst(t *testing.T) {
 		t.Fatalf("want one enabled menu, got %d: %q", len(enabledMore), tt.Texts())
 	}
 	r := enabledMore[0]
-	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
-	if err := tt.ChooseMenuItem("Put first…"); err != nil {
+	tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
+	if err := chooseDrawnMenuItem(tt, "Put first…"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -208,6 +216,7 @@ func TestPathBannerHidesFixOnErrNoFix(t *testing.T) {
 	}
 	a.router.Push(pathPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if err := tt.Click(locales.PathFix()); err != nil {
 		t.Fatal(err)
@@ -247,6 +256,7 @@ func TestPathAddDialog(t *testing.T) {
 	}
 	a.router.Push(pathPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	if !tt.HasText("OLLAMA_MODELS") || !tt.HasText("HTTP_PROXY") {
 		t.Fatalf("new variables missing: %q", tt.Texts())
@@ -261,6 +271,7 @@ func TestPathAddDialog(t *testing.T) {
 	}
 	// Typing a relative path shows inline validation error without closing the dialog.
 	a.pathAddInput = "relative/bin"
+	a.NotifyAll()
 	tt.Frame()
 	if err := tt.Click(locales.Next()); err != nil {
 		t.Fatal(err)

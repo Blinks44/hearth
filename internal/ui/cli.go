@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/catalog"
@@ -31,7 +32,7 @@ var cliGroups = []struct {
 }{
 	{locales.CliGroupClouds, []string{"aws", "gcloud", "az", "vercel", "flyctl", "wrangler"}},
 	{locales.CliGroupInfra, []string{"terraform", "tofu", "pulumi", "vault", "sops", "ansible"}},
-	{locales.CliGroupUtils, []string{"gh", "kubectx", "kubens", "jq", "ripgrep", "fzf", "fd", "bat", "just", "direnv", "k9s"}},
+	{locales.CliGroupUtils, []string{"gh", "glab", "kubectx", "kubens", "jq", "ripgrep", "fzf", "fd", "bat", "just", "direnv", "k9s"}},
 }
 
 // cloudCommands are the cloud provider CLIs with profile/context management and on-demand auth checks.
@@ -45,7 +46,7 @@ var cliProducts = map[string]string{
 	"vercel": "Vercel CLI", "flyctl": "Fly.io CLI", "wrangler": "Wrangler",
 	"terraform": "Terraform", "tofu": "OpenTofu",
 	"pulumi": "Pulumi", "vault": "HashiCorp Vault", "sops": "SOPS", "ansible": "Ansible",
-	"gh": "GitHub CLI", "kubectx": "kubectx", "kubens": "kubens",
+	"gh": "GitHub CLI", "glab": "GitLab CLI", "kubectx": "kubectx", "kubens": "kubens",
 	"jq": "jq", "ripgrep": "ripgrep", "fzf": "fzf", "fd": "fd",
 	"bat": "bat", "just": "just", "direnv": "direnv", "k9s": "k9s",
 }
@@ -103,6 +104,7 @@ func (a *App) toggleCLIHidden(cmd string) {
 	if a.OnSettings != nil {
 		a.OnSettings()
 	}
+	a.Notify()
 }
 
 // showAllHiddenCLIs clears all hidden CLI commands and persists settings.
@@ -115,6 +117,7 @@ func (a *App) showAllHiddenCLIs() {
 	if a.OnSettings != nil {
 		a.OnSettings()
 	}
+	a.Notify()
 }
 
 // hiddenCLIsInGroups returns hidden commands present in cliGroups in table order.
@@ -332,86 +335,148 @@ func (a *App) cliInfraReqs() []cliInfraReq {
 	return out
 }
 
-func (a *App) cliView(c *ui.Context, p page) {
-	cli := a.cliState()
-	ui.Column(c).Fill().Children(func() {
-		a.headerWith(c, p.title(), p.subtitle(), headerExtras{after: func() {
-			a.refreshScanButton(c, "cli-refresh")
-			a.cliInstallMenu(c, cli)
-		}})
-		a.cloudSwitchView(c)
-		a.cloudLoginView(c)
-		t := c.Theme()
-		pal := Colors(t)
-		tools := a.miseTools()
-		infraReqs := a.cliInfraReqs()
+func (a *App) cliView(p page) {
+	tabSig := boundSignal(
+		func() int { a.readGeneral(); return a.cliTab },
+		func(v int) { a.cliTab = v; a.Notify() },
+	)
+	filterSig := boundSignal(
+		func() string { a.readGeneral(); return a.cliFilter },
+		func(v string) { a.cliFilter = v; a.Notify() },
+	)
+	isNarrow := narrowReader()
 
-		cloudFound := 0
-		for _, cmd := range cloudCommands {
-			if _, ok := cliCopy(cli, cmd); ok {
-				cloudFound++
-			}
-		}
-
-		hiddenAll := a.hiddenCLIsInGroups()
-
-		ui.Column(c).Grow(1).MinHeight(0).Gap(14).Padding(20, 28, 24, 28).Children(func() {
-			toolbar := ui.Row(c).Gap(10).AlignItems(ui.Center).Shrink(0)
-			if narrow(c) {
-				toolbar.Wrap()
-			}
-			toolbar.Children(func() {
-				segs := []segment{{locales.TabAll(), strconv.Itoa(a.cliCount())}}
-				for _, g := range cliTabs {
-					if g < 0 {
-						segs = append(segs, segment{locales.CliFromMise(), strconv.Itoa(len(tools))})
-					} else {
-						segs = append(segs, segment{cliGroups[g].title(), strconv.Itoa(a.cliVisibleFound(cli, cliGroups[g].commands))})
-					}
-				}
-				segments(c, "cli-tabs", &a.cliTab, segs)
-				ui.Box(c).Grow(1).Height(1)
-				if len(hiddenAll) > 0 {
-					btn := ui.Button(c.Key("cli-hidden-toggle"), locales.CliHiddenToggle(len(hiddenAll))).Height(controlHeight).Shrink(0)
-					if a.cliShowHidden {
-						btn.Background(pal.AccentSoft).BorderColor(Accent).TextColor(pal.AccentInk)
-					}
-					btn.OnClick(func() { a.cliShowHidden = !a.cliShowHidden })
-				}
-				ui.SearchField(c.Key("cli-filter"), &a.cliFilter).Bind(&a.filterField).Placeholder(locales.CleanupFilter()).Height(controlHeight).Width(200)
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		a.headerWith(p.title(), p.subtitle(), headerExtras{after: func() {
+			a.refreshScanButton("cli-refresh")
+			ui.Dynamic(func() {
+				a.readSnap()
+				a.readGeneral()
+				a.cliInstallMenu(a.cliState())
 			})
-			if a.Snapshot == nil {
-				toolNote(c, locales.CleanupWaiting())
-				return
-			}
-			side := func() {
-				a.cliTargetCard(c, cli)
-				if cloudFound > 0 {
-					a.cliWhoCard(c, cli)
+		}})
+		a.cloudSwitchView()
+		a.cloudLoginView()
+
+		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Gap(14), s.Padding(20, 28, 24, 28)).Children(func() {
+			ui.Row().Style(s.Gap(10), s.Align(s.Center), s.NoShrink(true), s.Wrap(isNarrow)).Children(func() {
+				segs := make([]toolSegment, 0, 1+len(cliTabs))
+				segs = append(segs, toolSegment{
+					label: locales.TabAll(),
+					count: func() string {
+						a.readSnap()
+						a.readGeneral()
+						return strconv.Itoa(a.cliCount())
+					},
+				})
+				for _, g := range cliTabs {
+					grp := g
+					if grp < 0 {
+						segs = append(segs, toolSegment{
+							label: locales.CliFromMise(),
+							count: func() string {
+								a.readSnap()
+								return strconv.Itoa(len(a.miseTools()))
+							},
+						})
+					} else {
+						segs = append(segs, toolSegment{
+							label: cliGroups[grp].title(),
+							count: func() string {
+								a.readSnap()
+								a.readGeneral()
+								return strconv.Itoa(a.cliVisibleFound(a.cliState(), cliGroups[grp].commands))
+							},
+						})
+					}
 				}
-				a.cliInfraCard(c, infraReqs)
-			}
-			if narrow(c) {
-				a.canvasScroll(c, "cli-narrow-scroll", func() {
-					ui.Column(c).Gap(14).Children(func() {
-						a.cliTable(c, cli, tools, infraReqs, false)
-						side()
+				toolSegments("cli-tabs", tabSig, segs)
+				ui.Box().Style(s.Grow(1), s.Height(1))
+				ui.Show(func() bool {
+					a.readGeneral()
+					return len(a.hiddenCLIsInGroups()) > 0
+				}, func() {
+					ui.Button(func() string {
+						a.readGeneral()
+						return locales.CliHiddenToggle(len(a.hiddenCLIsInGroups()))
+					}).Key("cli-hidden-toggle").Style(
+						s.Height(controlHeight), s.NoShrink(true),
+						s.When(func() bool { a.readGeneral(); return a.cliShowHidden },
+							s.Background(pal.AccentSoft), s.BorderColor(Accent), s.TextColor(pal.AccentInk)),
+					).OnClick(func() {
+						a.cliShowHidden = !a.cliShowHidden
+						a.Notify()
 					})
 				})
-				return
-			}
-			ui.Row(c).Grow(1).MinHeight(0).Gap(18).AlignItems(ui.Stretch).Children(func() {
-				a.cliTable(c, cli, tools, infraReqs, true)
-				ui.Scroll(c.Key("cli-side-scroll")).Width(320).Shrink(0).MinHeight(0).Children(func() {
-					ui.Column(c).Gap(12).Children(side)
+				ui.SearchField(filterSig).Placeholder(locales.CleanupFilter()).
+					Key("cli-filter").Ref(&a.filterField).Style(s.Height(controlHeight), s.Width(200))
+			})
+			ui.Show(func() bool {
+				a.readSnap()
+				return a.Snapshot == nil
+			}, func() {
+				toolNote(locales.CleanupWaiting())
+			}, func() {
+				ui.Show(isNarrow, func() {
+					a.canvasScroll("cli-narrow-scroll", func() {
+						ui.Column().Style(s.Gap(14)).Children(func() {
+							ui.Dynamic(func() {
+								a.readSnap()
+								a.readGeneral()
+								a.readOps()
+								cli := a.cliState()
+								tools := a.miseTools()
+								infraReqs := a.cliInfraReqs()
+								a.cliTableBody(cli, tools, infraReqs)
+								a.cliSideCards(cli, infraReqs)
+							})
+						})
+					})
+				}, func() {
+					ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Gap(18), s.Align(s.Stretch)).Children(func() {
+						a.canvasScroll("cli-table-scroll", func() {
+							ui.Column().Style(s.Gap(12)).Children(func() {
+								ui.Dynamic(func() {
+									a.readSnap()
+									a.readGeneral()
+									a.readOps()
+									a.cliTableBody(a.cliState(), a.miseTools(), a.cliInfraReqs())
+								})
+							})
+						})
+						ui.ScrollView().Key("cli-side-scroll").Style(s.Width(320), s.NoShrink(true), s.MinHeight(0)).Children(func() {
+							ui.Column().Style(s.Gap(12)).Children(func() {
+								ui.Dynamic(func() {
+									a.readSnap()
+									a.readGeneral()
+									a.readOps()
+									a.cliSideCards(a.cliState(), a.cliInfraReqs())
+								})
+							})
+						})
+					})
 				})
 			})
 		})
 	})
 }
 
+func (a *App) cliSideCards(cli inventory.CliState, infraReqs []cliInfraReq) {
+	cloudFound := 0
+	for _, cmd := range cloudCommands {
+		if _, ok := cliCopy(cli, cmd); ok {
+			cloudFound++
+		}
+	}
+	a.cliTargetCard(cli)
+	if cloudFound > 0 {
+		a.cliWhoCard(cli)
+	}
+	a.cliInfraCard(infraReqs)
+}
+
 // cliInstallMenu renders the top-right "Install…" menu for CLIs on this page.
-func (a *App) cliInstallMenu(c *ui.Context, cli inventory.CliState) {
+func (a *App) cliInstallMenu(cli inventory.CliState) {
 	if a.Snapshot == nil || a.BuildPlan == nil {
 		return
 	}
@@ -432,8 +497,8 @@ func (a *App) cliInstallMenu(c *ui.Context, cli inventory.CliState) {
 	if !hasOffer {
 		return
 	}
-	trigger := ui.PrimaryButton(c.Key("cli-install"), locales.CliInstallMenu()).Height(controlHeight).Shrink(0)
-	rowMenu(c, trigger, func(m *ui.Menu) {
+	trigger := ui.PrimaryButton(locales.CliInstallMenu()).Key("cli-install").Style(s.Height(controlHeight), s.NoShrink(true))
+	rowMenu(trigger, func(m *ui.Menu) {
 		m.MaxWidth(300)
 		for _, id := range ids {
 			e, ok := catalog.Find(id)
@@ -452,31 +517,13 @@ func (a *App) cliInstallMenu(c *ui.Context, cli inventory.CliState) {
 					item.Disabled(true)
 				} else {
 					subtitle = locales.SetupVia(managerTitle(ms[i]))
-					if item.Chosen() {
-						a.installTool(id)
-					}
+					installID := id
+					item.OnClick(func() {
+						a.installTool(installID)
+					})
 				}
 			}
-			iconID := id
-			sub := subtitle
-			item.Content(func(mc ui.MenuItemContent) {
-				t := mc.Context.Theme()
-				ui.Row(mc.Context).Gap(10).AlignItems(ui.Center).Children(func() {
-					logoBox := ui.Box(mc.Context).Size(18, 18).Center().Shrink(0)
-					if mc.Disabled {
-						logoBox.Opacity(0.45)
-					}
-					logoBox.Children(func() {
-						iconOrLogo(mc.Context, "brand/"+iconID, 16, t.TextMuted)
-					})
-					ui.Column(mc.Context).Grow(1).MinWidth(0).Gap(1).Children(func() {
-						ui.Text(mc.Context, title).TextColor(mc.Text).SingleLine()
-						if sub != "" {
-							ui.Text(mc.Context, sub).FontSize(11).TextColor(mc.Muted).SingleLine()
-						}
-					})
-				})
-			})
+			brandMenuItemContent(item, id, title, subtitle)
 		}
 	})
 }
@@ -492,9 +539,7 @@ func cliConfigOpenable(cmd string, cc *inventory.CliContext) string {
 }
 
 // cliTargetCard renders the "Cloud profiles" card for AWS, gcloud, and Azure.
-func (a *App) cliTargetCard(c *ui.Context, cli inventory.CliState) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) cliTargetCard(cli inventory.CliState) {
 	now := time.Now()
 	type targetRow struct {
 		cmd   string
@@ -519,9 +564,9 @@ func (a *App) cliTargetCard(c *ui.Context, cli inventory.CliState) {
 	if totalProfiles > 0 {
 		aside = locales.CliProfilesCount(totalProfiles)
 	}
-	listCard(c, locales.CliProfilesTitle(), aside, func() {
+	listCard(locales.CliProfilesTitle(), aside, func() {
 		if len(rows) == 0 {
-			cardNote(c, locales.CliTargetEmpty())
+			cardNote(locales.CliTargetEmpty())
 			return
 		}
 		for _, r := range rows {
@@ -532,13 +577,13 @@ func (a *App) cliTargetCard(c *ui.Context, cli inventory.CliState) {
 
 			// When choices exist and the config itself isn't broken/missing, show grouped profile rows.
 			if cc != nil && len(cc.Choices) > 0 && cc.Status != "invalid" {
-				a.cliProfileGroup(c, cmd, in, found, cc, canSwitch, cfgFile, hasOpen, now)
+				a.cliProfileGroup(cmd, in, found, cc, canSwitch, cfgFile, hasOpen, now)
 				continue
 			}
 
 			// Fallback single summary row for missing/invalid/empty configs.
 			title, caption, warn, danger, chooseLabel := a.cliTargetRowText(cmd, cc)
-			var captionColor ui.Color
+			var captionColor s.Color
 			switch {
 			case danger:
 				captionColor = pal.DangerText
@@ -547,25 +592,24 @@ func (a *App) cliTargetCard(c *ui.Context, cli inventory.CliState) {
 			default:
 				captionColor = pal.TextFaint
 			}
-			ui.Row(c.Key("target:"+cmd)).Gap(8).MinHeight(46).Padding(8, 12, 8, 14).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-					clipped(c, title).FontSize(13).FontWeight(500)
+			ui.Row().Key("target:"+cmd).Style(s.Gap(8), s.MinHeight(46), s.Padding(8, 12, 8, 14), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+					clipped(title).Style(s.FontSize(13), s.FontWeight(500))
 					if caption != "" {
-						clipped(c, caption).FontSize(11.5).TextColor(captionColor)
+						clipped(caption).Style(s.FontSize(11.5), s.TextColor(captionColor))
 					}
 				})
 				if canSwitch {
-					ui.Button(c.Key("switch:"+cmd), chooseLabel).Height(rowControlHeight).Shrink(0).OnClick(func() {
+					ui.Button(chooseLabel).Key("switch:"+cmd).Style(s.Height(rowControlHeight), s.NoShrink(true)).OnClick(func() {
 						a.openCloudSwitch(cmd, cc)
 					})
 				}
 				if canSwitch && hasOpen {
-					rowActionDivider(c)
+					rowActionDivider()
 				}
 				if hasOpen {
-					iconButton(c.Key("open-config:"+cmd), "external-link", locales.OpenInEditor()).OnClick(func() {
-						a.openFile(c, cfgFile)
+					iconButton("external-link", locales.OpenInEditor()).OnClick(func() {
+						a.openFile(cfgFile)
 					})
 				}
 			})
@@ -573,10 +617,7 @@ func (a *App) cliTargetCard(c *ui.Context, cli inventory.CliState) {
 	})
 }
 
-func (a *App) cliProfileGroup(c *ui.Context, cmd string, in inventory.Installation, found bool, cc *inventory.CliContext, canSwitch bool, cfgFile string, hasOpen bool, now time.Time) {
-	t := c.Theme()
-	pal := Colors(t)
-
+func (a *App) cliProfileGroup(cmd string, in inventory.Installation, found bool, cc *inventory.CliContext, canSwitch bool, cfgFile string, hasOpen bool, now time.Time) {
 	// Subheader: e.g. "AWS · ~/.aws/config" with open-file icon button.
 	header := strings.ToUpper(cloudProviderName(cmd))
 	if cc.File != "" {
@@ -586,17 +627,17 @@ func (a *App) cliProfileGroup(c *ui.Context, cmd string, in inventory.Installati
 		}
 		header += " · " + tilde(shown, a.Home)
 	}
-	ui.Row(c.Key("prof-head:"+cmd)).Gap(6).Padding(6, 12, 6, 14).AlignItems(ui.Center).
-		Background(t.Background).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-		clipped(c, header).FontSize(10.5).FontWeight(600).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
+	ui.Row().Key("prof-head:"+cmd).Style(s.Gap(6), s.Padding(6, 12, 6, 14), s.Align(s.Center), s.Background(s.Palette.
+		Background), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+		clipped(header).Style(s.FontSize(10.5), s.FontWeight(600), s.TextColor(pal.TextFaint), s.Grow(1), s.MinWidth(0))
 		if canSwitch {
-			iconButton(c.Key("switch:"+cmd), "sliders-horizontal", locales.CliTargetSwitch()).OnClick(func() {
+			iconButton("sliders-horizontal", locales.CliTargetSwitch()).OnClick(func() {
 				a.openCloudSwitch(cmd, cc)
 			})
 		}
 		if hasOpen {
-			iconButton(c.Key("open-config:"+cmd), "external-link", locales.OpenInEditor()).OnClick(func() {
-				a.openFile(c, cfgFile)
+			iconButton("external-link", locales.OpenInEditor()).OnClick(func() {
+				a.openFile(cfgFile)
 			})
 		}
 	})
@@ -617,8 +658,8 @@ func (a *App) cliProfileGroup(c *ui.Context, cmd string, in inventory.Installati
 		if cc.Status == "missing" || cc.Status == "ambiguous" {
 			metaColor = pal.WarningText
 		}
-		ui.Row(c.Key("prof-meta:"+cmd)).Padding(5, 14).BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-			clipped(c, strings.Join(metaParts, " · ")).FontSize(11).TextColor(metaColor).Grow(1).MinWidth(0)
+		ui.Row().Key("prof-meta:"+cmd).Style(s.Padding(5, 14), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+			clipped(strings.Join(metaParts, " · ")).Style(s.FontSize(11), s.TextColor(metaColor), s.Grow(1), s.MinWidth(0))
 		})
 	}
 
@@ -665,32 +706,31 @@ func (a *App) cliProfileGroup(c *ui.Context, cmd string, in inventory.Installati
 			}
 		}
 
-		ui.Row(c.Key("prof:"+cmd+":"+strconv.Itoa(i)+":"+label)).Gap(8).MinHeight(46).Padding(8, 12, 8, 14).AlignItems(ui.Center).
-			BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					clipped(c, label).FontSize(13).FontWeight(500)
+		ui.Row().Key("prof:"+cmd+":"+strconv.Itoa(i)+":"+label).Style(s.Gap(8), s.MinHeight(46), s.Padding(8, 12, 8, 14), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					clipped(label).Style(s.FontSize(13), s.FontWeight(500))
 					if isActive {
-						cliPill(c, locales.CliProfileActive(), pal.SuccessSoft, pal.SuccessText)
+						cliPill(locales.CliProfileActive(), pal.SuccessSoft, pal.SuccessText)
 					}
 				})
 				if len(subParts) > 0 {
-					clipped(c, strings.Join(subParts, " · ")).FontSize(11).TextColor(subColor)
+					clipped(strings.Join(subParts, " · ")).Style(s.FontSize(11), s.TextColor(subColor))
 				}
 			})
 			if cmd == "aws" && choice.HasSSO && found {
 				if isActive && ssoUrgent {
-					ui.PrimaryButton(c.Key("sso:"+choice.Name), locales.CliAwsSsoLogin()).Height(rowControlHeight).Shrink(0).OnClick(func() {
+					ui.PrimaryButton(locales.CliAwsSsoLogin()).Key("sso:"+choice.Name).Style(s.Height(rowControlHeight), s.NoShrink(true)).OnClick(func() {
 						a.openCloudLoginForProfile("aws", in, cc, choice.Name, true)
 					})
 				} else {
-					ui.Button(c.Key("sso:"+choice.Name), locales.CliAwsSsoLogin()).Height(rowControlHeight).Shrink(0).OnClick(func() {
+					ui.Button(locales.CliAwsSsoLogin()).Key("sso:"+choice.Name).Style(s.Height(rowControlHeight), s.NoShrink(true)).OnClick(func() {
 						a.openCloudLoginForProfile("aws", in, cc, choice.Name, true)
 					})
 				}
 			}
 			if !isActive && canSwitch {
-				ui.Button(c.Key("select:"+cmd+":"+strconv.Itoa(i)), locales.CliProfileSelect()).Height(rowControlHeight).Shrink(0).OnClick(func() {
+				ui.Button(locales.CliProfileSelect()).Key("select:"+cmd+":"+strconv.Itoa(i)).Style(s.Height(rowControlHeight), s.NoShrink(true)).OnClick(func() {
 					a.openCloudSwitchTo(cmd, cc, choice)
 				})
 			}
@@ -809,12 +849,10 @@ func (a *App) cliTargetRowText(cmd string, cc *inventory.CliContext) (title, cap
 
 // cliWhoCard renders "Who the provider sees" with explicit on-demand auth
 // verification and native browser sign-in trigger.
-func (a *App) cliWhoCard(c *ui.Context, cli inventory.CliState) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) cliWhoCard(cli inventory.CliState) {
 	anyChecked := false
 	anyChecking := false
-	listCard(c, locales.CliWhoTitle(), "", func() {
+	listCard(locales.CliWhoTitle(), "", func() {
 		for _, cmd := range cloudCommands {
 			in, found := cliCopy(cli, cmd)
 			if !found {
@@ -828,7 +866,7 @@ func (a *App) cliWhoCard(c *ui.Context, cli inventory.CliState) {
 				anyChecking = true
 			}
 			var title, caption string
-			titleColor := t.Text
+			titleColor := s.Palette.Text
 			captionColor := pal.TextFaint
 			switch {
 			case entry.checking:
@@ -838,9 +876,9 @@ func (a *App) cliWhoCard(c *ui.Context, cli inventory.CliState) {
 			case entry.res.State == detect.CloudAuthVerified:
 				title = cmd + ": " + cmp.Or(entry.res.Identity, locales.CliWhoBadgeVerified())
 				if entry.res.Account != "" {
-					caption = locales.CliWhoVerifiedCaption(ago(c, entry.checkedAt), entry.res.Account)
+					caption = locales.CliWhoVerifiedCaption(ago(entry.checkedAt), entry.res.Account)
 				} else {
-					caption = locales.CliWhoVerifiedNoAccount(ago(c, entry.checkedAt))
+					caption = locales.CliWhoVerifiedNoAccount(ago(entry.checkedAt))
 				}
 			case entry.res.State == detect.CloudAuthNotLoggedIn:
 				title = cmd + ": " + locales.CliWhoNotLoggedIn()
@@ -862,12 +900,11 @@ func (a *App) cliWhoCard(c *ui.Context, cli inventory.CliState) {
 
 			cc := cliContext(cli, cmd)
 			tool, bin := cmd, in.Path
-			ui.Row(c.Key("who:"+tool)).Gap(8).MinHeight(46).Padding(8, 12, 8, 14).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-					clipped(c, title).FontSize(13).FontWeight(500).TextColor(titleColor)
+			ui.Row().Key("who:"+tool).Style(s.Gap(8), s.MinHeight(46), s.Padding(8, 12, 8, 14), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+					clipped(title).Style(s.FontSize(13), s.FontWeight(500), s.TextColor(titleColor))
 					if caption != "" {
-						clipped(c, caption).FontSize(11.5).TextColor(captionColor)
+						clipped(caption).Style(s.FontSize(11.5), s.TextColor(captionColor))
 					}
 				})
 				switch {
@@ -875,12 +912,12 @@ func (a *App) cliWhoCard(c *ui.Context, cli inventory.CliState) {
 					// Busy state shown in title; no competing button.
 				case !entry.checked:
 					if a.CheckCloudAuth != nil {
-						ui.Button(c.Key("check:"+tool), locales.CliWhoCheck()).Shrink(0).OnClick(func() {
+						ui.Button(locales.CliWhoCheck()).Key("check:" + tool).Style(s.NoShrink(true)).OnClick(func() {
 							a.checkCloudAuth(tool, bin)
 						})
 					}
 				case entry.res.State != detect.CloudAuthVerified:
-					ui.Button(c.Key("login:"+tool), locales.CliWhoSignIn()).Shrink(0).OnClick(func() {
+					ui.Button(locales.CliWhoSignIn()).Key("login:" + tool).Style(s.NoShrink(true)).OnClick(func() {
 						a.openCloudLogin(tool, in, cc)
 					})
 				}
@@ -892,15 +929,14 @@ func (a *App) cliWhoCard(c *ui.Context, cli inventory.CliState) {
 		if anyChecked {
 			btnLabel = locales.CliWhoCheckAgain()
 		}
-		footer := ui.Row(c.Key("who-check-all")).Gap(8).MinHeight(46).Padding(8, 12, 8, 14).AlignItems(ui.Center).
-			BorderWidth(1, 0, 0, 0).BorderColor(pal.Line)
+		footer := ui.Row().Key("who-check-all").Style(s.Gap(8), s.MinHeight(46), s.Padding(8, 12, 8, 14), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0))
 		footer.Children(func() {
-			ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-				clipped(c, btnLabel).FontSize(13).FontWeight(500)
-				clipped(c, locales.CliWhoNotCheckedCaption()).FontSize(11.5).TextColor(pal.TextFaint)
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+				clipped(btnLabel).Style(s.FontSize(13), s.FontWeight(500))
+				clipped(locales.CliWhoNotCheckedCaption()).Style(s.FontSize(11.5), s.TextColor(pal.TextFaint))
 			})
 			if a.CheckCloudAuth != nil {
-				iconButton(c.Key("who-check-btn"), "refresh-cw", btnLabel).Disabled(anyChecking).OnClick(func() {
+				iconButton("refresh-cw", btnLabel).Disabled(anyChecking).OnClick(func() {
 					a.checkAllCloudAuth(cli)
 				})
 			}
@@ -909,11 +945,10 @@ func (a *App) cliWhoCard(c *ui.Context, cli inventory.CliState) {
 }
 
 // cliInfraCard renders the "Needed by projects" card for Terraform and OpenTofu.
-func (a *App) cliInfraCard(c *ui.Context, reqs []cliInfraReq) {
-	pal := Colors(c.Theme())
-	listCard(c, locales.CliInfraCardTitle(), "", func() {
+func (a *App) cliInfraCard(reqs []cliInfraReq) {
+	listCard(locales.CliInfraCardTitle(), "", func() {
 		if len(reqs) == 0 {
-			cardNote(c, locales.CliInfraCardEmpty())
+			cardNote(locales.CliInfraCardEmpty())
 		}
 		for i, r := range reqs {
 			title := r.projectName + ": " + r.toolTitle
@@ -936,29 +971,25 @@ func (a *App) cliInfraCard(c *ui.Context, reqs []cliInfraReq) {
 				captionColor = pal.WarningText
 			}
 			req := r
-			ui.Row(c.Key("infra-req:"+strconv.Itoa(i)+":"+req.projectDir+":"+req.tool)).Gap(8).MinHeight(46).Padding(8, 12, 8, 14).AlignItems(ui.Center).
-				BorderWidth(1, 0, 0, 0).BorderColor(pal.Line).Children(func() {
-				link := ui.ButtonBase(c.Key("infra-proj:"+strconv.Itoa(i))).Grow(1).MinWidth(0).Radius(6).Padding(2, 4).
-					Justify(ui.Start).Label(title).Tooltip(tilde(req.projectDir, a.Home)).
+			ui.Row().Key("infra-req:"+strconv.Itoa(i)+":"+req.projectDir+":"+req.tool).Style(s.Gap(8), s.MinHeight(46), s.Padding(8, 12, 8, 14), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+				link := ui.ButtonBase().Key("infra-proj:"+strconv.Itoa(i)).Style(s.Grow(1), s.MinWidth(0), s.Radius(6), s.Padding(2, 4), s.Justify(s.Start)).Label(title).Tooltip(tilde(req.projectDir, a.Home)).
 					OnClick(func() { a.router.Push(projectPath(req.projectDir)) })
-				if link.Hovered() {
-					link.Background(pal.Subtle)
-				}
+				link.Style(s.Hover(s.Background(pal.Subtle)))
 				link.Children(func() {
-					ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-						clipped(c, title).FontSize(13).FontWeight(500).TextColor(pal.AccentInk)
-						clipped(c, caption).FontSize(11.5).TextColor(captionColor)
+					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+						clipped(title).Style(s.FontSize(13), s.FontWeight(500), s.TextColor(pal.AccentInk))
+						clipped(caption).Style(s.FontSize(11.5), s.TextColor(captionColor))
 					})
 				})
 				if !req.met && req.err == "" && a.BuildPlan != nil {
 					spec := ops.MiseSpecForConstraint(req.want)
-					ui.Button(c.Key("infra-install:"+strconv.Itoa(i)), locales.CliInfraInstallVersion(spec)).Shrink(0).OnClick(func() {
+					ui.Button(locales.CliInfraInstallVersion(spec)).Key("infra-install:" + strconv.Itoa(i)).Style(s.NoShrink(true)).OnClick(func() {
 						a.installInfraVersion(req.tool, req.toolTitle, req.want)
 					})
 				}
 			})
 		}
-		listRow(c, locales.CliInfraNoExec(), false, locales.CliInfraNoExecCaption(), func() {})
+		listRow(locales.CliInfraNoExec(), false, locales.CliInfraNoExecCaption(), func() {})
 	})
 }
 
@@ -966,6 +997,7 @@ func (a *App) cliInfraCard(c *ui.Context, reqs []cliInfraReq) {
 // after a full rescan when external CLI state may have changed.
 func (a *App) ClearCloudAuth() {
 	a.cloudAuth = nil
+	a.Notify()
 }
 
 func (a *App) checkCloudAuth(tool, bin string) {
@@ -980,6 +1012,7 @@ func (a *App) checkCloudAuth(tool, bin string) {
 	entry.seq++
 	seq := entry.seq
 	a.cloudAuth[tool] = entry
+	a.Notify()
 	a.CheckCloudAuth(tool, bin, func(res detect.CloudAuth) {
 		cur := a.cloudAuth[tool]
 		if cur.seq != seq {
@@ -992,6 +1025,7 @@ func (a *App) checkCloudAuth(tool, bin string) {
 			checkedAt: time.Now(),
 			seq:       seq,
 		}
+		a.Notify()
 	})
 }
 
@@ -1014,13 +1048,9 @@ func (a *App) installInfraVersion(tool, title, want string) {
 	}, a.proposeOrSay)
 }
 
-// cliTable is the table of the chosen tab: on the All tab, installed and
-// project-needed commands come first by group followed by mise tools, while
-// uninstalled non-required commands fold into a collapsible "Available to
-// install" section at the bottom (auto-expanded when searching).
-func (a *App) cliTable(c *ui.Context, cli inventory.CliState, tools []inventory.MiseTool, infraReqs []cliInfraReq, innerScroll bool) {
-	t := c.Theme()
-	pal := Colors(t)
+// cliTableBody renders the groups and rows of the chosen tab inside the table
+// scroll container.
+func (a *App) cliTableBody(cli inventory.CliState, tools []inventory.MiseTool, infraReqs []cliInfraReq) {
 	filter := strings.ToLower(strings.TrimSpace(a.cliFilter))
 	match := func(name string) bool {
 		if filter == "" {
@@ -1049,133 +1079,102 @@ func (a *App) cliTable(c *ui.Context, cli inventory.CliState, tools []inventory.
 	shown := 0
 	var hiddenInTab []string
 	var available []string
-	body := func() {
-		for i, g := range cliGroups {
-			if tab != -2 && tab != i {
+	for i, g := range cliGroups {
+		if tab != -2 && tab != i {
+			continue
+		}
+		var commands []string
+		for _, cmd := range g.commands {
+			if !match(cmd) {
 				continue
 			}
-			var commands []string
-			for _, cmd := range g.commands {
-				if !match(cmd) {
-					continue
-				}
-				if a.isCLIHidden(cmd) && !a.cliShowHidden {
-					hiddenInTab = append(hiddenInTab, cmd)
-					continue
-				}
-				if tab == -2 {
-					_, found := cliCopy(cli, cmd)
-					if !found && !isNeeded(cmd) && (!a.cliShowHidden || !a.isCLIHidden(cmd)) {
-						available = append(available, cmd)
-						continue
-					}
-				}
-				commands = append(commands, cmd)
-			}
-			if len(commands) == 0 {
+			if a.isCLIHidden(cmd) && !a.cliShowHidden {
+				hiddenInTab = append(hiddenInTab, cmd)
 				continue
 			}
-			title := g.title()
-			foundN := cliFound(cli, commands)
-			cmds := commands
-			groupIsland(c, "cli-group:"+strconv.Itoa(i), func() {
-				groupIslandHeader(c, nil, title, func() {
-					ui.Text(c, strconv.Itoa(foundN)).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-				})
-				for _, cmd := range cmds {
-					a.cliRowWithReqs(c.Key("cli:"+cmd), cli, cmd, infraReqs)
+			if tab == -2 {
+				_, found := cliCopy(cli, cmd)
+				if !found && !isNeeded(cmd) && (!a.cliShowHidden || !a.isCLIHidden(cmd)) {
+					available = append(available, cmd)
+					continue
 				}
-			})
-			shown += len(commands)
-		}
-		if tab == -2 || tab == -1 {
-			rows := slices.DeleteFunc(slices.Clone(tools), func(mt inventory.MiseTool) bool { return !match(mt.Name) })
-			if len(rows) > 0 {
-				groupIsland(c, "cli-group:mise", func() {
-					groupIslandHeader(c, nil, locales.CliGroupMise(), func() {
-						ui.Text(c, strconv.Itoa(len(rows))).Font(FontMono).FontSize(11).TextColor(pal.TextFaint).SingleLine()
-					})
-					for _, mt := range rows {
-						a.miseToolRow(c.Key("mise:"+mt.Name), mt)
-					}
-				})
 			}
-			shown += len(rows)
+			commands = append(commands, cmd)
 		}
-		if len(available) > 0 {
-			expanded := a.cliShowAvailable || filter != ""
-			title := locales.CliAvailableToInstall(len(available))
-			chev := "chevron-right"
-			if expanded {
-				chev = "chevron-down"
+		if len(commands) == 0 {
+			continue
+		}
+		title := g.title()
+		foundN := cliFound(cli, commands)
+		cmds := commands
+		titledGroupIsland("cli-group:"+strconv.Itoa(i), nil, title, func() {
+			ui.Text(strconv.Itoa(foundN)).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
+		}, func() {
+			for _, cmd := range cmds {
+				a.cliRowWithReqs(cli, cmd, infraReqs)
 			}
-			groupIsland(c, "cli-group:available", func() {
-				hdr := ui.ButtonBase(c.Key("cli-available-toggle")).Row().FillWidth().Gap(8).Padding(11, 16, 10, 16).
-					Background(t.Background).AlignItems(ui.Center).
-					Label(title).OnClick(func() {
-					a.cliShowAvailable = !expanded
-				})
-				if expanded {
-					hdr.BorderWidth(0, 0, 1, 0).BorderColor(pal.Line)
-				}
-				if hdr.Hovered() {
-					hdr.Background(pal.RowHover)
-				}
-				hdr.Children(func() {
-					ui.Icon(c, Icon(chev)).Size(14, 14).TextColor(pal.TextFaint).Shrink(0)
-					ui.Text(c, title).Grow(1).MinWidth(0).FontSize(13.5).FontWeight(600).TextColor(t.Text).SingleLine()
-				})
-				if expanded {
-					for _, cmd := range available {
-						a.cliRowWithReqs(c.Key("cli-avail:"+cmd), cli, cmd, infraReqs)
-					}
-				}
-			})
-			shown += len(available)
-		}
-		if shown == 0 && len(hiddenInTab) == 0 {
-			groupIsland(c, "cli-none", func() {
-				cardNote(c, locales.NothingMatches())
-			})
-		}
-		if !a.cliShowHidden && len(hiddenInTab) > 0 {
-			preview := strings.Join(hiddenInTab, ", ")
-			if len(hiddenInTab) > 4 {
-				preview = strings.Join(hiddenInTab[:4], ", ") + "…"
-			}
-			groupIsland(c, "cli-hidden-footer", func() {
-				ui.Row(c).Gap(12).Padding(10, 16).Background(t.Background).AlignItems(ui.Center).Children(func() {
-					clipped(c, locales.CliHiddenFooter(len(hiddenInTab), preview)).FontSize(11.5).TextColor(pal.TextFaint).Grow(1).MinWidth(0)
-					btn := ui.ButtonBase(c.Key("cli-show-all-hidden")).Label(locales.CliShowAllHidden()).Padding(2, 6).Radius(5).Shrink(0).
-						OnClick(func() { a.showAllHiddenCLIs() })
-					if btn.Hovered() {
-						btn.Background(pal.AccentSoft)
-					}
-					btn.Children(func() {
-						ui.Text(c, locales.CliShowAllHidden()).FontSize(11.5).FontWeight(500).TextColor(pal.AccentInk).SingleLine()
-					})
-				})
-			})
-		}
-	}
-	if innerScroll {
-		a.canvasScroll(c, "cli-table-scroll", func() {
-			ui.Column(c).Gap(12).Children(body)
 		})
-		return
+		shown += len(commands)
 	}
-	ui.Column(c).Gap(12).Children(body)
+	if tab == -2 || tab == -1 {
+		rows := slices.DeleteFunc(slices.Clone(tools), func(mt inventory.MiseTool) bool { return !match(mt.Name) })
+		if len(rows) > 0 {
+			titledGroupIsland("cli-group:mise", nil, locales.CliGroupMise(), func() {
+				ui.Text(strconv.Itoa(len(rows))).Style(s.Font(FontMono), s.FontSize(11), s.TextColor(pal.TextFaint), s.SingleLine(true))
+			}, func() {
+				for _, mt := range rows {
+					a.miseToolRow(mt)
+				}
+			})
+		}
+		shown += len(rows)
+	}
+	if len(available) > 0 {
+		title := locales.CliAvailableToInstall(len(available))
+		// Keep disclosure state in a local signal so toggling does not trigger
+		// the outer ui.Dynamic and cancel disclosureMotion / chevron rotation.
+		openSig := ui.NewSignal(a.cliShowAvailable || filter != "")
+		collapsibleSection("cli-group:available", title, "", openSig.Get, func() {
+			next := !openSig.Peek()
+			a.cliShowAvailable = next && filter == ""
+			openSig.Set(next)
+		}, func() {
+			for _, cmd := range available {
+				a.cliRowWithReqs(cli, cmd, infraReqs)
+			}
+		})
+		shown += len(available)
+	}
+	if shown == 0 && len(hiddenInTab) == 0 {
+		groupIsland("cli-none", func() {
+			cardNote(locales.NothingMatches())
+		})
+	}
+	if !a.cliShowHidden && len(hiddenInTab) > 0 {
+		preview := strings.Join(hiddenInTab, ", ")
+		if len(hiddenInTab) > 4 {
+			preview = strings.Join(hiddenInTab[:4], ", ") + "…"
+		}
+		groupIsland("cli-hidden-footer", func() {
+			ui.Row().Style(s.Gap(12), s.Padding(10, 16), s.Background(s.Palette.Background), s.Align(s.Center)).Children(func() {
+				clipped(locales.CliHiddenFooter(len(hiddenInTab), preview)).Style(s.FontSize(11.5), s.TextColor(pal.TextFaint), s.Grow(1), s.MinWidth(0))
+				ui.ButtonBase().Key("cli-show-all-hidden").Label(locales.CliShowAllHidden()).
+					Style(s.Padding(2, 6), s.Radius(5), s.NoShrink(true), s.Hover(s.Background(pal.AccentSoft)), colorFade).
+					OnClick(func() { a.showAllHiddenCLIs() }).Children(func() {
+					ui.Text(locales.CliShowAllHidden()).Style(s.FontSize(11.5), s.FontWeight(500), s.TextColor(pal.AccentInk), s.SingleLine(true))
+				})
+			})
+		})
+	}
 }
 
 // cliRow is a known command: where it came from, where it points and an
 // update its package manager has, or that it was not found.
-func (a *App) cliRow(c *ui.Context, cli inventory.CliState, cmd string) {
-	a.cliRowWithReqs(c, cli, cmd, nil)
+func (a *App) cliRow(cli inventory.CliState, cmd string) {
+	a.cliRowWithReqs(cli, cmd, nil)
 }
 
-func (a *App) cliRowWithReqs(c *ui.Context, cli inventory.CliState, cmd string, infraReqs []cliInfraReq) {
-	t := c.Theme()
-	pal := Colors(t)
+func (a *App) cliRowWithReqs(cli inventory.CliState, cmd string, infraReqs []cliInfraReq) {
 	in, found := cliCopy(cli, cmd)
 	cc := cliContext(cli, cmd)
 	var parts []string
@@ -1244,7 +1243,7 @@ func (a *App) cliRowWithReqs(c *ui.Context, cli inventory.CliState, cmd string, 
 	if !found && !isCLICommand(cmd) {
 		version = ""
 		beforeVersion = func() {
-			aiTag(c, locales.ChipNotInstalled(), pal.Muted, t.TextMuted)
+			aiTag(locales.ChipNotInstalled(), pal.Muted, s.Palette.TextMuted)
 		}
 	} else if cmd == "aws" && found && cc != nil && cc.HasSSO {
 		now := time.Now()
@@ -1254,88 +1253,87 @@ func (a *App) cliRowWithReqs(c *ui.Context, cli inventory.CliState, cmd string, 
 				rem := cc.SSOExpiresAt.Sub(now)
 				switch {
 				case rem <= 0:
-					cliPill(c, locales.CliAwsSsoExpired(), pal.DangerSoft, pal.DangerText)
+					cliPill(locales.CliAwsSsoExpired(), pal.DangerSoft, pal.DangerText)
 					ssoUrgent = true
 				case rem <= cliSSOTimeoutSoon:
-					cliPill(c, locales.CliAwsSsoIn(span(rem)), pal.WarningSoft, pal.WarningText)
+					cliPill(locales.CliAwsSsoIn(span(rem)), pal.WarningSoft, pal.WarningText)
 					ssoUrgent = true
 				default:
-					cliPill(c, locales.CliAwsSsoIn(span(rem)), pal.SuccessSoft, pal.SuccessText)
+					cliPill(locales.CliAwsSsoIn(span(rem)), pal.SuccessSoft, pal.SuccessText)
 				}
 			}
 			if ssoUrgent {
-				btn := ui.ButtonBase(c.Key("aws-sso-btn")).Size(rowControlHeight, rowControlHeight).Radius(6).Center().Shrink(0).
-					Background(t.Text).Label(locales.CliAwsSsoLogin()).Tooltip(locales.CliAwsSsoLogin()).
+				btn := ui.ButtonBase().Key("aws-sso-btn").Style(s.Width(rowControlHeight), s.Height(rowControlHeight), s.Radius(6), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true), s.Background(s.Palette.
+					Text)).Label(locales.CliAwsSsoLogin()).Tooltip(locales.CliAwsSsoLogin()).
 					OnClick(func() { a.openCloudLogin("aws", in, cc) })
 				btn.Children(func() {
-					ui.Icon(c, Icon("log-in")).Size(13, 13).TextColor(t.Background)
+					ui.Icon(Icon("log-in")).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.Background))
 				})
 			} else {
-				iconButton(c.Key("aws-sso-btn"), "log-in", locales.CliAwsSsoLogin()).OnClick(func() {
+				iconButton("log-in", locales.CliAwsSsoLogin()).OnClick(func() {
 					a.openCloudLogin("aws", in, cc)
 				})
 			}
 		}
 	}
 
-	cliTableRowIcon(c, cliIconKey(cmd), cmd, strings.Join(parts, " · "), aboutColor, beforeVersion, version, func() {
+	cliTableRowIcon(cliIconKey(cmd), cmd, strings.Join(parts, " · "), aboutColor, beforeVersion, version, func() {
 		if isCLICommand(cmd) {
 			if a.isCLIHidden(cmd) {
-				iconButton(c.Key("unhide:"+cmd), "eye", locales.CliUnhideTool()).OnClick(func() {
+				iconButton("eye", locales.CliUnhideTool()).OnClick(func() {
 					a.toggleCLIHidden(cmd)
 				})
 			} else {
-				iconButton(c.Key("hide:"+cmd), "eye-off", locales.CliHideTool()).OnClick(func() {
+				iconButton("eye-off", locales.CliHideTool()).OnClick(func() {
 					a.toggleCLIHidden(cmd)
 				})
 			}
 		}
 		if !found {
 			if a.canInstallTool(cmd) {
-				a.installToolIconButton(c, cmd)
+				a.installToolIconButton(cmd)
 			} else {
-				disabledIconButton(c, "download", locales.Install())
+				disabledIconButton("download", locales.Install())
 			}
 		} else if m, pkg, ok := a.copyPackage(in); ok && a.packageCan(m, pkg) {
-			rowMenu(c, iconButton(c, "ellipsis", locales.MoreActions()), func(menu *ui.Menu) { a.packageItems(menu, m, pkg) })
+			rowMenu(iconButton("ellipsis", locales.MoreActions()), func(menu *ui.Menu) { a.packageItems(menu, m, pkg) })
 		} else {
-			disabledIconButton(c, "ellipsis", locales.MoreActions())
+			disabledIconButton("ellipsis", locales.MoreActions())
 		}
 	})
 }
 
-func cliPill(c *ui.Context, label string, bg, text ui.Color) {
-	ui.Text(c, label).FontSize(10.5).FontWeight(500).TextColor(text).SingleLine().Shrink(0).
-		Padding(2, 6).Radius(5).Background(bg)
+func cliPill(label string, bg, text s.Color) {
+	aiTag(label, bg, text).Style(s.NoShrink(true))
 }
 
 // cliTableRowIcon is a row of the CLI/Kubernetes table with a leading icon tile,
 // command name, subtitle, version/status slot, and trailing actions.
-func cliTableRowIcon(c *ui.Context, iconKey, name, about string, aboutColor ui.Color, beforeVersion func(), version string, actions func()) {
-	pal := Colors(c.Theme())
-	ui.Row(c).Gap(10).Padding(8, 16).MinHeight(50).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(pal.Line).Children(func() {
+func cliTableRowIcon(iconKey, name, about string, aboutColor s.Color, beforeVersion func(), version string, actions func()) {
+	ui.Row().Key("cli-row:"+name).Style(s.Gap(10), s.Padding(8, 16), s.MinHeight(50), s.Align(s.Center), s.BorderColor(pal.Line), s.BorderWidth(0, 0, 1, 0)).Children(func() {
 		if iconKey != "" {
-			entityTile(c, iconKey, 28)
+			entityTile(iconKey, 28)
 		}
-		ui.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			clipped(c, name).Font(FontMono).FontSize(13).FontWeight(500)
-			clipped(c, about).FontSize(11).TextColor(aboutColor)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			clipped(name).Style(s.Font(FontMono), s.FontSize(13), s.FontWeight(500))
+			clipped(about).Style(s.FontSize(11), s.TextColor(aboutColor))
 		})
 		if beforeVersion != nil {
 			beforeVersion()
 		}
 		if version != "" {
-			ui.Text(c, version).Font(FontMono).FontSize(12).Shrink(0).SingleLine()
+			ui.Text(version).Style(s.Font(FontMono), s.FontSize(12), s.NoShrink(true), s.SingleLine(true))
 		}
 		if actions != nil {
-			ui.Row(c).Gap(4).AlignItems(ui.Center).Shrink(0).Children(actions)
+			ui.Row().Style(s.Gap(4), s.Align(s.Center), s.NoShrink(true)).Children(actions)
 		}
 	})
 }
 
 // miseToolRow is a tool of mise's: its name, where it stands and its other
 // versions, and the version that runs, else the default, else the newest.
-func (a *App) miseToolRow(c *ui.Context, mt inventory.MiseTool) {
+func (a *App) miseToolRow(mt inventory.MiseTool) {
+	c := ui.Current()
 	shown := 0
 	for i, in := range mt.Installations {
 		if in.OnPath > 0 {
@@ -1404,40 +1402,42 @@ func (a *App) miseToolRow(c *ui.Context, mt inventory.MiseTool) {
 	var actions func()
 	if hasActions {
 		actions = func() {
-			rowMenu(c, iconButton(c.Key("mise-menu"), "ellipsis", locales.MoreActions()), func(m *ui.Menu) {
+			rowMenu(iconButton("ellipsis", locales.MoreActions()), func(m *ui.Menu) {
 				hasTop := false
 				if in.Path != "" {
 					hasTop = true
-					if m.Item(locales.CopyPath()).Icon(menuIcon("copy")).Chosen() {
+					m.Item(locales.CopyPath()).Icon(menuIcon("copy")).OnClick(func() {
 						c.WriteClipboard(in.Path)
 						c.Toast(locales.PathCopied())
-					}
-					if a.Shell != nil && m.Item(showInFolder()).Icon(menuIcon("folder-open")).Chosen() {
-						a.Shell.ShowItemInFolder(in.Path)
+					})
+					if a.Shell != nil {
+						m.Item(showInFolder()).Icon(menuIcon("folder-open")).OnClick(func() {
+							a.Shell.ShowItemInFolder(in.Path)
+						})
 					}
 				}
 				if canUpgrade {
 					hasTop = true
-					if m.Item(locales.PkgUpgradeTo(upgradeVersion)).Icon(menuIcon("circle-arrow-up")).Chosen() {
+					m.Item(locales.PkgUpgradeTo(upgradeVersion)).Icon(menuIcon("circle-arrow-up")).OnClick(func() {
 						a.Propose(upgradePlan)
-					}
+					})
 				}
 				if canDefault {
 					hasTop = true
-					if m.Item(locales.MakeDefault()).Icon(menuIcon("star")).Chosen() {
+					m.Item(locales.MakeDefault()).Icon(menuIcon("star")).OnClick(func() {
 						a.Propose(defPlan)
-					}
+					})
 				}
 				if canRemove {
 					if hasTop {
 						m.Separator()
 					}
-					if dangerItem(m.Item(locales.RemoveEllipsis()).Icon(menuIcon("trash-2"))).Chosen() {
+					dangerItem(m.Item(locales.RemoveEllipsis()).Icon(menuIcon("trash-2"))).OnClick(func() {
 						a.Propose(removePlan)
-					}
+					})
 				}
 			})
 		}
 	}
-	cliTableRowIcon(c, cliIconKey(mt.Name), mt.Name, strings.Join(parts, " · "), Colors(c.Theme()).TextFaint, nil, in.Version, actions)
+	cliTableRowIcon(cliIconKey(mt.Name), mt.Name, strings.Join(parts, " · "), pal.TextFaint, nil, in.Version, actions)
 }

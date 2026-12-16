@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/inventory"
@@ -33,7 +34,7 @@ func TestRegisterFonts(t *testing.T) {
 func TestTheme(t *testing.T) {
 	for _, base := range []*ui.Theme{ui.LightTheme(), ui.DarkTheme()} {
 		got := Theme(base)
-		if got.Accent != ui.Hex("#E5582B") {
+		if got.Accent != s.Hex("#E5582B") {
 			t.Errorf("dark=%v: accent = %v, want #E5582B", base.Dark, got.Accent)
 		}
 		if got.Dark != base.Dark {
@@ -68,12 +69,13 @@ func TestButtonTextVerticalCentering(t *testing.T) {
 	}
 	for _, scale := range []float32{1, 2} {
 		for _, yOff := range []float32{20, 20.49} {
-			tt := ui.NewTester(func(c *ui.Context) {
+			tt := ui.NewTester(func() {
+				c := ui.Current()
 				c.SetTheme(Theme(c.Theme()))
-				ui.Column(c).Fill().Background(c.Theme().Background).Children(func() {
-					ui.Box(c).Height(yOff)
-					ui.Row(c).Padding(0, 20).Children(func() {
-						ui.Button(c.Key("cancel"), "Отмена").Height(controlHeight)
+				ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background)).Children(func() {
+					ui.Box().Style(s.Height(yOff))
+					ui.Row().Style(s.Padding(0, 20)).Children(func() {
+						ui.Button("Отмена").Key("cancel").Style(s.Height(controlHeight))
 					})
 				})
 			}, 240, 100)

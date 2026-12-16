@@ -16,6 +16,7 @@ func TestKubeBatch(t *testing.T) {
 	a.WatchCluster = w.watch
 	a.openCluster("kind-dev")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	w.got[0](shopCluster(), nil)
 	tt.Frame()
@@ -27,7 +28,7 @@ func TestKubeBatch(t *testing.T) {
 	if got := w.running(); len(got) != 1 || !got[0].Batch || got[0].Overview || !w.stopped[0] {
 		t.Fatalf("watches = %+v", got)
 	}
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	failed := kube.Job{Namespace: "default", Name: "cleanup-sessions-failed", UID: "j1", State: kube.JobFailed,
 		Message: "Job has reached the specified backoff limit", Want: 1, Created: now.Add(-4*time.Minute - 30*time.Second)}
 	succeeded := kube.Job{Namespace: "default", Name: "cleanup-sessions-success", UID: "j2", State: kube.JobSucceeded,
@@ -105,7 +106,7 @@ func TestKubeBatchDetailAndRelationships(t *testing.T) {
 	a, tt, w := openShop(t)
 	a.cluster.kind = kindCronJobs
 	tt.Advance(time.Second)
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	backoff := 2
 	job := kube.Job{
 		Namespace:    "default",
@@ -200,10 +201,11 @@ func TestKubeBatchDetailAndRelationships(t *testing.T) {
 
 func TestKubeFullRowClickAndServiceDetails(t *testing.T) {
 	a, tt, w := openShop(t)
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 
 	// 1. Clicking the right side of a Job row (outside the Name column) opens details.
 	a.cluster.kind = kindJobs
+	a.NotifyKube()
 	tt.Advance(time.Second)
 	job := kube.Job{Namespace: "default", Name: "db-migrate", UID: "j-row", State: kube.JobSucceeded, Completed: 1, Want: 1, Created: now.Add(-5 * time.Minute)}
 	w.got[len(w.got)-1](kube.Cluster{Taken: now, Batch: &kube.Batch{Jobs: []kube.Job{job}}}, nil)
@@ -218,6 +220,7 @@ func TestKubeFullRowClickAndServiceDetails(t *testing.T) {
 
 	// 2. Clicking the schedule column of a CronJob row opens details.
 	a.cluster.kind = kindCronJobs
+	a.NotifyKube()
 	tt.Advance(time.Second)
 	cj := kube.CronJob{Namespace: "default", Name: "nightly-sync", UID: "c-row", Schedule: "0 3 * * *"}
 	w.got[len(w.got)-1](kube.Cluster{Taken: now, Batch: &kube.Batch{CronJobs: []kube.CronJob{cj}}}, nil)
@@ -232,6 +235,7 @@ func TestKubeFullRowClickAndServiceDetails(t *testing.T) {
 
 	// 3. Clicking the ClusterIP column of a Service row opens enriched Service details + Events tab.
 	a.cluster.kind = kindServices
+	a.NotifyKube()
 	tt.Advance(time.Second)
 	svc := kube.Service{
 		Namespace: "default", Name: "shop-api", UID: "svc-row", Created: now.Add(-2 * time.Hour),

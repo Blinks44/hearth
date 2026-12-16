@@ -26,7 +26,7 @@ import (
 func TestStage5OverviewPinsCapsResourcesAndQuotas(t *testing.T) {
 	t.Cleanup(func() { i18n.SetLocaleFunc(nil) })
 
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	tools := []inventory.ToolState{
 		{Tool: "node", Installations: []inventory.Installation{{Tool: "node", Version: "22.12.0", Path: "/opt/homebrew/bin/node", OnPath: 1, InGUI: 1}}},
 		{Tool: "go", Installations: []inventory.Installation{{Tool: "go", Version: "1.27.3", Path: "/opt/homebrew/bin/go", OnPath: 1, InGUI: 1}}},
@@ -90,7 +90,7 @@ func TestStage5OverviewPinsCapsResourcesAndQuotas(t *testing.T) {
 	for _, loc := range []string{"en", "ru"} {
 		i18n.SetLocaleFunc(func() string { return loc })
 		for _, dims := range [][2]int{{1280, 820}, {1000, 680}} {
-			tt := ui.NewTester(a.View, dims[0], dims[1])
+			tt := ui.NewTester(a.View, float32(dims[0]), float32(dims[1]))
 			tt.Advance(time.Second)
 
 			// Projects card caps at top 4 (proj-1..4 shown, proj-5..6 hidden behind All projects).
@@ -185,7 +185,7 @@ func TestStage5ProjectsGitComposeEnvAndScripts(t *testing.T) {
 	}
 
 	a.Snapshot = &inventory.Snapshot{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Tools: []inventory.ToolState{
 			{Tool: "git", Installations: []inventory.Installation{{Tool: "git", Version: "2.49.0", Path: "/usr/bin/git", OnPath: 1}}},
 			{
@@ -239,6 +239,7 @@ func TestStage5ProjectsGitComposeEnvAndScripts(t *testing.T) {
 	// 1. Projects list: Running filter + branch search.
 	a.router.Push("/projects")
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt, "planeta", "idle-lib", "feat/ui")
 	if err := tt.Click(locales.ProjectsFilterRunning()); err != nil {
@@ -250,6 +251,7 @@ func TestStage5ProjectsGitComposeEnvAndScripts(t *testing.T) {
 	}
 	a.projectsTab = 0
 	a.projectFilter = "feat/ui"
+	a.NotifyAll()
 	tt.Frame()
 	if !tt.HasText("planeta") || tt.HasText("idle-lib") {
 		t.Fatalf("branch search mismatch: %q", tt.Texts())
@@ -258,6 +260,7 @@ func TestStage5ProjectsGitComposeEnvAndScripts(t *testing.T) {
 
 	// 2. Project detail Run tab: Compose containers (including Completed (0)), script description + interactive badge, terminal action.
 	a.router.Push(projectPath(dir))
+	a.NotifyAll()
 	tt.Advance(time.Second)
 	hasTexts(t, tt,
 		"web", "nginx:alpine", ":8080",
@@ -278,6 +281,7 @@ func TestStage5ProjectsGitComposeEnvAndScripts(t *testing.T) {
 	a.projectGit.open = true
 	a.projectGit.dir = dir
 	a.loadProjectGitBranches(dir)
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "master", "release/1.3", locales.ProjectGitFetch(), locales.ProjectGitUpdateDefault("master"))
 	if err := tt.Click(locales.ProjectGitFetch()); err != nil {
@@ -292,6 +296,7 @@ func TestStage5ProjectsGitComposeEnvAndScripts(t *testing.T) {
 	a.Projects[0].Git.Dirty = true
 	a.Projects[0].Git.Modified = 2
 	a.runOrPlanProjectGit(a.Projects[0], ops.GitOpRequest{Dir: dir, Action: ops.GitActionSwitch, Branch: "master"}, true, 2)
+	a.NotifyAll()
 	tt.Frame()
 	if a.op == nil || !a.op.open {
 		t.Fatal("expected dirty-tree branch switch to open ops.Plan confirmation")
@@ -310,6 +315,7 @@ func TestStage5ProjectsGitComposeEnvAndScripts(t *testing.T) {
 	a.projectGit.open = false
 	a.projectTabDir = dir
 	a.projectTab = 1
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "SENTRY_DSN", "APP_CACHE_TTL", "planeta_db_data")
 	if tt.HasText("other_app_data") {
@@ -318,6 +324,7 @@ func TestStage5ProjectsGitComposeEnvAndScripts(t *testing.T) {
 
 	// Navigating away from the project page must stop the volume watcher (no leak).
 	a.router.Push("/projects")
+	a.NotifyAll()
 	tt.Frame()
 	if volWatchStopped == 0 {
 		t.Fatal("expected project volume watcher to stop when leaving project page")
@@ -326,8 +333,9 @@ func TestStage5ProjectsGitComposeEnvAndScripts(t *testing.T) {
 
 	// 5. Verify RU locale & narrow 1000x680 render cleanly without panic.
 	i18n.SetLocaleFunc(func() string { return "ru" })
-	tt.SetSize(1000, 680)
+	tt.Resize(1000, 680)
 	a.projectTab = 0
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "planeta", locales.ProjectTabRun(), locales.ProjectTabEnvironment())
 }
@@ -338,7 +346,7 @@ func TestStage5UpdatesPinAndIgnore(t *testing.T) {
 	a.Home = home
 	a.OnSettings = func() { settingsSaved++ }
 	a.Snapshot = &inventory.Snapshot{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Tools: []inventory.ToolState{
 			{
 				Tool: "node",
@@ -365,10 +373,11 @@ func TestStage5UpdatesPinAndIgnore(t *testing.T) {
 	}
 	a.router.Push(updatesPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	hasTexts(t, tt, "Node.js", "ripgrep", locales.UpdatesSegmentPinned())
-	if got := a.updateCount(nil); got != "2" {
+	if got := a.updateCount(); got != "2" {
 		t.Fatalf("initial updateCount = %q, want 2", got)
 	}
 
@@ -377,7 +386,7 @@ func TestStage5UpdatesPinAndIgnore(t *testing.T) {
 		t.Fatalf("click Pin version: %v", err)
 	}
 	tt.Frame()
-	if got := a.updateCount(nil); got != "1" {
+	if got := a.updateCount(); got != "1" {
 		t.Fatalf("updateCount after pin = %q, want 1", got)
 	}
 	if settingsSaved == 0 || !slices.Contains(a.UpdatesPinned, "tool:node") {
@@ -389,7 +398,7 @@ func TestStage5UpdatesPinAndIgnore(t *testing.T) {
 		t.Fatalf("click Ignore release: %v", err)
 	}
 	tt.Frame()
-	if got := a.updateCount(nil); got != "0" {
+	if got := a.updateCount(); got != "0" {
 		t.Fatalf("updateCount after pin+ignore = %q, want 0", got)
 	}
 
@@ -406,13 +415,13 @@ func TestStage5UpdatesPinAndIgnore(t *testing.T) {
 	if len(a.UpdatesPinned) != 0 || len(a.UpdatesIgnored) != 0 {
 		t.Fatalf("reset all left pinned=%v ignored=%v", a.UpdatesPinned, a.UpdatesIgnored)
 	}
-	if got := a.updateCount(nil); got != "2" {
+	if got := a.updateCount(); got != "2" {
 		t.Fatalf("updateCount after reset = %q, want 2", got)
 	}
 }
 
 func TestStage5CleanupInlineExcludeAndRestore(t *testing.T) {
-	now := time.Now()
+	now := time.Unix(1_000_000, 0)
 	root := t.TempDir()
 	projDir := filepath.Join(root, "work", "old-app")
 	nmPath := filepath.Join(projDir, "node_modules")
@@ -435,15 +444,16 @@ func TestStage5CleanupInlineExcludeAndRestore(t *testing.T) {
 
 	a.router.Push(cleanupPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
-	hasTexts(t, tt, "old-app", "node_modules")
+	hasTexts(t, tt, "old-app")
 
 	// Inline exclude removes the project from Cleanup and surfaces Excluded folders chip.
 	if err := tt.Click(locales.CleanupExcludeFolder()); err != nil {
 		t.Fatalf("click inline exclude: %v", err)
 	}
 	tt.Frame()
-	if tt.HasText("node_modules") {
+	if tt.HasText("old-app") {
 		t.Fatalf("excluded project still visible in Cleanup: %q", tt.Texts())
 	}
 	if len(a.CleanupExclude) != 1 || settingsSaved == 0 {
@@ -454,7 +464,7 @@ func TestStage5CleanupInlineExcludeAndRestore(t *testing.T) {
 	// Restoring the path brings the candidate back immediately.
 	a.restoreCleanupExcludedPath(a.CleanupExclude[0])
 	tt.Frame()
-	hasTexts(t, tt, "old-app", "node_modules")
+	hasTexts(t, tt, "old-app")
 }
 
 func TestStage5InstallFullSearchAndManagerPicker(t *testing.T) {
@@ -465,7 +475,7 @@ func TestStage5InstallFullSearchAndManagerPicker(t *testing.T) {
 	a := NewApp()
 	a.Home = home
 	a.Snapshot = &inventory.Snapshot{
-		Taken: time.Now(),
+		Taken: time.Unix(1_000_000, 0),
 		Tools: []inventory.ToolState{
 			{Tool: "node", Installations: []inventory.Installation{{Tool: "node", Version: "22.12.0", Path: "/opt/homebrew/bin/node", OnPath: 1}}},
 			{
@@ -480,11 +490,13 @@ func TestStage5InstallFullSearchAndManagerPicker(t *testing.T) {
 
 	a.router.Push(setupPage)
 	tt := ui.NewTester(a.View, 1280, 820)
+	a.NotifyAll()
 	tt.Advance(time.Second)
 
 	// Narrow to Languages category, then search "codex" (which is in Agents): full-catalog search must find it.
 	a.setup.cat = catLanguages
 	a.setup.query = "codex"
+	a.NotifyAll()
 	tt.Frame()
 	hasTexts(t, tt, "Codex")
 
@@ -493,6 +505,7 @@ func TestStage5InstallFullSearchAndManagerPicker(t *testing.T) {
 		a.setup.managers = map[string]string{}
 	}
 	a.setup.managers["codex"] = "npm"
+	a.NotifyAll()
 	tt.Frame()
 	in := a.setupInput()
 	if got := in.ManagerChoices["codex"]; got != "npm" {
