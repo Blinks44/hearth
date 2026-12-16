@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import { EcosystemStrip } from "@/components/EcosystemStrip";
 import { FaqSection, getLandingFaqItems } from "@/components/FaqSection";
 import { FeatureAiCenter } from "@/components/FeatureAiCenter";
+import { FeatureApiClient } from "@/components/FeatureApiClient";
 import { FeatureDatabases } from "@/components/FeatureDatabases";
 import { FeatureInfra } from "@/components/FeatureInfra";
 import { FeatureProjects } from "@/components/FeatureProjects";
 import { FeatureRuntimes } from "@/components/FeatureRuntimes";
+import { FeatureServers } from "@/components/FeatureServers";
 import { FeatureSystemTray } from "@/components/FeatureSystemTray";
 import { FinalCta } from "@/components/FinalCta";
 import { Footer } from "@/components/Footer";
@@ -58,6 +60,8 @@ function LandingPage() {
         <EcosystemStrip theme={theme} />
         <FeatureRuntimes theme={theme} />
         <FeatureDatabases theme={theme} />
+        <FeatureApiClient theme={theme} />
+        <FeatureServers theme={theme} />
         <FeatureProjects theme={theme} />
         <FeatureInfra theme={theme} />
         <FeatureAiCenter theme={theme} />

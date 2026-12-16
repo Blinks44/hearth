@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,12 +18,16 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Blinks44/hearth/internal/aiquota"
+	"github.com/Blinks44/hearth/internal/apiclient"
 	"github.com/Blinks44/hearth/internal/dbview"
 	"github.com/Blinks44/hearth/internal/docker"
+	"github.com/Blinks44/hearth/internal/forge"
 	"github.com/Blinks44/hearth/internal/inventory"
 	"github.com/Blinks44/hearth/internal/kube"
+	"github.com/Blinks44/hearth/internal/localproxy"
 	"github.com/Blinks44/hearth/internal/ops"
 	"github.com/Blinks44/hearth/internal/projects"
+	"github.com/Blinks44/hearth/internal/sshhost"
 	"github.com/Blinks44/hearth/internal/store"
 	"github.com/Blinks44/hearth/internal/sysenv"
 	"github.com/Blinks44/hearth/internal/sysmon"
@@ -32,16 +37,16 @@ import (
 
 const promoHome = "/Users/alex"
 
-// sidebarCropX is the 2x pixel offset immediately after the 240px floating
-// sidebar island and its 8px left margin ((8 + 240) * 2).
-const sidebarCropX = 496
+// sidebarCropX is the 2x pixel offset immediately after the 244px flush
+// sidebar (244 * 2).
+const sidebarCropX = 488
 
 // TestGeneratePromoScreenshots renders clean, deterministic Retina (2560x1640)
 // screenshots of Hearth in both Light and Dark themes for the website and README.
 //
 // Run with:
 //
-//	HEARTH_PROMO_DIR=.local/promo go test -tags promo -run TestGeneratePromoScreenshots ./internal/ui
+//	go test -tags promo -run TestGeneratePromoScreenshots ./internal/ui
 func TestGeneratePromoScreenshots(t *testing.T) {
 	dir := os.Getenv("HEARTH_PROMO_DIR")
 	if dir == "" {
@@ -159,22 +164,25 @@ func TestGeneratePromoScreenshots(t *testing.T) {
 		},
 		{
 			name: "docker",
-			setup: func(_ *testing.T, a *App, _ time.Time) {
+			setup: func(_ *testing.T, a *App, now time.Time) {
+				attachPromoDocker(a, now)
 				a.engine.view = dockerOverview
 				a.router.Push(dockerEnginePath("colima"))
+			},
+			after: func(_ *testing.T, a *App, tt *ui.Tester, now time.Time) {
+				attachPromoDocker(a, now)
+				tt.Frame()
+				tt.Advance(time.Second)
 			},
 		},
 		{
 			name: "kubernetes",
-			setup: func(_ *testing.T, a *App, _ time.Time) {
-				a.router.Push(kubePage)
+			setup: func(_ *testing.T, a *App, now time.Time) {
+				attachPromoKube(a, now)
+				a.router.Push(kubeClusterPath("kind-dev"))
 			},
 			after: func(t *testing.T, a *App, tt *ui.Tester, now time.Time) {
 				t.Helper()
-				if err := tt.Click(locales.DockerOpenContext("kind-dev")); err != nil {
-					t.Fatal(err)
-				}
-				tt.Advance(time.Second)
 				cluster := promoKubeCluster(now)
 				expandGroups(a, cluster)
 				tt.Frame()
@@ -214,6 +222,31 @@ func TestGeneratePromoScreenshots(t *testing.T) {
 			name: "ports",
 			setup: func(_ *testing.T, a *App, _ time.Time) {
 				a.router.Push(portsPage)
+			},
+		},
+		{
+			name: "api",
+			setup: func(_ *testing.T, a *App, now time.Time) {
+				openPromoAPIWorkspace(a, now)
+			},
+		},
+		{
+			name: "api-traffic",
+			setup: func(_ *testing.T, a *App, _ time.Time) {
+				a.apiState.inspector.selectedID = "tr-1"
+				a.router.Push(apiInspectorPage)
+			},
+		},
+		{
+			name: "servers",
+			setup: func(_ *testing.T, a *App, now time.Time) {
+				openPromoServerLive(a, now)
+			},
+		},
+		{
+			name: "forge-repo",
+			setup: func(_ *testing.T, a *App, _ time.Time) {
+				a.openForgeRepo("github-acme", "acme/billing-api", "prs", 0)
 			},
 		},
 		{
@@ -322,7 +355,7 @@ func TestGeneratePromoScreenshots(t *testing.T) {
 				tt.SetScale(2)
 				tt.SetLocale("en")
 
-				now := tt.Now()
+				now := time.Now()
 				syncPromoTimes(a, now)
 				if shot.name == "docker" {
 					attachPromoDocker(a, now)
@@ -370,7 +403,7 @@ func TestGeneratePromoScreenshots(t *testing.T) {
 			tt.SetScale(2)
 			tt.SetLocale("en")
 
-			now := tt.Now()
+			now := time.Now()
 			syncPromoTimes(a, now)
 			act = promoTrayPopoverActions(a, now)
 			tt.Frame()
@@ -469,7 +502,7 @@ func promoApp(now time.Time) *App {
 	a.Home = promoHome
 	a.Machine = "alex-macbook"
 	a.OS = "macOS 15.6"
-	a.AppVersion = "1.5.0"
+	a.AppVersion = "1.6.0"
 	a.Locale = "en"
 	a.StartHidden = true
 	a.DockerPromoHidden = true
@@ -503,7 +536,31 @@ func promoApp(now time.Time) *App {
 			Env:     "staging",
 			TLSMode: "preferred",
 		},
+		{
+			ID:       "prod-clickhouse",
+			Name:     "Events OLAP",
+			Engine:   "clickhouse",
+			Host:     "ch.prod.internal",
+			Port:     8443,
+			DBName:   "events",
+			Env:      "prod",
+			ReadOnly: true,
+			TLSMode:  "required",
+		},
+		{
+			ID:      "dev-mongo",
+			Name:    "Catalog MongoDB",
+			Engine:  "mongodb",
+			Host:    "127.0.0.1",
+			Port:    27017,
+			DBName:  "catalog",
+			Env:     "local",
+			TLSMode: "disabled",
+		},
 	}
+	attachPromoAPI(a, now)
+	attachPromoServers(a, now)
+	attachPromoForge(a, now)
 	a.Snapshot = promoSnapshot(now)
 	a.Projects = promoProjects(now)
 	a.Sizes = promoSizes(now)
@@ -1550,6 +1607,420 @@ func attachPromoScaffoldTools(a *App) {
 // Run with:
 //
 //	go test -tags promo -run TestGenerateV14VideoShots ./internal/ui -v
+func attachPromoAPI(a *App, now time.Time) {
+	a.APIEnvironments = []store.APIEnvironment{
+		{
+			ID:   "env-local",
+			Name: "Local",
+			Kind: "local",
+			Variables: []store.APIEnvVar{
+				{Name: "baseUrl", Value: "https://billing-api.localhost"},
+				{Name: "apiVersion", Value: "2026-12"},
+				{Name: "stripe_test_key", Secret: true, Remember: true},
+			},
+		},
+		{
+			ID:   "env-staging",
+			Name: "Staging",
+			Kind: "staging",
+			Variables: []store.APIEnvVar{
+				{Name: "baseUrl", Value: "https://staging.api.acme.dev"},
+				{Name: "apiVersion", Value: "2026-12"},
+			},
+		},
+		{
+			ID:   "env-prod",
+			Name: "Production",
+			Kind: "prod",
+			Variables: []store.APIEnvVar{
+				{Name: "baseUrl", Value: "https://api.acme.dev"},
+				{Name: "apiVersion", Value: "2026-12"},
+			},
+		},
+	}
+	a.APIActiveEnvID = "env-local"
+	a.APICollections = []store.APICollection{
+		{
+			ID:   "col-billing",
+			Name: "Billing API",
+			Requests: []store.APISavedRequest{
+				{
+					ID:       "req-checkout",
+					Name:     "Create checkout session",
+					Protocol: apiclient.ProtocolHTTP,
+					Method:   http.MethodPost,
+					URL:      "{{baseUrl}}/v1/checkout/sessions",
+					Headers: []store.APIKeyValue{
+						{Key: "Content-Type", Value: "application/json", Enabled: true},
+						{Key: "X-API-Version", Value: "{{apiVersion}}", Enabled: true},
+					},
+					Auth:     store.APIAuth{Type: apiclient.AuthBearer, Token: "{{stripe_test_key}}"},
+					BodyType: apiclient.BodyJSON,
+					Body:     "{\n  \"customer_id\": \"cus_9f8a21\",\n  \"plan\": \"team_annual\",\n  \"seats\": 6,\n  \"currency\": \"USD\"\n}",
+				},
+				{
+					ID:       "req-orders",
+					Name:     "List paid orders",
+					Protocol: apiclient.ProtocolHTTP,
+					Method:   http.MethodGet,
+					URL:      "{{baseUrl}}/v1/orders?status=paid&limit=25",
+				},
+			},
+		},
+	}
+	a.APITrafficRecords = []localproxy.TrafficRecord{
+		{
+			ID:         "tr-1",
+			Timestamp:  now.Add(-14 * time.Second),
+			Source:     localproxy.TrafficSourceTunnel,
+			Method:     http.MethodPost,
+			Scheme:     "https",
+			Host:       "amber-brook.trycloudflare.com",
+			Path:       "/v1/webhooks/stripe",
+			StatusCode: 200,
+			DurationMs: 38,
+			RequestHeaders: http.Header{
+				"Content-Type":     {"application/json"},
+				"Stripe-Signature": {"t=1734338100,v1=5257a869e7ecebeda32affa62cdca3fa51cad7e77a0e56ff536d0ce8e108d8bd"},
+				"Authorization":    {"Bearer whsec_live_9f8a21c4"},
+			},
+			ResponseHeaders: http.Header{
+				"Content-Type": {"application/json"},
+				"X-Request-Id": {"req_01JFX9K2M4"},
+			},
+			RequestBody:  []byte("{\n  \"id\": \"evt_3QX9k2\",\n  \"type\": \"checkout.session.completed\",\n  \"data\": {\n    \"customer\": \"cus_9f8a21\",\n    \"amount_total\": 48000,\n    \"currency\": \"usd\"\n  }\n}"),
+			ResponseBody: []byte("{\n  \"received\": true,\n  \"order_id\": 10489\n}"),
+		},
+		{
+			ID:         "tr-2",
+			Timestamp:  now.Add(-42 * time.Second),
+			Source:     localproxy.TrafficSourceLocalProxy,
+			Method:     http.MethodPost,
+			Scheme:     "https",
+			Host:       "billing-api.localhost",
+			Path:       "/v1/checkout/sessions",
+			StatusCode: 201,
+			DurationMs: 64,
+			RequestHeaders: http.Header{
+				"Content-Type": {"application/json"},
+			},
+			ResponseBody: []byte(`{"id":"cs_test_a19f","status":"open","amount_total":48000}`),
+		},
+		{
+			ID:         "tr-3",
+			Timestamp:  now.Add(-2 * time.Minute),
+			Source:     localproxy.TrafficSourceLocalProxy,
+			Method:     http.MethodGet,
+			Scheme:     "https",
+			Host:       "billing-api.localhost",
+			Path:       "/v1/orders?status=paid&limit=25",
+			StatusCode: 200,
+			DurationMs: 19,
+		},
+		{
+			ID:         "tr-4",
+			Timestamp:  now.Add(-4 * time.Minute),
+			Source:     localproxy.TrafficSourceForward,
+			Method:     http.MethodPost,
+			Scheme:     "https",
+			Host:       "api.stripe.com",
+			Path:       "/v1/payment_intents",
+			StatusCode: 402,
+			DurationMs: 218,
+		},
+	}
+}
+
+func openPromoAPIWorkspace(a *App, now time.Time) {
+	req := apiclient.Request{
+		ID:       "req-checkout",
+		Name:     "Create checkout session",
+		Protocol: apiclient.ProtocolHTTP,
+		Method:   http.MethodPost,
+		URL:      "{{baseUrl}}/v1/checkout/sessions",
+		Headers: []store.APIKeyValue{
+			{Key: "Content-Type", Value: "application/json", Enabled: true},
+			{Key: "X-API-Version", Value: "{{apiVersion}}", Enabled: true},
+		},
+		Auth:     store.APIAuth{Type: apiclient.AuthBearer, Token: "{{stripe_test_key}}"},
+		BodyType: apiclient.BodyJSON,
+		Body:     "{\n  \"customer_id\": \"cus_9f8a21\",\n  \"plan\": \"team_annual\",\n  \"seats\": 6,\n  \"currency\": \"USD\"\n}",
+	}
+	tab := a.openAPIRequestTab(req, "col-billing")
+	tab.reqSubTab = 3  // Body
+	tab.respSubTab = 0 // Pretty
+	respBody := []byte("{\n  \"id\": \"cs_test_a19f8c2d\",\n  \"object\": \"checkout.session\",\n  \"status\": \"open\",\n  \"customer\": \"cus_9f8a21\",\n  \"plan\": \"team_annual\",\n  \"seats\": 6,\n  \"amount_total\": 48000,\n  \"currency\": \"usd\",\n  \"url\": \"https://checkout.acme.dev/c/cs_test_a19f8c2d\"\n}")
+	tab.lastResp = &apiclient.Response{
+		StatusCode:  200,
+		Status:      "200 OK",
+		Proto:       "HTTP/2.0",
+		TLSVersion:  "TLS 1.3",
+		ContentType: "application/json; charset=utf-8",
+		SizeBytes:   int64(len(respBody)),
+		Body:        respBody,
+		Headers: http.Header{
+			"Content-Type":  {"application/json; charset=utf-8"},
+			"X-Request-Id":  {"req_01JFX9K2M4"},
+			"Cache-Control": {"no-store"},
+		},
+		Timings: apiclient.Timings{
+			DNS:   4 * time.Millisecond,
+			TCP:   8 * time.Millisecond,
+			TLS:   14 * time.Millisecond,
+			TTFB:  32 * time.Millisecond,
+			Total: 64 * time.Millisecond,
+		},
+		FinalURL:    "https://billing-api.localhost/v1/checkout/sessions",
+		CompletedAt: now.Add(-12 * time.Second),
+		EnvID:       "env-local",
+		EnvName:     "Local",
+	}
+	a.router.Push(apiWorkspacePage)
+}
+
+func attachPromoServers(a *App, now time.Time) {
+	a.ServerProfiles = []store.ServerProfile{
+		{
+			ID:             "srv-prod",
+			Name:           "prod-eu-1",
+			Host:           "195.201.48.12",
+			Port:           22,
+			User:           "ubuntu",
+			AuthMode:       store.ServerAuthKey,
+			ProxyJump:      "bastion-eu",
+			Env:            store.ServerEnvProd,
+			ReadOnly:       true,
+			Favorite:       true,
+			RememberSecret: true,
+		},
+		{
+			ID:             "srv-staging",
+			Name:           "staging-api",
+			Host:           "10.24.8.15",
+			Port:           22,
+			User:           "deploy",
+			AuthMode:       store.ServerAuthKey,
+			Env:            store.ServerEnvWork,
+			RememberSecret: true,
+		},
+		{
+			ID:       "srv-hetzner",
+			Name:     "hetzner-edge",
+			Host:     "65.109.14.88",
+			Port:     2222,
+			User:     "root",
+			AuthMode: store.ServerAuthKey,
+			Env:      store.ServerEnvPersonal,
+		},
+	}
+	a.SSHConfigHosts = []sshhost.ConfigEntry{
+		{Alias: "bastion-eu", HostName: "195.201.48.2", Port: 22, User: "alex"},
+		{Alias: "home-nas", HostName: "192.168.1.40", Port: 22, User: "alex"},
+	}
+	a.SSHTunnels = []sshhost.TunnelInfo{
+		{
+			ID:          "ssh-tun-pg",
+			ServerID:    "srv-prod",
+			ServerName:  "prod-eu-1",
+			ServerEnv:   store.ServerEnvProd,
+			LocalPort:   15432,
+			RemoteHost:  "127.0.0.1",
+			RemotePort:  5432,
+			ServiceHint: "postgres",
+			StartedAt:   now.Add(-18 * time.Minute),
+		},
+	}
+	a.KeychainAvailable = func() bool { return true }
+	a.HasServerSecret = func(id string) bool { return id == "srv-prod" || id == "srv-staging" }
+}
+
+func openPromoServerLive(a *App, now time.Time) {
+	p := a.ServerProfiles[0]
+	a.servers.activeID = p.ID
+	a.servers.activeProfile = p
+	a.servers.connected = true
+	a.servers.connecting = false
+	a.servers.liveTab = 0
+	a.servers.overview = sshhost.Overview{
+		Taken:           now.Add(-2 * time.Second),
+		Hostname:        "prod-eu-1",
+		OSName:          "Ubuntu 24.04.2 LTS",
+		Kernel:          "6.8.0-51-generic",
+		Arch:            "x86_64",
+		CPUs:            8,
+		CPUPercent:      34.2,
+		IOWaitPercent:   1.2,
+		Load1:           1.42,
+		Load5:           1.28,
+		Load15:          1.09,
+		UptimeSeconds:   42*86400 + 11*3600 + 24*60,
+		MemTotalBytes:   16 * 1024 * 1024 * 1024,
+		MemUsedBytes:    9800 * 1024 * 1024,
+		MemAvailBytes:   6200 * 1024 * 1024,
+		MemCachedBytes:  3400 * 1024 * 1024,
+		SwapTotalBytes:  4 * 1024 * 1024 * 1024,
+		SwapUsedBytes:   184 * 1024 * 1024,
+		RemoteAddr:      "195.201.48.12:22",
+		HostFingerprint: "SHA256:9xK4mHearthKeyQ2v8L",
+		ProxyInfo:       "ProxyJump: bastion-eu",
+		Disks: []sshhost.DiskUsage{
+			{Mount: "/", TotalBytes: 160 * 1024 * 1024 * 1024, UsedBytes: 102 * 1024 * 1024 * 1024, UsedPct: 64},
+			{Mount: "/var/lib/postgresql", TotalBytes: 240 * 1024 * 1024 * 1024, UsedBytes: 168 * 1024 * 1024 * 1024, UsedPct: 70},
+		},
+		TopProcesses: []sshhost.RemoteProcess{
+			{PID: 1842, Command: "postgres", CPUPercent: 14.8, MemPercent: 26.4, RSSBytes: 4220 * 1024 * 1024},
+			{PID: 2410, Command: "billing-api", CPUPercent: 9.2, MemPercent: 11.8, RSSBytes: 1890 * 1024 * 1024},
+			{PID: 912, Command: "redis-server", CPUPercent: 3.1, MemPercent: 6.2, RSSBytes: 990 * 1024 * 1024},
+			{PID: 644, Command: "nginx", CPUPercent: 1.4, MemPercent: 1.8, RSSBytes: 288 * 1024 * 1024},
+		},
+	}
+	cpuSeries := []float64{24, 26, 29, 27, 31, 38, 42, 36, 33, 30, 35, 39, 37, 34, 32, 36, 35, 34.2}
+	pts := make([]serverCPUPoint, 0, len(cpuSeries))
+	for i, v := range cpuSeries {
+		pts = append(pts, serverCPUPoint{
+			At:    now.Add(-time.Duration(len(cpuSeries)-1-i) * 3 * time.Second),
+			Total: v,
+			Sys:   v * 0.24,
+		})
+	}
+	a.servers.cpuHistory = pts
+	a.servers.services = sshhost.ServicesSnapshot{
+		Taken:            now.Add(-2 * time.Second),
+		SystemdAvailable: true,
+		Units: []sshhost.SystemdUnit{
+			{Name: "billing-api.service", ActiveState: "active", SubState: "running", Description: "Acme Billing API"},
+			{Name: "postgresql@16-main.service", ActiveState: "active", SubState: "running", Description: "PostgreSQL Cluster 16"},
+			{Name: "nginx.service", ActiveState: "active", SubState: "running", Description: "High performance web server"},
+			{Name: "webhook-retry.service", ActiveState: "failed", SubState: "failed", Description: "Stripe webhook retry worker"},
+		},
+		Ports: []sshhost.ListenPort{
+			{BindAddr: "127.0.0.1", Port: 5432, Process: "postgres", Public: false},
+			{BindAddr: "127.0.0.1", Port: 6379, Process: "redis-server", Public: false},
+			{BindAddr: "0.0.0.0", Port: 443, Process: "nginx", Public: true},
+		},
+		Bridges: []sshhost.DetectedBridge{
+			{Kind: sshhost.BridgePostgres, Title: "PostgreSQL", Subtitle: "127.0.0.1:5432", RemoteHost: "127.0.0.1", RemotePort: 5432, Available: true},
+			{Kind: sshhost.BridgeRedis, Title: "Redis", Subtitle: "127.0.0.1:6379", RemoteHost: "127.0.0.1", RemotePort: 6379, Available: true},
+			{Kind: sshhost.BridgeDocker, Title: "Docker Engine", Subtitle: "/var/run/docker.sock", SocketPath: "/var/run/docker.sock", Available: true},
+		},
+	}
+	a.router.Push(serverLivePage)
+}
+
+func attachPromoForge(a *App, now time.Time) {
+	a.ForgeHosts = []store.ForgeHost{
+		{
+			ID:            "github-acme",
+			Kind:          store.ForgeKindGitHub,
+			Name:          "GitHub",
+			BaseURL:       "https://github.com",
+			Username:      "alexdev",
+			AuthMode:      store.ForgeAuthToken,
+			RememberToken: true,
+		},
+		{
+			ID:            "gitlab-corp",
+			Kind:          store.ForgeKindGitLab,
+			Name:          "GitLab · Acme",
+			BaseURL:       "https://gitlab.acme.internal",
+			Username:      "alex",
+			AuthMode:      store.ForgeAuthToken,
+			RememberToken: true,
+			TLSCAPath:     "/etc/ssl/acme-ca.pem",
+		},
+	}
+	a.ForgeLoadInbox = func(_ store.ForgeHost, done func(forge.Inbox, error)) {
+		done(forge.Inbox{
+			ReviewRequested: []forge.PullRequest{
+				{
+					ID: 1, Number: 418, RepoFullName: "acme/billing-api",
+					Title: "feat: idempotency keys for stripe webhooks", State: "open",
+					Author: "anna-w", SourceBranch: "feat/idempotency", TargetBranch: "main",
+					PipelineStatus: forge.StatusSuccess, UpdatedAt: now.Add(-14 * time.Minute),
+				},
+				{
+					ID: 2, Number: 109, RepoFullName: "acme/web-app",
+					Title: "fix: keep checkout currency synced on plan switch", State: "open",
+					Author: "mark-c", SourceBranch: "fix/currency", TargetBranch: "main",
+					PipelineStatus: forge.StatusRunning, UpdatedAt: now.Add(-42 * time.Minute),
+				},
+			},
+			Authored: []forge.PullRequest{
+				{
+					ID: 3, Number: 421, RepoFullName: "acme/billing-api",
+					Title: "feat: ClickHouse analytics export and batching", State: "open",
+					Author: "alexdev", SourceBranch: "feat/clickhouse-export", TargetBranch: "main",
+					PipelineStatus: forge.StatusSuccess, UpdatedAt: now.Add(-1 * time.Hour),
+				},
+			},
+		}, nil)
+	}
+	a.ForgeLoadRepos = func(_ store.ForgeHost, _, _ string, done func([]forge.Repo, error)) {
+		done([]forge.Repo{
+			{ID: 100, Name: "billing-api", FullName: "acme/billing-api", DefaultBranch: "main", Language: "Go"},
+			{ID: 101, Name: "web-app", FullName: "acme/web-app", DefaultBranch: "main", Language: "TypeScript"},
+		}, nil)
+	}
+	a.ForgeLoadPRs = func(_ store.ForgeHost, repo string, _ forge.PRFilter, done func([]forge.PullRequest, error)) {
+		done([]forge.PullRequest{
+			{
+				ID: 3, Number: 421, RepoFullName: repo,
+				Title: "feat: ClickHouse analytics export and batching", State: "open",
+				Author: "alexdev", SourceBranch: "feat/clickhouse-export", TargetBranch: "main",
+				PipelineStatus: forge.StatusSuccess, UpdatedAt: now.Add(-18 * time.Minute),
+			},
+			{
+				ID: 1, Number: 418, RepoFullName: repo,
+				Title: "feat: idempotency keys for stripe webhooks", State: "open",
+				Author: "anna-w", SourceBranch: "feat/idempotency", TargetBranch: "main",
+				PipelineStatus: forge.StatusSuccess, UpdatedAt: now.Add(-45 * time.Minute),
+			},
+			{
+				ID: 4, Number: 415, RepoFullName: repo,
+				Title: "chore: migrate worker queues to Valkey 8", State: "open",
+				Author: "sofia-l", SourceBranch: "chore/valkey-8", TargetBranch: "main",
+				PipelineStatus: forge.StatusFailed, UpdatedAt: now.Add(-3 * time.Hour),
+			},
+		}, nil)
+	}
+	a.ForgeLoadPipelines = func(_ store.ForgeHost, _, _ string, done func([]forge.Pipeline, error)) {
+		done([]forge.Pipeline{
+			{ID: 98422, IID: 421, Name: "CI / Test & Build", Ref: "feat/clickhouse-export", SHA: "e41a8c9", Status: forge.StatusSuccess},
+			{ID: 98415, IID: 415, Name: "CI / Integration", Ref: "chore/valkey-8", SHA: "a3f91c2", Status: forge.StatusFailed},
+		}, nil)
+	}
+	a.ForgeLoadPRDetail = func(_ store.ForgeHost, repo string, num int, done func(forge.PRDetail, error)) {
+		done(forge.PRDetail{
+			ID:                3,
+			Number:            num,
+			RepoFullName:      repo,
+			Title:             "feat: ClickHouse analytics export and batching",
+			Description:       "Streams batched billing events to ClickHouse over HTTP with backpressure and configurable flush intervals.\n\n- Adds `internal/analytics/clickhouse.go` writer\n- Covers retry/backoff and schema migration in unit tests",
+			State:             "open",
+			Author:            "alexdev",
+			SourceBranch:      "feat/clickhouse-export",
+			TargetBranch:      "main",
+			PipelineStatus:    forge.StatusSuccess,
+			Approvals:         2,
+			RequiredApprovals: 2,
+			Additions:         248,
+			Deletions:         31,
+			Files: []forge.PRFile{
+				{
+					Path: "internal/analytics/clickhouse.go", Status: "added", Additions: 184, Deletions: 0,
+					Patch: "@@ -0,0 +1,12 @@\n+package analytics\n+\n+func (w *ClickHouseWriter) Flush(ctx context.Context) error {\n+    return w.sendBatch(ctx, w.buf)\n+}",
+				},
+				{
+					Path: "internal/analytics/clickhouse_test.go", Status: "added", Additions: 64, Deletions: 0,
+				},
+			},
+			Comments: []forge.PRComment{
+				{ID: 1, Author: "anna-w", Body: "Benchmarked 50k events/s locally, memory stays flat. LGTM!", CreatedAt: now.Add(-12 * time.Minute)},
+			},
+		}, nil)
+	}
+}
+
 func TestGenerateV14VideoShots(t *testing.T) {
 	dir := os.Getenv("HEARTH_V14_DIR")
 	if dir == "" {
@@ -1630,7 +2101,7 @@ func TestGenerateV14VideoShots(t *testing.T) {
 			tt := ui.NewTesterWith(a.View, 1280, 820, ui.TesterOptions{Dark: true})
 			tt.SetScale(2)
 			tt.SetLocale("en")
-			syncPromoTimes(a, tt.Now())
+			syncPromoTimes(a, time.Now())
 			tt.Frame()
 			tt.Advance(time.Second)
 

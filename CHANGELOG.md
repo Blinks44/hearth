@@ -4,6 +4,26 @@ All notable changes to Hearth are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-12-16
+
+### Added
+
+- **API Client & Live HTTP/HTTPS Traffic Inspector:** Native local client for HTTP/HTTPS (REST & GraphQL), WebSocket, and SSE with standard `.http`/`.rest` file discovery and editing (saved via confirmed diff plans), personal collections, and `curl` / OpenAPI / Postman importers. Includes `Local` / `Staging` / `Prod` environments with OS Keychain secret variables, a `Prod` mutation guard with temporary session unlock, `httptrace` timings, JSONPath extraction, structural response diff, and an opt-in Live HTTP & Webhook Inspector (over local domains, preview tunnels, and an opt-in loopback forward proxy with allowlisted TLS decryption) plus read-only `get_recent_http_traffic` in Hearth MCP.
+- **Zero-Agent Remote Servers (SSH):** Pure-Go SSH catalog and live Linux inspector with `~/.ssh/config` discovery (recursive `Include` and source badges), strict `known_hosts` fingerprint confirmation, OS Keychain password storage, `ProxyJump` / `ProxyCommand`, and Quick Connect. Live single-session view adds 3-second CPU history charts, memory/swap, disk usage, top processes, `systemd` units with `journalctl -f` streaming, listening ports with 1-click local port-forwards, single-file preview/download/upload (`.env` masked), an embedded multi-tab SSH terminal drawer, and 1-click bridges to Database Viewer and Docker over SSH.
+- **GitHub & GitLab Hub:** Connect GitHub (`gh`) and GitLab (`glab` or self-hosted with custom CA `.pem`) hosts from the Git page to browse your PR/MR inbox, groups and repositories, diffs, comments, and CI pipeline jobs with ANSI log streaming, plus confirmed Create/Edit/Approve/Merge/Close/Retry/Cancel actions and a contextual GitHub/GitLab tab inside matching projects.
+- **MongoDB, SQL Server (MSSQL), ClickHouse & Search Engines in Database Viewer:** Pure-Go adapters and detection for SQL Server, ClickHouse (read-only OLAP over HTTP), MongoDB (collection browser, `Find`, read-only `Aggregate`, JSON diff edits), and Elasticsearch / OpenSearch / Meilisearch (indices, mappings, query DSL search, diff-confirmed document edits), plus improved detection for TimescaleDB, CockroachDB, Valkey, and Dragonfly, and read-only Hearth MCP support (`db_schema`/`db_query`) for MSSQL, ClickHouse, and MongoDB.
+- **Kubernetes multi-kind cleanup & expanded project starters:** Added secret-safe deletion for Kubernetes Secrets, Policies (HPA/PDB/Quota/LimitRange), NetworkPolicies, and CRDs, mixed-kind bulk deletion in dependency order, namespace cleanup by name/label, workload "Delete with related", stale Hearth binary path detection in agent MCP configs with 1-click update, and expanded framework starters and scaffold add-ons.
+
+### Changed
+
+- **MyGo 1.0 & Unified Design System:** Migrated the UI and host runtime to `mygo` v1.0 (`v1.0.0-beta.13`) with domain-scoped reactive signals, native split views, syntax-highlighted code editors (SQL, Redis, instructions, kubeconfig), and `editor.DiffView` for API response diffs. Refreshed light/dark surface and contrast tokens, moved the sidebar flush to the window edge on warm stone chrome beside a rounded content island with OS vibrancy and scroll edge fade, unified collapsible sections and disclosure motion, and switched the macOS menu bar flyout to a native `NSPopover`.
+- **Faster Package Managers & live reactivity:** Decoupled package icon notifications from scan invalidation, checked package actions lazily per row, and stabilized Services & Ports rows during 3-second live polling.
+
+### Fixed
+
+- Fixed dark-mode contrast regressions across buttons, popovers, selects, and MongoDB/Search database views, submenu highlight contrast in brand menu items, Servers live auto-refresh wakeup, and Agents layout void when the inspector is open.
+- Added `glab` (GitLab CLI) to the install catalog and CLI detector, enabled `Cmd+W` window close on macOS, and localized shortcut recorder prompts across `ru`, `de`, `es`, and `fr`.
+
 ## [1.5.1] - 2026-12-13
 
 ### Changed

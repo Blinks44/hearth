@@ -26,6 +26,20 @@ export function ReplacesSection() {
       to: "/alternatives/tableplus-dbeaver/",
     },
     {
+      workflow: m.replacesRowApiWorkflow(),
+      tools: m.replacesRowApiTools(),
+      hearth: m.replacesRowApiHearth(),
+      ctaLabel: m.replacesRowApiCta(),
+      hash: "#feature-api",
+    },
+    {
+      workflow: m.replacesRowServersWorkflow(),
+      tools: m.replacesRowServersTools(),
+      hearth: m.replacesRowServersHearth(),
+      ctaLabel: m.replacesRowServersCta(),
+      hash: "#feature-servers",
+    },
+    {
       workflow: m.replacesRow1Workflow(),
       tools: m.replacesRow1Tools(),
       hearth: m.replacesRow1Hearth(),

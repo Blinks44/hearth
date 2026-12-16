@@ -20,6 +20,8 @@ import {
   FileText,
   FolderGit2,
   Gauge,
+  GitPullRequest,
+  Globe,
   LayoutGrid,
   Maximize2,
   Moon,
@@ -29,6 +31,7 @@ import {
   Puzzle,
   RefreshCw,
   Search,
+  Server,
   Settings,
   SquareTerminal,
   Sun,
@@ -55,6 +58,10 @@ export type HeroPanelId =
   | "databases"
   | "db-viewer"
   | "ports"
+  | "api"
+  | "api-traffic"
+  | "servers"
+  | "forge-repo"
   | "ai-agents"
   | "ai-skills"
   | "ai-mcp"
@@ -151,6 +158,25 @@ const SIDEBAR_SECTIONS: SidebarSection[] = [
         fullShot: "ports",
         keywords: "ports tcp listeners localhost domains tunnels cloudflared",
         icon: () => <Network size={13.5} strokeWidth={1.9} />,
+      },
+      {
+        id: "api",
+        label: "API",
+        fullShot: "api",
+        keywords:
+          "api http rest graphql websocket sse postman bruno curl openapi traffic inspector webhooks",
+        badge: "1",
+        badgeTone: "muted",
+        icon: () => <Globe size={13.5} strokeWidth={1.9} />,
+      },
+      {
+        id: "servers",
+        label: "Servers",
+        fullShot: "servers",
+        keywords: "servers ssh vps linux remote termius systemd journalctl proxyjump tunnels",
+        badge: "5",
+        badgeTone: "muted",
+        icon: () => <Server size={13.5} strokeWidth={1.9} />,
       },
     ],
   },
@@ -363,13 +389,32 @@ const SIDEBAR_SECTIONS: SidebarSection[] = [
 
 const EXTRA_PALETTE_ITEMS: SidebarItem[] = [
   {
+    id: "api-traffic",
+    label: "Live HTTP & Webhook Inspector",
+    section: "API",
+    fullShot: "api-traffic",
+    keywords: "api traffic inspector webhooks proxy mitm replay stripe",
+    badge: "1.6",
+    badgeTone: "new",
+    icon: () => <Globe size={13.5} strokeWidth={1.9} />,
+  },
+  {
+    id: "forge-repo",
+    label: "GitHub & GitLab · acme/billing-api",
+    section: "Git",
+    fullShot: "forge-repo",
+    keywords: "github gitlab pull requests merge requests ci pipelines jobs",
+    badge: "1.6",
+    badgeTone: "new",
+    icon: () => <GitPullRequest size={13.5} strokeWidth={1.9} />,
+  },
+  {
     id: "db-viewer",
     label: "Database Viewer · billing-local.sqlite",
     section: "Databases",
     fullShot: "db-viewer",
-    keywords: "database viewer sql tableplus dbeaver rows inspector staged diff sqlite postgres",
-    badge: "1.5",
-    badgeTone: "new",
+    keywords:
+      "database viewer sql tableplus dbeaver rows inspector staged diff sqlite postgres mongodb clickhouse mssql",
     icon: () => <Table2 size={13.5} strokeWidth={1.9} />,
   },
   {
@@ -383,13 +428,13 @@ const EXTRA_PALETTE_ITEMS: SidebarItem[] = [
 
 const TOUR_PILLS: Array<{ id: HeroPanelId; label: string; badge?: string }> = [
   { id: "overview", label: "Overview" },
-  { id: "db-viewer", label: "Database Viewer", badge: "New" },
+  { id: "api", label: "API Client", badge: "New" },
+  { id: "servers", label: "SSH Servers", badge: "New" },
+  { id: "db-viewer", label: "Database Viewer" },
   { id: "docker", label: "Docker & Colima" },
   { id: "kubernetes", label: "Kubernetes" },
   { id: "ai-quotas", label: "AI Quotas (18)" },
-  { id: "node", label: "Runtimes & mise" },
   { id: "resources", label: "System Resources" },
-  { id: "cleanup", label: "Disk Cleanup" },
 ];
 
 export function HeroAppWindow({ theme, onToggleTheme }: HeroAppWindowProps) {
@@ -441,7 +486,14 @@ export function HeroAppWindow({ theme, onToggleTheme }: HeroAppWindowProps) {
     );
   }, [allItems, paletteQuery]);
 
-  const activeSidebarId: HeroPanelId = active === "db-viewer" ? "databases" : active;
+  const activeSidebarId: HeroPanelId =
+    active === "db-viewer"
+      ? "databases"
+      : active === "api-traffic"
+        ? "api"
+        : active === "forge-repo"
+          ? "git"
+          : active;
 
   const activeItem = useMemo(
     () => allItems.find((i) => i.id === active) ?? allItems[0],

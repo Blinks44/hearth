@@ -1,5 +1,5 @@
-/* Interactive Hearth 1.5 Desktop Window (Floating Island Sidebar + Real Retina Panels)
-   Matches internal/ui/theme.go and internal/ui/app.go (1280x820, 240px floating island sidebar). */
+/* Interactive Hearth 1.6 Desktop Window (Flush Warm Stone Sidebar + Real Retina Panels)
+   Matches internal/ui/theme.go and internal/ui/app.go (1280x820, 244px flush sidebar). */
 
 .hero-tour-bar {
   display: flex;
@@ -72,29 +72,29 @@
 }
 
 .hero-app-shell {
-  --ha-canvas: #f5f3ef;
-  --ha-sidebar: #ffffff;
-  --ha-sidebar-hover: #f5f3ef;
-  --ha-sidebar-chosen: #fdeee7;
+  --ha-canvas: #f3f1ec;
+  --ha-sidebar: #eae7e0;
+  --ha-sidebar-hover: #e1ddd5;
+  --ha-sidebar-chosen: #ffffff;
   --ha-sidebar-chosen-text: #b9441f;
-  --ha-divider: #e5e2dc;
-  --ha-line: #e8e4dd;
-  --ha-border: #dfdbd4;
+  --ha-divider: #e1ddd6;
+  --ha-line: #e2ded6;
+  --ha-border: #dad6cd;
   --ha-text: #1d1b18;
   --ha-text-muted: #69655e;
-  --ha-text-faint: #9d988f;
+  --ha-text-faint: #757068;
   --ha-accent: #e5582b;
   --ha-success: #2e9a5c;
   --ha-warning: #c98208;
   --ha-info: #3a73da;
-  --ha-search-bg: #f4f2ed;
+  --ha-search-bg: rgba(255, 255, 255, 0.72);
 
   position: relative;
   display: grid;
-  grid-template-columns: 19.375% 1fr;
+  grid-template-columns: 19.0625% 1fr;
   width: 100%;
   aspect-ratio: 1280 / 820;
-  background: var(--ha-canvas);
+  background: var(--ha-sidebar);
   color: var(--ha-text);
   border: 1px solid var(--ha-border);
   border-radius: 16px;
@@ -107,31 +107,31 @@
 
 .hero-app-shell[data-theme="dark"] {
   --ha-canvas: #141210;
-  --ha-sidebar: #1e1c19;
-  --ha-sidebar-hover: #282522;
-  --ha-sidebar-chosen: #3a241b;
+  --ha-sidebar: #12100e;
+  --ha-sidebar-hover: #1f1c19;
+  --ha-sidebar-chosen: #292622;
   --ha-sidebar-chosen-text: #ff8a62;
-  --ha-divider: #34312c;
-  --ha-line: #2d2a26;
-  --ha-border: #34312c;
+  --ha-divider: #322e29;
+  --ha-line: #282521;
+  --ha-border: #322e29;
   --ha-text: #f2efea;
   --ha-text-muted: #a8a299;
-  --ha-text-faint: #7d776e;
+  --ha-text-faint: #918b81;
   --ha-accent: #e5582b;
   --ha-success: #5fd08e;
   --ha-warning: #e3ae4a;
   --ha-info: #5b8ef0;
-  --ha-search-bg: #26231f;
+  --ha-search-bg: #1e1c19;
 }
 
-/* ---------- Floating Island Sidebar (1.5) ---------- */
+/* ---------- Flush Warm Stone Sidebar (1.6) ---------- */
 
 .ha-sidebar-wrap {
   display: flex;
   min-width: 0;
   min-height: 0;
-  padding: 8px 0 8px 8px;
-  background: var(--ha-canvas);
+  padding: 0;
+  background: var(--ha-sidebar);
 }
 
 .ha-sidebar {
@@ -140,12 +140,12 @@
   width: 100%;
   min-width: 0;
   min-height: 0;
-  padding: 10px 9px 10px;
+  padding: 12px 10px 10px;
   background: var(--ha-sidebar);
-  border: 1px solid var(--ha-divider);
-  border-radius: 12px;
+  border: 0;
+  border-radius: 0;
   user-select: none;
-  box-shadow: 0 1px 3px rgba(42, 30, 16, 0.04);
+  box-shadow: none;
 }
 
 .ha-traffic-lights {
